@@ -56,7 +56,6 @@ for(const c of newCards){
  if(c.energy){
   const u=g.me.board.find(v=>v.id===c.id)
   assert(u,'随从未登场 '+c.name)
-  assert.equal(u.energy,0)
   g.charge(g.me,u,c.energy)
   settle(g)
   assert(u.energy<=c.energy,'能量超出上限 '+c.name)

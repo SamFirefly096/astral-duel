@@ -206,7 +206,20 @@ def ensure_token(owner_id, name, path, rarity, tokens):
 
 
 def summon_names(text):
-    return re.findall(r"召唤【([^】]+)】", text)
+    names = []
+    names += re.findall(r"召唤【([^】]+)】", text)
+    for m in re.finditer(r"召唤忆灵([^，。；\s].*?)(?=使|并|，|。|；|$)", text):
+        names.append(m.group(1))
+    for m in re.finditer(r"召唤「([^」]+)」([^\s，。；]{0,4})?", text):
+        names.append(m.group(1) + (m.group(2) or ""))
+    for m in re.finditer(r"召唤(?!物|且|忆灵|【|「)([^，。；\s]{1,10}?)(?=使|并|，|。|；|$)", text):
+        names.append(m.group(1))
+    clean = []
+    for n in names:
+        n = n.strip().strip("「」")
+        if n and n not in clean:
+            clean.append(n)
+    return clean
 
 
 def target_for_side(action, side, is_ult, card_target):
