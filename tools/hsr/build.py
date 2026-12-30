@@ -179,6 +179,23 @@ def self_scope(text, words):
     return ("自身" in part) or ("自己" in part)
 
 
+def restore_amount(text, word):
+    """Return the amount of 能量/战技点 restored, 0 if negated or absent."""
+    for part in sentences(text):
+        if word not in part:
+            continue
+        m = re.search(r"(?:恢复|回复|获得)[^。；]{0,24}?" + word, part)
+        if not m:
+            continue
+        if any(neg in part for neg in ("无法", "不能", "不会", "不可", "不再")):
+            return 0
+        n = re.search(r"(\d+)\s*(?:个|点)?\s*" + word, part)
+        if n:
+            return clamp(int(n.group(1)), 1, 6)
+        return 1
+    return 0
+
+
 def enemy_token(owner_id, name, path, rarity, tokens):
     key = "hsr-t-%s-%s" % (owner_id, hashlib.md5(str(name).encode("utf-8")).hexdigest()[:8])
     if key not in tokens:
@@ -304,14 +321,16 @@ def make_riders(text, is_ult, rarity, kind, card_target, primary_actions, tokens
             push("healAll", 1, "self")
         else:
             push("healT", 1, "ally")
-    if energy_available and re.search(r"(?:恢复|回复|获得)[^。]{0,6}能量", text):
-        push("energy", 1, "self")
-    if re.search(r"(?:恢复|回复|获得)[^。]{0,6}战技点", text):
-        push("mana", 1, "self")
+    if energy_available and restore_amount(text, "能量") > 0:
+        push("energy", clamp(restore_amount(text, "能量"), 1, 3), "self")
+    if restore_amount(text, "战技点") > 0:
+        push("mana", clamp(restore_amount(text, "战技点"), 1, 4), "self")
     if any(w in text for w in ("攻击力提高", "速度提高", "暴击率提高", "暴击伤害提高", "防御力提高")):
         if all_scope(text, ("攻击力提高", "速度提高", "暴击率提高", "暴击伤害提高", "防御力提高")):
             push("buffAll", 1, "self")
         elif self_scope(text, ("攻击力提高", "速度提高", "暴击率提高", "暴击伤害提高", "防御力提高")):
+            push("buffT", 1, "self")
+        elif kind == "character" and "我方" not in sentence_with(text, ("攻击力提高", "速度提高", "暴击率提高", "暴击伤害提高", "防御力提高")):
             push("buffT", 1, "self")
         else:
             push("buffT", 1, "ally")
@@ -331,7 +350,7 @@ def parse_skill(skill, is_ult, rarity, kind, tokens, owner, path, energy_availab
     damage = False
     if tag in DAMAGE_TAGS and "造成" in text:
         damage = True
-    elif tag in ("辅助", "强化", "其他", "蓄力", "") and "造成" in text and "伤害" in text:
+    elif tag in ("辅助", "强化", "其他", "蓄力", "") and "伤害" in text and re.search(r"造成(?!的)", text):
         damage = True
 
     if damage:
@@ -358,6 +377,28 @@ def parse_skill(skill, is_ult, rarity, kind, tokens, owner, path, energy_availab
         if act == "area":
             primary.append("area")
         # riders after damage
+        rows += make_riders(text, is_ult, rarity, kind, card_target, primary, tokens, owner, path, energy_available)
+        return rows, card_target, primary
+
+    # ---- impair (妨害) primary
+    if tag == "妨害":
+        if "冻结" in text or "禁锢" in text:
+            act = "freezeT"
+        elif "灼烧" in text or "裂伤" in text:
+            act = "burnT"
+        elif "风化" in text or "触电" in text:
+            act = "erodeT"
+        else:
+            act = "weakenT"
+        if act == "weakenT" and all_scope(text, ("防御力降低", "攻击力降低", "受到的伤害提高", "易伤", "受到的伤害增加", "速度降低")):
+            rows.append({"when": "ult" if is_ult else "play", "action": "weakenAll", "n": 1})
+            primary.append("weakenAll")
+            card_target = ""
+        else:
+            rows.append({"when": "ult" if is_ult else "play", "action": act, "n": 1,
+                         "target": "randomEnemyMinion" if is_ult else "chosen"})
+            primary.append(act)
+            card_target = "" if is_ult else "foe"
         rows += make_riders(text, is_ult, rarity, kind, card_target, primary, tokens, owner, path, energy_available)
         return rows, card_target, primary
 
@@ -407,26 +448,17 @@ def parse_skill(skill, is_ult, rarity, kind, tokens, owner, path, energy_availab
             rows += make_riders(text, is_ult, rarity, kind, card_target, primary, tokens, owner, path, energy_available)
             return rows, card_target, primary
 
-    # ---- energy / mana
-    if "能量" in text and re.search(r"(?:恢复|回复|获得)[^。]{0,6}能量", text):
-        rows.append({"when": "ult" if is_ult else "play", "action": "energy", "n": 1})
-        primary.append("energy")
-        rows += make_riders(text, is_ult, rarity, kind, "", primary, tokens, owner, path, energy_available)
-        return rows, "", primary
-
-    if "战技点" in text and re.search(r"(?:恢复|回复|获得)[^。]{0,6}战技点", text):
-        rows.append({"when": "ult" if is_ult else "play", "action": "mana", "n": 1})
-        primary.append("mana")
-        rows += make_riders(text, is_ult, rarity, kind, "", primary, tokens, owner, path, energy_available)
-        return rows, "", primary
-
     # ---- buff
-    if any(w in text for w in ("攻击力提高", "速度提高", "暴击率提高", "暴击伤害提高", "造成的伤害提高", "伤害提高", "防御力提高", "攻击力提升")):
-        if all_scope(text, ("攻击力提高", "速度提高", "暴击率提高", "暴击伤害提高", "伤害提高", "防御力提高", "攻击力提升")):
+    if any(w in text for w in ("攻击力提高", "速度提高", "暴击率提高", "暴击伤害提高", "造成的伤害提高", "伤害提高", "防御力提高", "攻击力提升", "全体获得")):
+        if all_scope(text, ("攻击力提高", "速度提高", "暴击率提高", "暴击伤害提高", "伤害提高", "防御力提高", "攻击力提升", "全体获得")):
             rows.append({"when": "ult" if is_ult else "play", "action": "buffAll", "n": 1})
             primary.append("buffAll")
             card_target = ""
-        elif self_scope(text, ("攻击力提高", "速度提高", "暴击率提高", "暴击伤害提高", "伤害提高", "防御力提高", "攻击力提升")):
+        elif self_scope(text, ("攻击力提高", "速度提高", "暴击率提高", "暴击伤害提高", "伤害提高", "防御力提高", "攻击力提升", "全体获得")):
+            rows.append({"when": "ult" if is_ult else "play", "action": "buffT", "n": 1, "target": "self"})
+            primary.append("buffT")
+            card_target = ""
+        elif kind == "character" and "我方" not in sentence_with(text, ("攻击力提高", "速度提高", "暴击率提高", "暴击伤害提高", "伤害提高", "防御力提高", "攻击力提升", "全体获得")):
             rows.append({"when": "ult" if is_ult else "play", "action": "buffT", "n": 1, "target": "self"})
             primary.append("buffT")
             card_target = ""
@@ -437,6 +469,19 @@ def parse_skill(skill, is_ult, rarity, kind, tokens, owner, path, energy_availab
             card_target = "" if is_ult else "allies"
         rows += make_riders(text, is_ult, rarity, kind, card_target, primary, tokens, owner, path, energy_available)
         return rows, card_target, primary
+
+    # ---- energy / mana
+    if restore_amount(text, "能量") > 0:
+        rows.append({"when": "ult" if is_ult else "play", "action": "energy", "n": clamp(restore_amount(text, "能量"), 1, 3)})
+        primary.append("energy")
+        rows += make_riders(text, is_ult, rarity, kind, "", primary, tokens, owner, path, energy_available)
+        return rows, "", primary
+
+    if restore_amount(text, "战技点") > 0:
+        rows.append({"when": "ult" if is_ult else "play", "action": "mana", "n": clamp(restore_amount(text, "战技点"), 1, 4)})
+        primary.append("mana")
+        rows += make_riders(text, is_ult, rarity, kind, "", primary, tokens, owner, path, energy_available)
+        return rows, "", primary
 
     # ---- debuff without damage
     if tag == "妨害" or any(w in text for w in ("冻结", "灼烧", "风化", "触电", "裂伤", "防御力降低", "攻击力降低")):
@@ -617,10 +662,10 @@ def build_light_cones(conn):
             "lore": clean_text(("叠影1阶：%s\n%s" % (text, r["lore"] or "")), 1900),
         })
         # one simple passive
-        if "战技点" in text and re.search(r"(?:恢复|回复|获得)[^。]{0,6}战技点", text):
-            c["effects"].append({"when": "start" if rarity == 5 else "play", "action": "mana", "n": 1})
-        elif "能量" in text and re.search(r"(?:恢复|回复|获得)[^。]{0,6}能量", text):
-            c["effects"].append({"when": "attack", "action": "energy", "n": 1})
+        if restore_amount(text, "战技点") > 0:
+            c["effects"].append({"when": "start" if rarity == 5 else "play", "action": "mana", "n": clamp(restore_amount(text, "战技点"), 1, 4)})
+        elif restore_amount(text, "能量") > 0:
+            c["effects"].append({"when": "attack", "action": "energy", "n": clamp(restore_amount(text, "能量"), 1, 3)})
         elif "追加攻击" in text:
             c["effects"].append({"when": "attack", "action": "strike", "n": 1, "target": "randomEnemy"})
         elif "受到攻击" in text and ("屏障" in text or "护盾" in text):
