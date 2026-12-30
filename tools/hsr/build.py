@@ -233,7 +233,7 @@ def summon_names(text):
         names.append(m.group(1))
     clean = []
     for n in names:
-        n = n.strip().strip("「」")
+        n = n.replace("「", "").replace("」", "").strip()
         if n and n not in clean:
             clean.append(n)
     return clean
@@ -570,11 +570,14 @@ def build_characters(conn, tokens):
         play_rows, target, play_primary = parse_skill(skill, False, rarity, "character", tokens, r["id"], r["path"], True)
         ult_rows, _, ult_primary = parse_skill(ult, True, rarity, "character", tokens, r["id"], r["path"], True)
 
-        # talent summon (battle-start summons become on-play summons)
-        talent_text = clean_text(talent.get("description", ""))
-        talent_summon_names = summon_names(talent_text)
-        if talent_summon_names and "summon" not in {x["action"] for x in play_rows}:
-            tok = ensure_token(r["id"], talent_summon_names[0], r["path"], rarity, tokens)
+        # any named summon not already handled by a skill/ultimate becomes an on-play summon
+        all_summon_names = []
+        for sk in skills:
+            for n in summon_names(clean_text(sk.get("description", ""))):
+                if n not in all_summon_names:
+                    all_summon_names.append(n)
+        if all_summon_names and not any(x["action"] == "summon" for x in play_rows + ult_rows):
+            tok = ensure_token(r["id"], all_summon_names[0], r["path"], rarity, tokens)
             play_rows.append({"when": "play", "action": "summon", "n": 1, "token": tok})
 
         # keyword passives
