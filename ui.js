@@ -103,14 +103,14 @@ function home(){
 }
 function preferences(){
  dialog('游戏设置','<div class="settings">'+[['sound','对局音效',settings.audio],['fast','快速 AI 行动',settings.fast],['motion','动态特效',settings.motion]].map(([a,t,v])=>btn(a,t+'<i class="switch '+(v?'on':'')+'"></i>','setting')).join('')+
- (document.fullscreenEnabled?btn('fullscreen','全屏显示'+ic('fullscreen'),'setting'):'')+'</div><p class="muted">卡牌与规则 0.9　·　单人对战</p>'+(g?btn('quit','认输并返回大厅','plain danger'):''))
+ (document.fullscreenEnabled?btn('fullscreen','全屏显示'+ic('fullscreen'),'setting'):'')+'</div><p class="muted">卡牌与规则 1.0.0　·　单人对战</p>'+(g?btn('quit','认输并返回大厅','plain danger'):''))
 }
 function history(){
  const wins=records.filter(r=>r.result===0).length
  dialog('对战记录','<p class="muted">最近 '+records.length+' 局　·　胜利 '+wins+' 局</p><div class="list">'+(records.map(r=>'<div class="item"><b class="'+(r.result?'':'yellow')+'">'+['胜利','战败','平局'][r.result]+'</b><span>'+esc(r.d)+'　vs　'+esc(r.e)+'</span><small>'+r.round+' 回合</small></div>').join('')||'<p>还没有记录，开启你的第一局吧。</p>')+'</div>')
 }
 function help(){
- dialog('对战规则','<div class="article"><h3>赢得对决</h3><p>双方英雄各有 30 点生命。先将对方英雄生命降至 0 即可获胜。先手抓 3 张，后手抓 4 张并在换牌后获得「后手补给」。每回合抽 1 张，战技点上限增加 1 并回满，最多 10 点。空牌库继续抽牌会受到从 1 递增的疲劳伤害。</p><h3>出牌与攻击</h3><p>点手牌查看完整效果并打出，也可以直接将牌拖上场。点亮边随从，再点高亮目标攻击。普通随从登场时不能攻击，双方随从交战会同时对彼此造成伤害。点击英雄查看回响，点回响按钮发动。长按随从查看详情。</p><p>手牌上限 10 张，每方最多 7 个随从、1 个战场，每个随从有 1 个装备位。新战场或装备会替换旧牌。主动战场使用后在第二个己方回合开始时恢复。没有有效目标仍可打出随从，跳过需要目标的登场效果。</p><h3>卡组与命途</h3><p>经典模式需要 15 张职业牌与 15 张开拓牌。自由模式保留单命途与 30 张限制，允许自选比例。同名最多 2 张，传说限 1 张。各命途仅通过回响提供技能。</p><h3>终结技与能量</h3><p>部分随从的牌面写有「终结技」。它们登场时能量为 0；攻击后 +1，受到攻击后 +1。能量达到上限时自动发动终结技并清零，牌面会标明所需能量。</p><h3>爆能强化</h3><p>打出时可按牌面选择额外支付一次战技点。基础和强化效果一起结算。</p><h3>关键词</h3>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'</b>　'+esc(v)+'</p>').join('')+'</div>','wide')
+ dialog('对战规则','<div class="article"><h3>赢得对决</h3><p>双方英雄各有 30 点生命。先将对方英雄生命降至 0 即可获胜。先手抓 3 张，后手抓 4 张并在换牌后获得「后手补给」。每回合抽 1 张，战技点上限增加 1 并回满，最多 10 点。空牌库继续抽牌会受到从 1 递增的疲劳伤害。</p><h3>出牌与攻击</h3><p>点手牌查看完整效果并打出，也可以直接将牌拖上场。点亮边随从，再点高亮目标攻击。普通随从登场时不能攻击，双方随从交战会同时对彼此造成伤害。点击英雄查看回响，点回响按钮发动。长按随从查看详情。</p><p>手牌上限 10 张，每方最多 7 个随从，每个随从有 1 个装备位。新装备会替换旧牌。没有有效目标仍可打出随从，跳过需要目标的登场效果。</p><h3>卡组与命途</h3><p>经典模式需要 15 张职业牌与 15 张开拓牌。自由模式保留单命途与 30 张限制，允许自选比例。同名最多 2 张，传说限 1 张。各命途仅通过回响提供技能。</p><h3>终结技与能量</h3><p>部分随从的牌面写有「终结技」。它们登场时能量为 0；攻击后 +1，受到攻击后 +1。能量达到上限时自动发动终结技并清零，牌面会标明所需能量。</p><h3>关键词</h3>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'</b>　'+esc(v)+'</p>').join('')+'</div>','wide')
 }
 
 
