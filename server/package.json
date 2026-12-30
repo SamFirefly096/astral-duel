@@ -1,0 +1,27 @@
+{
+  "name": "@dsh-external/dsh-astral-duel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "命途对决：公网试玩、网页卡牌编辑提交并推送到 GitHub，以及卡牌平衡建议。",
+  "type": "module",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "cordis": ">=4.0.0-rc <5"
+  },
+  "license": "BSD-3-Clause"
+}

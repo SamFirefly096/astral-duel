@@ -1,0 +1,4 @@
+- insert:
+    - id: astral-duel
+      name: '@dsh-external/dsh-astral-duel'
+      config: {}

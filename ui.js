@@ -3,6 +3,8 @@ globalThis.DuelUI = function DuelUI(){
 const $=s=>document.querySelector(s), app=$('#app'),modal=$('#modal'),fx=$('#fx')
 const {cards:C,decks:defaults,powers,keywords}=DB
 const {Duel,mode,pool,kw,validate,fillDeck,classCount,sortDeck,count,maxCopies,pick}=Rail
+const SERVER_API=window.__ASTRAL_DUEL_API__||'',SERVER_REV=window.__ASTRAL_DUEL_REV__||''
+const rawSrc=SERVER_API?'./cards.json':Forge.rawURL
 const types={随:'随从',装:'装备',战:'战场',法:'法术'}
 const heroes=[68,70,81,82],paths=Object.keys(powers)
 const artIds=[68,70,81,82,93,94,98,100,99,72,50,101,97,71,73,74,1,3,4,5,59,57,65,95,83,84,85,86,87,96,39,19,20,21,24,25,26,27,30,75,32,55,102,103,104,76,77,79,80,67,90,91,92,106,51,41,6,10,60,37,48,53,46,89,105,56,2,7,8,9,11,12,13,14,15,16,17,18,22,23,28,29,31,33,34,35,36,38,40,42,43,44,45,47,49,52,54,58,61,62,63,64,66,69,78,88]
@@ -147,7 +149,9 @@ function estimateHTML(raw){
   return '<div class="rating"><strong>'+r.mode+' · '+r.label+'</strong><b>'+r.score+' 分</b></div><p>预算 '+r.budget+'　估值 '+r.value+'　差额 '+(r.delta>0?'+':'')+r.delta+'</p>'
  }
  const r=estimateCard(raw)
- return report(false)+(raw.native&&raw.extra?report(true):'')+'<p class="muted">身材 '+r.body+'　关键词 '+r.keys+'　效果 '+r.effects+'</p><small>'+esc(r.notes.join('。')||'仅供参考，请结合实战调整。')+'</small>'
+ const s=suggestCard(raw)
+ const tips=s.tips.length?'<p class="muted">平衡建议：'+esc(s.tips.join('；'))+'</p>':'<p class="muted">平衡建议：当前估值接近预算。</p>'
+ return report(false)+(raw.native&&raw.extra?report(true):'')+'<p class="muted">身材 '+r.body+'　关键词 '+r.keys+'　效果 '+r.effects+'</p>'+tips+'<small>'+esc(r.notes.join('。')||'仅供参考，请结合实战调整。')+'</small>'
 }
 function showDraft(){
  const box=$('#editorPreview'),submit=$('[data-a="keepCard"]')
@@ -171,7 +175,7 @@ function openEditor(id,scroll=0){
  const field=(label,k)=>'<label class="text-label">'+label+'<textarea data-key="'+k+'" rows="3" maxlength="600">'+esc(d[k])+'</textarea></label>'
  const rows=d.effects.map((r,i)=>'<div class="effect-row">'+choose('row.'+i+'.when',times,r.when)+choose('row.'+i+'.action',Forge.actions,r.action)+num('','row.'+i+'.n',r.n,r.action==='scry'?5:10,1)+icon('dropEffect:'+i,'close','移除效果')+'</div>').join('')
  const body='<div class="editor-body"><div id="editorPreview"></div><div class="edit-form"><h3>'+esc(d.name)+'　<small>'+d.key+'</small></h3><div class="numbers">'+
- num('费用','cost',d.cost)+(d.type==='随'?num('攻击','atk',d.atk,30)+num('生命','hp',d.hp,30,1):'')+
+ num('费用','cost',d.cost)+(d.type==='随'?num('攻击','atk',d.atk,30)+num('生命','hp',d.hp,30,1):d.type==='装'?num('装备攻击','equipAtk',d.equipAtk||0)+num('装备生命','equipHp',d.equipHp||0):'')+
  (d.boost&&d.native?num('爆能','extra',d.extra):'')+'</div>'+
  '<label class="native-toggle"><input type="checkbox" data-key="native" '+(d.native?'checked':'')+'>保留原有效果</label>'+
  (d.native?'<div class="numbers">'+Object.entries(d.params).map(([k,v])=>num(k,'params.'+k,v,Forge.limit(k),Forge.min(k))).join('')+'</div>':'<p class="muted">原有特殊机制已关闭。战斗关键词保留，请添加新效果。</p>')+
@@ -202,11 +206,13 @@ function openEditor(id,scroll=0){
 }
 function databaseDialog(){
  const n=getVersions().length
- const links='<a target="_blank" rel="noopener noreferrer" class="plain" href="'+Forge.rawURL+'">查看原始 JSON</a><a target="_blank" rel="noopener noreferrer" class="plain" href="'+Forge.editURL+'">在 GitHub 编辑 ↗</a>'
- dialog('卡牌数据库','<div class="article database"><p>当前牌池共 '+DB.source.length+' 张，本地变更 <b>'+n+'</b> 张。保存后可在新对局试用。</p>'+
- '<div class="db-ops">'+btn('exportDB','导出 JSON','plain')+btn('importDB','导入 JSON','plain')+btn('syncDB','拉取公开版','plain')+'</div>'+
- '<input type="file" id="dbFile" accept=".json,application/json" hidden><h3>更新共享牌池</h3><p>复制完整 JSON，在 GitHub 编辑页全选替换，检查差异后提交。只有仓库写入者可以直接更新主分支。多人编辑时请先比对最新版本。</p>'+
- '<div class="db-ops">'+btn('copyDB','复制完整 JSON','gold')+links+'</div><div id="copyFallback"></div>'+
+ const links='<a target="_blank" rel="noopener noreferrer" class="plain" href="'+rawSrc+'">查看原始 JSON</a><a target="_blank" rel="noopener noreferrer" class="plain" href="'+Forge.editURL+'">在 GitHub 编辑 ↗</a>'
+ const share=SERVER_API?'<p class="muted">当前是公网服务端模式：编辑后可直接提交到 GitHub main。</p>':''
+ const text=SERVER_API?'在服务端模式下，「提交到 GitHub」会校验当前完整牌库、写入 cards.json 并推送到 main；也可以复制 JSON 在 GitHub 编辑页修改。只有仓库写入者可以提交。多人编辑时请先刷新比对最新版本。':'复制完整 JSON，在 GitHub 编辑页全选替换，检查差异后提交。只有仓库写入者可以直接更新主分支。多人编辑时请先比对最新版本。'
+ dialog('卡牌数据库','<div class="article database"><p>当前牌池共 '+DB.source.length+' 张，本地变更 <b>'+n+'</b> 张。保存后可在新对局试用。</p>'+share+
+ '<div class="db-ops">'+btn('exportDB','导出 JSON','plain')+btn('importDB','导入 JSON','plain')+btn('syncDB','拉取公开版','plain')+btn('balanceTips','平衡建议','plain')+'</div>'+
+ '<input type="file" id="dbFile" accept=".json,application/json" hidden><h3>更新共享牌池</h3><p>'+text+'</p>'+
+ '<div class="db-ops">'+btn('copyDB','复制完整 JSON',SERVER_API?'plain':'gold')+(SERVER_API?gold('submitDialog','提交到 GitHub'):'')+links+'</div><div id="copyFallback"></div>'+
  (n?btn('resetDB','清除本地变更','plain danger'):'')+'</div>','wide')
  $('#dbFile').onchange=async ev=>{
   const file=ev.target.files[0]
@@ -236,7 +242,7 @@ async function syncDB(){
  const el=$('[data-a="syncDB"]')
  el.disabled=true;el.textContent='读取中…'
  try{
-  const res=await fetch(Forge.rawURL+'?v='+Date.now(),{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(20000)})
+  const res=await fetch(rawSrc+'?v='+Date.now(),{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(20000)})
   if(!res.ok)throw Error('读取失败 · HTTP '+res.status)
   const text=await res.text()
   if(el.isConnected)stageFile(text,'拉取公开版')
@@ -244,6 +250,49 @@ async function syncDB(){
  finally{el.disabled=false;el.textContent='拉取公开版'}
 }
 
+function submitDialog(){
+ const n=getVersions().length
+ if(!SERVER_API)return toast('当前页面未连接提交服务')
+ if(!n)return toast('没有本地修改')
+ const token=sessionStorage.getItem('astral.token')||''
+ dialog('提交到 GitHub',
+  '<div class="article"><p>本地修改 <b>'+n+'</b> 张。提交后服务端会校验完整牌库，写入 cards.json，并直接推送到 GitHub main。</p>'+
+  '<label class="text-label">提交说明<textarea id="submitMsg" rows="2" maxlength="120">'+esc('编辑卡牌：'+n+' 张')+'</textarea></label>'+
+  '<label class="text-label">管理员令牌<input id="submitToken" type="password" autocomplete="off" spellcheck="false" value="'+esc(token)+'" placeholder="服务器 ~/.dsh/astral-duel-admin-token.txt"></label>'+
+  '<label class="native-toggle"><input id="submitRemember" type="checkbox" '+(token?'checked':'')+'> 本标签页记住令牌</label>'+
+  '<p class="muted">令牌等同仓库写入权限，请勿公开。服务端会校验卡牌数量、编号、顺序与基础字段；本页当前牌库之外的内容不会提交。</p>'+
+  '<div class="actions">'+btn('data','取消','plain')+gold('doSubmit','确认提交')+'</div></div>','wide')
+}
+async function doSubmit(){
+ const tokenEl=$('#submitToken'),msgEl=$('#submitMsg'),button=$('[data-a="doSubmit"]')
+ if(!SERVER_API)return toast('当前页面未连接提交服务')
+ const token=tokenEl?tokenEl.value.trim():''
+ if(!token)return toast('请输入管理员令牌')
+ const message=msgEl?msgEl.value.trim():''
+ const remember=$('#submitRemember')?.checked
+ if(button){button.disabled=true;button.textContent='提交中…'}
+ try{
+  const res=await fetch(SERVER_API+'/submit',{method:'POST',credentials:'omit',headers:{'content-type':'application/json','x-astral-token':token},body:JSON.stringify({cards:DB.source,message,baseRevision:SERVER_REV})})
+  const data=await res.json().catch(()=>({}))
+  if(!res.ok)throw Error(data.error||('提交失败 · HTTP '+res.status))
+  if(remember)sessionStorage.setItem('astral.token',token)
+  else sessionStorage.removeItem('astral.token')
+  localStorage.removeItem('astral.edits.v1')
+  const repo=Forge.editURL.replace(/\/edit\/.*$/,'')
+  dialog('提交成功','<div class="article"><p>已推送到 GitHub main，提交 <code>'+esc((data.commit||'').slice(0,10))+'</code>。</p><p>本次更新 '+Number(data.changed||0)+' 张牌。刷新页面后加载最新牌库。</p>'+(data.commit?'<p><a class="plain" target="_blank" rel="noopener noreferrer" href="'+esc(repo+'/commit/'+data.commit)+'">查看这次提交 ↗</a></p>':'')+'<div class="actions">'+gold('commitDone','刷新页面')+'</div></div>')
+ }catch(e){
+  if(button){button.disabled=false;button.textContent='确认提交'}
+  const stale=/页面已过期|刷新/.test(e.message)
+  dialog('提交失败','<div class="article"><p class="danger">'+esc(e.message)+'</p>'+(stale?'<p class="muted">请先导出备份，再刷新页面后重新提交。</p>':'')+'<div class="actions">'+btn('submitDialog','返回修改','plain')+'</div></div>')
+ }
+}
+function balanceTips(){
+ const all=balanceSuggestions(pool)
+ const strong=all.filter(r=>r.delta>0).length,weak=all.filter(r=>r.delta<0).length
+ const top=all.slice(0,60)
+ const rows=top.map(r=>'<button data-a="modify:'+r.id+'" class="item"><b>'+esc(r.name)+'</b><span>'+r.cost+' 费 · 差值 '+(r.delta>0?'+':'')+r.delta+' · '+esc(r.label)+'</span><small>'+esc(r.tips.join('；'))+'</small></button>').join('')
+ dialog('平衡建议','<div class="article"><p>按当前估值模型（2×战技点+1 预算），共 <b>'+strong+'</b> 张偏强、<b>'+weak+'</b> 张偏弱。下面按偏离程度列出前 '+Math.min(60,all.length)+' 张，点击可直接编辑。</p>'+(rows?'<div class="list balance-list">'+rows+'</div>':'<p>当前没有偏离预算的卡牌。</p>')+'<p class="muted">终结技与持续效果按两次触发估算；随机、条件与分支仍需实战复核。命令行可运行 <code>node tools/balance.cjs</code> 或 <code>node tools/suggest.cjs</code> 查看全量报告。</p></div>','wide')
+}
 function card(id,cost=C[id].cost,d=C[id]){
  const text=d.text.replaceAll('\n','')+(d.extra?' 爆能 '+d.extra+'：'+d.boost:'')
  return '<span class="card r'+d.rarity+'">'+art(id)+'<span class="cost '+(cost<d.cost?'cheap':'')+'">'+cost+'</span><span class="card-name '+(d.name.length>7?'long':'')+'">'+d.name+'</span><span class="card-bottom"><span class="gem"></span><span class="desc '+(text.length>42?'dense':'')+'">'+esc(text.length>66?text.slice(0,62)+'…':text)+'</span><span class="type">'+types[d.type]+'</span></span>'+(d.type==='随'?'<span class="atk">'+d.atk+'</span><span class="hp">'+d.hp+'</span>':'')+'</span>'
@@ -521,6 +570,10 @@ function act(v){
    break
   case 'resetCard':draft=clone(baseOf(draft.id));openEditor();toast('已恢复预览，保存后生效');break
   case 'data':databaseDialog();break
+  case 'submitDialog':submitDialog();break
+  case 'doSubmit':doSubmit();break
+  case 'balanceTips':balanceTips();break
+  case 'commitDone':location.reload();break
   case 'copyDB':copyDB();break
   case 'syncDB':syncDB();break
   case 'importDB':$('#dbFile').click();break

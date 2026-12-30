@@ -40,5 +40,35 @@
   const label=notes.includes('特殊机制未完整计价')?'需人工复核':Math.abs(delta)<=Math.max(1,budget*.2)?'接近预算':delta>0?'可能偏强':'可能偏弱'
   return {name:d.name,mode:boost?'强化':'基础',cost,budget,body,keys:round(keys),effects:round(effects),value,delta,score,label,notes}
  }
+ function effectValue(e){return action[e.action]*e.n*(['play','death'].includes(e.when)?1:2)}
+ function suggest(c,boost=false){
+  const r=evaluate(c,boost),tips=[]
+  if(Math.abs(r.delta)<1)return {...r,tips}
+  const strong=r.delta>0
+  const room=strong?10-r.cost:r.cost
+  const step=Math.min(room,Math.max(1,Math.round(Math.abs(r.delta)/2)))
+  if(step>0)tips.push('费用 '+r.cost+' → '+(r.cost+(strong?step:-step))+'（'+(strong?'+':'-')+'预算 '+step*2+'）')
+  const remain=Math.abs(r.delta)-step*2
+  if(remain>0){
+   const bodyLabel=c.type==='装'?'装备攻击/生命':'攻击/生命'
+   const bodyMax=c.type==='装'?((c.equipAtk||0)+(c.equipHp||0)):Math.max(0,(c.atk||0)+(c.hp||0)-1)
+   if(bodyMax>0)tips.push('或 '+bodyLabel+' 合计 '+(strong?'-':'+')+Math.min(bodyMax,Math.ceil(remain)))
+  }
+  const rows=(c.effects||[]).map((e,i)=>({e,i,value:effectValue(e)})).filter(x=>x.value>0).sort((a,b)=>b.value-a.value)
+  if(rows.length){
+   const {e,i}=rows[0]
+   const label=Forge.triggers[e.when]+'·'+Forge.actions[e.action].replace('{n}',e.n)
+   if(strong){
+    if(e.n>1)tips.push('或效果 #'+(i+1)+'（'+label+'）：'+e.n+' → '+(e.n-1))
+    else tips.push('或移除效果 #'+(i+1)+'（'+label+'）')
+   }else{
+    tips.push('或效果 #'+(i+1)+'（'+label+'）：'+e.n+' → '+(e.n+1))
+   }
+  }
+  return {...r,tips}
+ }
+ function ideas(cards){return cards.map(c=>{const s=suggest(c);return {id:c.id,name:s.name,mode:s.mode,cost:s.cost,budget:s.budget,value:s.value,delta:s.delta,score:s.score,label:s.label,notes:s.notes,tips:s.tips}}).filter(r=>r.tips.length).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta))}
  globalThis.estimateCard=evaluate
+ globalThis.suggestCard=suggest
+ globalThis.balanceSuggestions=ideas
 })()
