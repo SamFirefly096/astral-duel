@@ -1,0 +1,8 @@
+.check/
+node_modules/
+assets/*.png
+命途卡牌工坊_*.md
+命途对决.html
+*.log
+.env*
+.DS_Store
