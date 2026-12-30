@@ -1,10 +1,11 @@
 'use strict';
 globalThis.RailInit = function RailInit(){
 const {cards:C,powers} = DB
-const pool = C.slice(1)
+const pool = C.slice(1).filter(Boolean)
 const native = x=>C[x?.id]?.native===false?0:x?.id
 const val = x=>C[x.id].params
 const token = (id,name,type,text,kw='') => C[id]={id,name,type,text,kw,cost:0,atk:1,hp:1,path:'开拓',rarity:'普通',set:'衍生牌',extra:0}
+for(const t of DB.tokens||[])C[t.id]={...t,field:t.field||'无',uses:0,extra:0,boost:'',params:t.params||{},native:false,effects:t.effects||[]}
 token(107,'后手补给','法','仅在本回合获得 1 点战技点。')
 token(108,'虫群','随','虫群。','虫群')
 token(109,'猫猫糕','随','谢幕：恢复你的英雄 1 点生命。','谢幕')
@@ -41,8 +42,9 @@ function fillDeck(d) {
 }
 const powerModes={'毁灭':'any','智识':'','存护':'allies','丰饶':'allies','巡猎':'ally','同谐':'ally','虚无':'enemy','欢愉':'','记忆':'enemy','繁育':''}
 const targets={23:'hurt',27:'enemy',29:'enemy',44:'enemy',46:'enemy',49:'ally',59:'enemy',65:'allies',71:'broken',73:'enemy',75:'hurt',78:'enemy',81:'enemy',89:'ally',96:'allies',97:'hurt',99:'ally',100:'ally',103:'allies',104:'enemy'}
-const targetLabels={any:'选择任一随从',enemy:'选择敌方随从',ally:'选择友方随从',allies:'选择友方英雄或随从',hurt:'选择已受伤的敌方随从',broken:'选择受伤或有盾的敌方随从',attack:'选择攻击目标'}
+const targetLabels={any:'选择任一随从',enemy:'选择敌方随从',ally:'选择友方随从',allies:'选择友方英雄或随从',foe:'选择敌方角色',hurt:'选择已受伤的敌方随从',broken:'选择受伤或有盾的敌方随从',attack:'选择攻击目标'}
 function mode(id,b) {
+ if(C[id].native===false&&id>110)return C[id].target||''
  if(!C[id].native&&id<=106)return C[id].type==='装'?'ally':''
  if(C[id].type==='装') return 'ally'
  if(id===72 && b===1 || id===101 && b===0) return 'enemy'
@@ -215,13 +217,16 @@ class Duel {
    this.trigger(p,obj,'crown')
   }
  }
- trigger(p,source,when){
+ trigger(p,source,when,ctx={}){
   if(!source)return
   const e=this.players[1-p.i]
   for(const row of C[source.id]?.effects||[]){
    if(row.when!==when)continue
    const n=row.n
    this.log(C[source.id].name+' · '+Forge.triggers[when]+' · '+Forge.actions[row.action].replace('{n}',n))
+   let t=this.pickTarget(p,source,row,ctx)
+   if(row.action==='buffT'&&t&&t.hero&&t.i===p.i&&ctx.unit)t=ctx.unit
+   const src=ctx.unit||ctx.owner||source
    switch(row.action){
     case 'draw':this.draw(p,n);break
     case 'damage':this.hit(e.hero,n);break
@@ -232,13 +237,64 @@ class Duel {
     case 'buff':this.live(p).forEach(u=>this.buff(u,n,n));break
     case 'burn':e.hero.burn=(e.hero.burn||0)+n;break
     case 'scry':this.scry(p,n);break
+    case 'mana':p.mana=Math.min(10,p.mana+n);break
+    case 'energy':this.charge(p,src,n);break
+    case 'strike':if(t)this.hit(t,n,src);break
+    case 'splash':if(t)this.live(e).forEach(u=>{if(u!==t)this.hit(u,n,src)});break
+    case 'sweep':this.hit(e.hero,n,src);this.live(e).forEach(u=>this.hit(u,n,src));break
+    case 'shieldT':if(t)t.sh=(t.sh||0)+n;break
+    case 'healT':if(t)this.heal(t,n);break
+    case 'buffT':if(t&&!t.hero)this.buff(t,n,n);break
+    case 'weakenT':if(t&&!t.hero)t.atk=Math.max(0,t.atk-n);break
+    case 'burnT':if(t)t.burn=(t.burn||0)+n;break
+    case 'erodeT':if(t)t.dot=(t.dot||0)+n;break
+    case 'freezeT':if(t&&!t.hero)t.freeze=true;break
+    case 'summon':{
+     const tok=(DB.tokens||[]).find(x=>x.key===row.token)
+     if(tok)for(let i=0;i<n;i++)this.summon(p,{id:tok.id,gen:true})
+     break
+    }
+    case 'discard':for(let i=0;i<n;i++)this.discard(e);break
+    case 'shieldAll':this.all(p).forEach(u=>u.sh=(u.sh||0)+n);break
+    case 'healAll':this.all(p).forEach(u=>this.heal(u,n));break
+    case 'buffAll':this.live(p).forEach(u=>this.buff(u,n,n));break
+    case 'weakenAll':this.live(e).forEach(u=>u.atk=Math.max(0,u.atk-n));break
    }
   }
  }
+ charge(p,u,n=1){
+  if(!u||u.hero||u.hp<=0)return
+  const max=C[u.id]?.energy||0
+  if(!max)return
+  u.energy=Math.min(max,(u.energy||0)+n)
+  if(u.energy>=max&&!u.ultBusy){
+   u.energy=0;u.ultBusy=true
+   this.log('「'+C[u.id].name+'」发动终结技')
+   this.trigger(p,u,'ult',{unit:u})
+   u.ultBusy=false
+  }
+ }
+ pickTarget(p,source,row,ctx={}){
+  const e=this.players[1-p.i]
+  const one=a=>a.length?a[Math.floor(Math.random()*a.length)]:null
+  const s=row.target
+  if(s==='chosen'||s==='foe'||s==='enemy'||s==='ally'||s==='allies'||s==='any')return ctx.target||null
+  if(s==='self')return ctx.unit||ctx.owner||source
+  if(s==='enemyHero')return e.hero
+  if(s==='ownHero')return p.hero
+  if(s==='randomEnemy')return one(e.board.concat([e.hero]))
+  if(s==='randomEnemyMinion')return one(e.board)||e.hero
+  if(s==='randomAlly')return one(p.board)||p.hero
+  if(s==='randomAllyMinion')return one(p.board)
+  if(s==='hurt')return one(e.board.filter(hurt))
+  if(s==='broken')return one(e.board.filter(v=>hurt(v)||v.sh))
+  if(s==='attack')return ctx.target||null
+  return ctx.target||null
+ }
  zoneTriggers(p,when){
   for(const u of this.live(p))if(!u.freeze){
-   this.trigger(p,u,when)
-   this.trigger(p,u.gear,when)
+   this.trigger(p,u,when,{unit:u})
+   this.trigger(p,u.gear,when,{owner:u})
   }
   this.trigger(p,p.field,when)
  }
@@ -250,7 +306,7 @@ class Duel {
     p.grave.push(u.card)
     if(u.gear)p.grave.push(u.gear)
     this.log('「'+C[u.id].name+'」离场')
-    this.trigger(p,u,'death');this.trigger(p,u.gear,'death')
+    this.trigger(p,u,'death',{unit:u});this.trigger(p,u.gear,'death',{owner:u})
     if(native(u)===21)this.hit(this.players[1-p.i].hero,val(u).伤害)
     if(native(u)===24)this.scry(p,val(u).推演)
     if(native(u)===93)this.draw(p,val(u).抽牌)
@@ -265,7 +321,7 @@ class Duel {
  summon(p,c){
   if(p.board.length>=7)return
   const {id}=c,d=C[id]
-  const u={id,uid:'m'+(++this.seq),i:p.i,card:c,hp:d.hp,max:d.hp,atk:d.atk,sh:0,fresh:true,spent:false,progress:0}
+  const u={id,uid:'m'+(++this.seq),i:p.i,card:c,hp:d.hp,max:d.hp,atk:d.atk,sh:0,fresh:true,spent:false,progress:0,energy:0}
   u.barrier=kw(u,'屏障');u.stealth=kw(u,'隐匿')
   p.board.push(u)
   this.event('enter',{uid:u.uid})
@@ -289,6 +345,24 @@ class Duel {
   this.hit(t,this.atk(u)+(t.hero&&kw(u,'猎杀')?1:0),u)
   this.hit(u,back,t)
   if(kw(t,'反击'))this.hit(u,1,t)
+  const p=this.players[u.i]
+  this.later(()=>{
+   if(u.hp>0){
+    this.trigger(p,u,'attack',{target:t,unit:u})
+    if(u.gear)this.trigger(p,u.gear,'attack',{target:t,owner:u})
+    this.charge(p,u,1)
+   }
+  })
+  if(!t.hero&&back>0&&t.hp>0){
+   const q=this.players[t.i]
+   this.later(()=>{
+    if(t.hp>0){
+     this.trigger(q,t,'damaged',{target:u,unit:t})
+     if(t.gear)this.trigger(q,t.gear,'damaged',{target:u,owner:t})
+     this.charge(q,t,1)
+    }
+   })
+  }
   this.finish()
   return true
  }
@@ -298,6 +372,7 @@ class Duel {
    case 'allies':return this.all(this.me)
    case 'ally':return a
    case 'any':return a.concat(b)
+   case 'foe':return b.concat(this.opp.hero)
    case 'enemy':return b
    case 'hurt':return b.filter(hurt)
    case 'broken':return b.filter(t=>hurt(t)||t.sh)
@@ -337,14 +412,17 @@ class Duel {
   if(d.type==='战'){
    if(p.field)p.grave.push(p.field)
    p.field={...c,uses:d.uses,cd:0,used:false}
-  }else if(d.type==='装')this.equip(t,c)
-  else{
+   this.trigger(p,c,'play',{target:t})
+  }else if(d.type==='装'){
+   this.equip(t,c)
+   this.trigger(p,t.gear,'play',{target:t,owner:t})
+  }else{
    const u=d.type==='随'?this.summon(p,c):null
    if(!u){p.grave.push(c);p.cut=0;p.spells++}
    if(d.native!==false)this.effect(id,t,u,b,boost)
    if(!u)this.later(()=>this.spellTriggers(p))
+   this.trigger(p,u||c,'play',u?{target:t,unit:u}:{target:t})
   }
-  this.trigger(p,c,'play')
   this.finish()
   return true
  }
@@ -356,8 +434,9 @@ class Duel {
    p.grave.push(t.gear)
   }
   const r=val(c),id=native(c)
-  const a=id?(r.攻击||0)*(id===14?h:1):0
-  const v=id?(r.生命||0)*(id===11?h:id===15?+hurt(p.hero):1):0
+  let a=0,v=0
+  if(id){a=(r.攻击||0)*(id===14?h:1);v=(r.生命||0)*(id===11?h:id===15?+hurt(p.hero):1)}
+  else{a=C[c.id].equipAtk||0;v=C[c.id].equipHp||0}
   this.buff(t,a,v)
   if(id===47)t.sh+=r.护盾
   t.gear={...c,a,h:v,progress:0}
@@ -600,6 +679,7 @@ class Duel {
   const attackers=p.board.filter(v=>this.attackTargets(v).includes(e.hero))
   if(attackers.length&&attackers.reduce((n,v)=>n+this.atk(v),0)>=e.hero.hp+e.hero.sh)return this.attack(attackers[0],e.hero)
   const choose=(m,id)=>best(this.targets(m),v=>{
+   if(v.hero)return v.i===p.i?(m==='allies'&&id!==-2?(v.max-v.hp)*2+1:5):5+(v.max-v.hp)*.6
    if(m==='allies'&&id!==-2)return (v.max-v.hp)*2+(v.hero?1:0)
    if(v.i===p.i)return (m==='any'?-100:0)+(v.hero?5:this.atk(v)+v.hp*.3+(v.gear?-3:0)+(!v.spent?2:0))
    return this.atk(v)*1.1+(v.hp+v.sh<=2?6:0)+(kw(v,'嘲讽')?2:0)+(hurt(v)?2:0)
