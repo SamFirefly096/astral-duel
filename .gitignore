@@ -9,3 +9,4 @@ assets/*.png
 
 __pycache__/
 *.pyc
+.cards.*.tmp
