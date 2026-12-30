@@ -1,0 +1,654 @@
+'use strict';
+globalThis.RailInit = function RailInit(){
+const {cards:C,powers} = DB
+const pool = C.slice(1)
+const native = x=>C[x?.id]?.native===false?0:x?.id
+const val = x=>C[x.id].params
+const token = (id,name,type,text,kw='') => C[id]={id,name,type,text,kw,cost:0,atk:1,hp:1,path:'开拓',rarity:'普通',set:'衍生牌',extra:0}
+token(107,'后手补给','法','仅在本回合获得 1 点战技点。')
+token(108,'虫群','随','虫群。','虫群')
+token(109,'猫猫糕','随','谢幕：恢复你的英雄 1 点生命。','谢幕')
+token(110,'忆灵','随','谢幕：抽 1 张牌。','忆灵、谢幕')
+const pick = a=>a[Math.floor(Math.random()*a.length)]
+function shuffle(arr) {
+ for(let i=arr.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1))
+  ;[arr[i],arr[j]]=[arr[j],arr[i]]
+ }
+ return arr
+}
+const kw = (u,s)=>!!C[u.id]?.kw?.includes(s)
+const hurt = u=>u.hp<u.max
+const count = (arr,x)=>arr.filter(v=>v===x).length
+const maxCopies = id=>C[id].rarity==='传说'?1:2
+const sortDeck = arr=>arr.sort((a,b)=>C[a].cost-C[b].cost||a-b)
+const classCount = d=>d.cards.filter(id=>C[id].path===d.path).length
+function validate(d) {
+ if(!d || !powers[d.path] || !Array.isArray(d.cards) || d.cards.length!==30) return '请组满 30 张牌'
+ if(d.cards.some(id=>!pool.includes(C[id])||![d.path,'开拓'].includes(C[id].path)))return '只能加入本命途和开拓牌'
+ if(d.cards.some(id=>count(d.cards,id)>maxCopies(id)))return '同名牌超出上限'
+ if(!d.free && classCount(d)!==15)return '经典构筑需要 15 张职业牌和 15 张中立牌'
+ return ''
+}
+function fillDeck(d) {
+ const list=d.cards
+ const available = path=>shuffle(pool.filter(c=>c.path===path).flatMap(c=>Array(Math.max(0,maxCopies(c.id)-count(list,c.id))).fill(c.id)))
+ const own=available(d.path),basic=available('开拓')
+ const n=Math.min(30-list.length,Math.max(0,15-classCount(d)))
+ list.push(...own.splice(0,n))
+ list.push(...basic.slice(0,30-list.length))
+ return sortDeck(list)
+}
+const powerModes={'毁灭':'any','智识':'','存护':'allies','丰饶':'allies','巡猎':'ally','同谐':'ally','虚无':'enemy','欢愉':'','记忆':'enemy','繁育':''}
+const targets={23:'hurt',27:'enemy',29:'enemy',44:'enemy',46:'enemy',49:'ally',59:'enemy',65:'allies',71:'broken',73:'enemy',75:'hurt',78:'enemy',81:'enemy',89:'ally',96:'allies',97:'hurt',99:'ally',100:'ally',103:'allies',104:'enemy'}
+const targetLabels={any:'选择任一随从',enemy:'选择敌方随从',ally:'选择友方随从',allies:'选择友方英雄或随从',hurt:'选择已受伤的敌方随从',broken:'选择受伤或有盾的敌方随从',attack:'选择攻击目标'}
+function mode(id,b) {
+ if(!C[id].native&&id<=106)return C[id].type==='装'?'ally':''
+ if(C[id].type==='装') return 'ally'
+ if(id===72 && b===1 || id===101 && b===0) return 'enemy'
+ return targets[id]||''
+}
+class Duel {
+ constructor(decks,first=Math.random()<.5?0:1) {
+  this.first=first
+  this.turn=first
+  this.seq=0
+  this.round=0
+  this.result=null
+  this.queue=[]
+  this.choice=null
+  this.logs=[]
+  this.events=[]
+  this.players=decks.map((d,i)=>{
+   const deck=shuffle(d.cards.map(id=>({id})))
+   return {i,info:d,path:d.path,deck,hand:deck.splice(0,i===first?3:4),grave:[],board:[],mana:0,cap:0,power:false,
+    hero:{hero:true,i,uid:'h'+i,hp:30,max:30,sh:0},unique:new Set(d.cards).size===30,field:null,spells:0,cut:0,fatigue:0}
+  })
+  this.opening=true
+ }
+ get me(){return this.players[this.turn]}
+ get opp(){return this.players[1-this.turn]}
+ get active(){return this.result===null&&!this.choice&&!this.opening}
+ log(s){this.logs.push(s)}
+ label(p){return p.i?'对手':'你'}
+ event(kind,props){this.events.push({kind,...props})}
+ later(fn){this.queue.push(fn)}
+ finish(){
+  this.clean()
+  while(this.queue.length && !this.choice && this.result===null){
+   this.queue.shift()()
+   this.clean()
+  }
+ }
+ mulligan(replace=[]){
+  if(!this.opening)return
+  this.opening=false
+  this.players.forEach(p=>{
+   const returned=[]
+   p.hand=p.hand.map((c,k)=>{
+    if(p.i?C[c.id].cost>=4:replace.includes(k)){returned.push(c);return p.deck.shift()}
+    return c
+   })
+   p.deck.push(...returned)
+   shuffle(p.deck)
+   if(p.i!==this.first)p.hand.push({id:107,gen:true})
+   p.hand=p.hand.filter(c=>{
+    if(native(c)!==60)return true
+    this.later(()=>this.gift(p))
+    return false
+   })
+  })
+  this.start()
+  this.finish()
+ }
+ all(p){return [p.hero,...p.board]}
+ live(p){return p.board.filter(u=>u.hp>0)}
+ find(uid){return this.players.flatMap(p=>this.all(p)).find(t=>t.uid===uid)}
+ gain(p,c){
+  if(p.hand.length<10)p.hand.push(c)
+  else{p.grave.push(c);this.log(this.label(p)+'的手牌已满，烧毁了「'+C[c.id].name+'」')}
+ }
+ draw(p,n=1){
+  for(let i=0;i<n;i++){
+   const c=p.deck.shift()
+   if(!c){this.hit(p.hero,++p.fatigue);this.log(this.label(p)+'受到 '+p.fatigue+' 点疲劳伤害')}
+   else if(native(c)===60)this.gift(p,c)
+   else this.gain(p,c)
+  }
+ }
+ discard(p){if(p.hand.length)p.grave.push(...p.hand.splice(Math.floor(Math.random()*p.hand.length),1))}
+ gift(p,c={id:60}){
+  p.grave.push(c)
+  const k=Math.floor(Math.random()*6)
+  this.log(this.label(p)+'拆开惊喜礼物 · '+['抽牌','治疗','自伤并抽牌','换牌','获得命途牌','洗回并抽牌'][k])
+  if(k===1)this.heal(p.hero,2)
+  else if(k===4)this.gain(p,{id:pick(pool.filter(c=>c.path===p.path)).id,gen:true,cut:1})
+  else{
+   if(k===2)this.hit(p.hero,1)
+   if(k===3)this.discard(p)
+   if(k===5 && p.hand.length){p.deck.push(...p.hand.splice(Math.floor(Math.random()*p.hand.length),1));shuffle(p.deck)}
+   this.draw(p)
+  }
+ }
+ scry(p,n,after){
+  this.later(()=>{
+   const cards=p.deck.splice(0,n)
+   const done=(order,top)=>{
+    p.deck.unshift(...order.slice(0,top).map(j=>cards[j]))
+    p.deck.push(...order.slice(top).map(j=>cards[j]))
+    this.log(this.label(p)+'推演了 '+cards.length+' 张牌')
+    if(after)after()
+    for(const u of this.live(p))if(native(u.gear)===41&&!u.gear.used){u.gear.used=true;this.draw(p,val(u.gear).抽牌)}
+   }
+   if(!cards.length)done([],0)
+   else this.choice={kind:'scry',i:p.i,cards,done}
+  })
+ }
+ discover(p,n){
+  while(n-->0)this.later(()=>{
+   const cards=shuffle(pool.filter(c=>c.type==='法'&&c.path===p.path)).slice(0,3)
+   if(cards.length)this.choice={kind:'discover',i:p.i,cards,done:k=>this.gain(p,{id:cards[k].id,gen:true})}
+  })
+ }
+ resolve(...args){
+  const q=this.choice
+  if(!q||this.result!==null)return
+  if(q.kind==='scry'){
+   const [order,n]=args
+   if(!Array.isArray(order)||order.length!==q.cards.length||!q.cards.every((c,j)=>order.includes(j))||!(n>=0&&n<=order.length))return
+  }else if(!q.cards[args[0]])return
+  this.choice=null
+  q.done(...args)
+  this.finish()
+ }
+ buff(u,a,h){if(u){u.atk=Math.max(0,u.atk+a);u.max+=h;u.hp+=h}}
+ heal(u,n,over=false){
+  if(!u||u.hp<=0)return
+  if(over)u.sh+=Math.max(0,u.hp+n-u.max)
+  const gain=Math.min(n,u.max-u.hp)
+  u.hp+=gain
+  if(gain)this.event('change',{uid:u.uid,n:gain})
+ }
+ hit(t,n,src){
+  if(!t||t.hp<=0||n<=0)return 0
+  if(t.barrier){t.barrier=false;this.event('change',{uid:t.uid,n:'屏障'});return 0}
+  if(!t.hero&&native(src)===94&&hurt(t))n+=val(src).追加
+  if(!t.hero&&native(src?.gear)===79&&(hurt(t)||t.sh))n+=val(src.gear).追加
+  const block=Math.min(t.sh,n)
+  t.sh-=block
+  n-=block
+  if(block)this.event('change',{uid:t.uid,n:'护盾 −'+block})
+  if(!n)return 0
+  t.hp-=n
+  this.event('change',{uid:t.uid,n:-n})
+  const p=this.players[t.i],e=this.players[1-t.i]
+  if(t.hero){
+   for(const u of this.live(p))if([68,69].includes(native(u)))u.atk+=val(u).攻击
+   if(native(p.field)===80&&!p.field.used){p.field.used=true;this.draw(p,val(p.field).抽牌)}
+  }else{
+   if(native(p.field)===7&&!p.field.used){t.sh+=val(p.field).护盾;p.field.used=true}
+   if(native(t.gear)===47&&!t.gear.used){t.sh+=val(t.gear).额外护盾;t.gear.used=true}
+   if(native(e.field)===9&&!e.field.used){t.dot=(t.dot||0)+val(e.field).侵蚀;e.field.used=true}
+  }
+  if(src){
+   const owner=this.players[src.i]
+   if(kw(src,'汲取'))this.heal(owner.hero,n)
+   if(kw(src,'致命')&&!t.hero)t.hp=0
+   if(native(src)===50)this.milestone(src,owner,n,r=>{
+    this.later(()=>this.all(p).forEach(u=>{this.hit(u,r.伤害);u.burn=(u.burn||0)+r.燃烧}))
+   })
+   if(t.hero&&native(src.gear)===53)this.milestone(src.gear,owner,n,r=>{
+    src.atk+=r.加冕攻击
+    this.draw(owner,r.抽牌)
+   })
+  }
+  return n
+ }
+ milestone(obj,p,amount,apply){
+  const r=val(obj)
+  const sum=obj.progress+amount, times=Math.floor(sum/r.里程)
+  obj.progress=sum%r.里程
+  for(let i=0;i<times;i++){
+   obj.crown=(obj.crown||0)+1
+   this.log(C[obj.id].name+' · 第 '+obj.crown+' 次加冕')
+   apply(r)
+   this.trigger(p,obj,'crown')
+  }
+ }
+ trigger(p,source,when){
+  if(!source)return
+  const e=this.players[1-p.i]
+  for(const row of C[source.id]?.effects||[]){
+   if(row.when!==when)continue
+   const n=row.n
+   this.log(C[source.id].name+' · '+Forge.triggers[when]+' · '+Forge.actions[row.action].replace('{n}',n))
+   switch(row.action){
+    case 'draw':this.draw(p,n);break
+    case 'damage':this.hit(e.hero,n);break
+    case 'area':this.live(e).forEach(u=>this.hit(u,n));break
+    case 'shield':p.hero.sh+=n;break
+    case 'heal':this.heal(p.hero,n);break
+    case 'self':this.hit(p.hero,n);break
+    case 'buff':this.live(p).forEach(u=>this.buff(u,n,n));break
+    case 'burn':e.hero.burn=(e.hero.burn||0)+n;break
+    case 'scry':this.scry(p,n);break
+   }
+  }
+ }
+ zoneTriggers(p,when){
+  for(const u of this.live(p))if(!u.freeze){
+   this.trigger(p,u,when)
+   this.trigger(p,u.gear,when)
+  }
+  this.trigger(p,p.field,when)
+ }
+ clean(){
+  for(const p of this.players){
+   const dead=p.board.filter(u=>u.hp<=0)
+   p.board=this.live(p)
+   for(const u of dead){
+    p.grave.push(u.card)
+    if(u.gear)p.grave.push(u.gear)
+    this.log('「'+C[u.id].name+'」离场')
+    this.trigger(p,u,'death');this.trigger(p,u.gear,'death')
+    if(native(u)===21)this.hit(this.players[1-p.i].hero,val(u).伤害)
+    if(native(u)===24)this.scry(p,val(u).推演)
+    if(native(u)===93)this.draw(p,val(u).抽牌)
+    if(u.id===110)this.draw(p)
+    if(u.id===109)this.heal(p.hero,1)
+    if(native(u.gear)===40)this.scry(p,val(u.gear).推演)
+   }
+  }
+  const [a,b]=this.players.map(p=>p.hero.hp<=0)
+  if(a||b){this.result=a&&b?2:a?1:0;this.choice=null}
+ }
+ summon(p,c){
+  if(p.board.length>=7)return
+  const {id}=c,d=C[id]
+  const u={id,uid:'m'+(++this.seq),i:p.i,card:c,hp:d.hp,max:d.hp,atk:d.atk,sh:0,fresh:true,spent:false,progress:0}
+  u.barrier=kw(u,'屏障');u.stealth=kw(u,'隐匿')
+  p.board.push(u)
+  this.event('enter',{uid:u.uid})
+  return u
+ }
+ atk(u){return u.atk+(native(u)===64?this.live(this.players[u.i]).filter(v=>v!==u&&kw(v,'虫群')).length*val(u).攻击:0)}
+ attackTargets(u){
+  if(!this.active||!u||u.hero||u.i!==this.turn||u.spent||u.freeze||!this.atk(u)||!this.me.board.includes(u))return []
+  if(u.fresh&&!kw(u,'突进')&&!kw(u,'冲锋'))return []
+  const a=this.opp.board.filter(v=>!v.stealth)
+  const taunts=a.filter(v=>kw(v,'嘲讽'))
+  if(taunts.length)return kw(u,'锁敌')?[]:taunts
+  return [...(kw(u,'锁敌')?[]:a),...(u.fresh&&!kw(u,'冲锋')?[]:[this.opp.hero])]
+ }
+ attack(u,t){
+  if(!this.attackTargets(u).includes(t))return false
+  u.spent=true;u.stealth=false
+  this.log(C[u.id].name+' 攻击 '+(t.hero?'英雄':C[t.id].name))
+  this.event('attack',{from:u.uid,to:t.uid})
+  const back=t.hero?0:this.atk(t)
+  this.hit(t,this.atk(u)+(t.hero&&kw(u,'猎杀')?1:0),u)
+  this.hit(u,back,t)
+  if(kw(t,'反击'))this.hit(u,1,t)
+  this.finish()
+  return true
+ }
+ targets(m){
+  const a=this.me.board, b=this.opp.board.filter(u=>!u.stealth)
+  switch(m){
+   case 'allies':return this.all(this.me)
+   case 'ally':return a
+   case 'any':return a.concat(b)
+   case 'enemy':return b
+   case 'hurt':return b.filter(hurt)
+   case 'broken':return b.filter(t=>hurt(t)||t.sh)
+   default:return []
+  }
+ }
+ cost(c){return Math.max(0,C[c.id].cost-(c.cut||0)-(C[c.id].type==='法'?this.me.cut:0))}
+ options(id){
+  if(!C[id].native||id===4&&this.me.unique)return null
+  const r=C[id].params
+  if(id===4)return ['全体随从 +'+r.攻击+'/+'+r.生命,'全体友方恢复 '+r.治疗+' 点生命']
+  if(id===72)return ['自伤 '+r.自伤+' 点，抽 '+r.抽牌+' 张牌','对敌方随从造成 '+r.伤害+' 点伤害']
+  if(id===101)return ['对敌方随从造成 '+r.伤害+' 点伤害','抽 '+r.抽牌+' 张牌并恢复 '+r.治疗+' 点生命']
+  return null
+ }
+ allowed(k,boost=false){
+  const p=this.me,c=p.hand[k]
+  if(!this.active||!c)return '请等待你的回合'
+  const d=C[c.id]
+  if(this.cost(c)+(boost?d.extra:0)>p.mana)return '战技点不足'
+  if(boost&&!d.extra)return '无法强化'
+  if(d.type==='随'&&p.board.length>=7)return '随从区已满'
+  if(d.type!=='随'&&mode(c.id)&&!this.targets(mode(c.id)).length)return targetLabels[mode(c.id)]+' · 当前无目标'
+  if(c.id===107&&p.mana>=10)return '战技点已满'
+  return ''
+ }
+ play(k,t=null,b=0,boost=false){
+  if(this.allowed(k,boost))return false
+  const p=this.me,c=p.hand[k],id=c.id,d=C[id],m=mode(id,b)
+  if(this.options(id)&&(!this.options(id)[b]||m&&!this.targets(m).length))return false
+  if(m&&this.targets(m).length&&!this.targets(m).includes(t))return false
+  if(!m||!this.targets(m).length)t=null
+  p.mana-=this.cost(c)+(boost?d.extra:0)
+  p.hand.splice(k,1)
+  this.log(this.label(p)+'打出「'+d.name+'」'+(boost?' · 爆能强化':''))
+  this.event('play',{id,i:p.i})
+  if(d.type==='战'){
+   if(p.field)p.grave.push(p.field)
+   p.field={...c,uses:d.uses,cd:0,used:false}
+  }else if(d.type==='装')this.equip(t,c)
+  else{
+   const u=d.type==='随'?this.summon(p,c):null
+   if(!u){p.grave.push(c);p.cut=0;p.spells++}
+   if(d.native!==false)this.effect(id,t,u,b,boost)
+   if(!u)this.later(()=>this.spellTriggers(p))
+  }
+  this.trigger(p,c,'play')
+  this.finish()
+  return true
+ }
+ equip(t,c){
+  const p=this.me,h=Number(p.unique)
+  if(t.gear){
+   t.atk=Math.max(0,t.atk-t.gear.a)
+   t.max-=t.gear.h;t.hp=Math.min(t.max,t.hp)
+   p.grave.push(t.gear)
+  }
+  const r=val(c),id=native(c)
+  const a=id?(r.攻击||0)*(id===14?h:1):0
+  const v=id?(r.生命||0)*(id===11?h:id===15?+hurt(p.hero):1):0
+  this.buff(t,a,v)
+  if(id===47)t.sh+=r.护盾
+  t.gear={...c,a,h:v,progress:0}
+ }
+
+ spellTriggers(p){
+  const e=this.players[1-p.i]
+  for(const u of this.live(p)){
+   if(u.freeze)continue
+   if(!u.used&&native(u)===83){u.used=true;u.atk+=val(u).攻击}
+   if(!u.used&&native(u)===87&&this.live(e).length){u.used=true;this.hit(pick(this.live(e)),val(u).伤害,u)}
+   const r=u.gear&&val(u.gear)
+   switch(native(u.gear)){
+    case 12:if(p.spells===1)this.draw(p,r.抽牌);break
+    case 18:this.buff(pick(this.live(e)),-r.削弱,0);break
+    case 42:this.buff(u,0,r.生命);break
+    case 48:Math.random()<.5?u.atk+=r.追加攻击:this.buff(u,0,r.追加生命);break
+   }
+  }
+  this.zoneTriggers(p,'spell')
+  const f=p.field
+  if(f&&!f.used&&[6,35,92,106].includes(native(f))){
+   f.used=true
+   const r=val(f)
+   if(f.id===6)p.unique?this.draw(p,r.抽牌):this.scry(p,r.推演)
+   else if(f.id===35)pick([()=>this.draw(p,r.抽牌),()=>p.hero.sh+=r.护盾,()=>this.scry(p,r.推演)])()
+   else this.scry(p,r.推演)
+  }
+ }
+ effect(id,t,u,b,boost){
+  const p=this.me,e=this.opp,h=p.hero,un=p.unique,r=C[id].params
+  const area=n=>this.live(e).forEach(v=>this.hit(v,n,u))
+  const draw=(k=1)=>this.draw(p,k)
+  const make=(j,n=1)=>{while(n-->0)this.summon(p,{id:j,gen:true})}
+  const gift=n=>{while(n-->0)e.deck.push({id:60,gen:true});shuffle(e.deck)}
+  const poison=(v,extra=false)=>{if(v){this.hit(v,extra?r.强化伤害:r.伤害,u);v.dot=(v.dot||0)+(extra?r.强化侵蚀:r.侵蚀)}}
+  switch(id){
+   case 1:p.board.filter(v=>v!==u).forEach(v=>this.buff(v,r.攻击,un?r.生命:0));break
+   case 2:if(hurt(h))draw(r.抽牌);break
+   case 3:case 95:this.scry(p,r.推演);break
+   case 4:
+    if(!b||un)p.board.forEach(v=>this.buff(v,r.攻击,r.生命))
+    if(b||un)this.all(p).forEach(v=>this.heal(v,r.治疗))
+    break
+   case 5:case 54:this.scry(p,r.推演,()=>{if(p.spells>=r.连携)draw(r.抽牌)});break
+   case 16:this.scry(p,r.推演,()=>{if(un)draw(r.抽牌)});break
+   case 17:area(r.伤害);this.heal(h,e.board.filter(v=>v.hp<=0).length*r.治疗);break
+   case 20:case 74:this.hit(h,r.自伤);break
+   case 23:case 97:this.hit(t,r.伤害,u);break
+   case 27:this.buff(t,-r.削弱,0);break
+   case 28:case 30:area(r.伤害);break
+   case 29:this.hit(t,t?.sh?r.破盾伤害:r.伤害,u);break
+   case 31:area(r.伤害);break
+   case 32:make(108,2);break
+   case 33:case 45:e.board.forEach(v=>v.dot=(v.dot||0)+(id===45&&hurt(v)?r.受伤侵蚀:r.侵蚀));break
+   case 36:this.scry(p,r.推演,()=>{if(un)h.sh+=r.护盾});break
+   case 37:this.all(p).forEach(v=>v.sh+=r.护盾+(un?r.额外护盾:0));break
+   case 38:case 55:this.scry(p,r.推演,()=>draw(r.抽牌+(boost?r.强化抽牌:0)));break
+   case 39:make(109,2);break
+   case 43:{
+    const v=pick(this.all(e));this.hit(v,r.伤害)
+    if(!v.hero)this.hit(pick(this.live(e)),r.追加)
+    break
+   }
+   case 44:{const wounded=hurt(t);this.hit(t,r.伤害);if(wounded)area(r.追加);break}
+   case 46:t.freeze=true;t.delay=r.侵蚀;break
+   case 49:this.buff(t,r.攻击,r.生命);if(un)draw(r.抽牌);break
+   case 51:
+    for(const a of this.players){
+     for(const k of ['deck','hand','grave'])a[k]=a[k].filter(c=>!c.gen)
+     for(const v of a.board){
+      if(v.card.gen)v.hp=0
+      if(v.gear?.gen){v.atk=Math.max(0,v.atk-v.gear.a);v.max-=v.gear.h;v.hp=Math.min(v.hp,v.max);v.gear=null}
+     }
+     if(a.field?.gen)a.field=null
+    }
+    break
+   case 56:this.discover(p,un?2:1);break
+   case 57:gift(p.board.some(v=>v!==u&&C[v.id].group==='假面愚者')?r.额外礼物:r.礼物);break
+   case 59:
+    poison(t)
+    if(boost)this.later(()=>{
+     const list=this.targets('enemy')
+     if(list.length===1)poison(list[0],true)
+     if(list.length>1)this.choice={i:p.i,kind:'target',cards:list,done:k=>poison(list[k],true)}
+    })
+    break
+   case 60:this.gift(p);break
+   case 61:{
+    const card=pick(e.hand.filter(c=>C[c.id].type==='随'))
+    if(card&&e.board.length<7)this.buff(this.summon(e,e.hand.splice(e.hand.indexOf(card),1)[0]),r.攻击,r.生命)
+    break
+   }
+   case 62:this.discard(e);this.draw(e);break
+   case 63:e.grave.push(...e.deck.splice(0,r.磨牌));gift(r.礼物);break
+   case 65:this.heal(t,r.治疗,true);break
+   case 66:make(110);break
+   case 70:this.hit(h,r.自伤);if(hurt(h))u.atk+=r.攻击;break
+   case 71:this.hit(t,r.伤害,u);break
+   case 72:if(b)this.hit(t,r.伤害,u);else{this.hit(h,r.自伤);draw(r.抽牌)}break
+   case 73:this.hit(t,t&&hurt(t)?r.受伤伤害:r.伤害,u);break
+   case 75:this.hit(t,r.伤害,u);break
+   case 76:this.hit(h,r.自伤);draw(r.抽牌);break
+   case 77:area(r.伤害);this.hit(h,r.自伤);break
+   case 78:this.hit(t,hurt(h)?r.受伤伤害:r.伤害);break
+   case 81:{
+    this.hit(t,r.伤害,u)
+    const list=this.targets('enemy').filter(v=>v!==t)
+    if(p.spells>=r.连携&&list.length){
+     if(list.length===1)this.hit(list[0],r.追加,u)
+     else this.choice={i:p.i,kind:'target',cards:list,done:k=>this.hit(list[k],r.追加,u)}
+    }break
+   }
+   case 82:case 88:draw(r.抽牌+(un?r.额外抽牌:0));break
+   case 84:if(p.spells)draw(r.抽牌);break
+   case 85:this.discover(p,1);break
+   case 86:this.scry(p,r.推演,()=>{if(p.power)draw(r.抽牌)});break
+   case 89:this.buff(t,r.攻击,r.生命);if(p.spells>=2)draw(r.抽牌);break
+   case 90:area(r.伤害+(p.spells>=r.连携?r.追加:0));break
+   case 91:case 105:draw(r.抽牌+(un?r.额外抽牌:0));break
+   case 96:this.heal(t,r.治疗);if(p.power)draw(r.抽牌);break
+   case 98:p.cut+=r.减费;break
+   case 99:if(t)t.sh+=r.护盾;break
+   case 100:if(t){this.buff(t,r.攻击,r.生命);draw(r.抽牌)}break
+   case 101:if(b){draw(r.抽牌);this.heal(h,r.治疗)}else this.hit(t,r.伤害,u);break
+   case 102:this.scry(p,r.推演,()=>draw(r.抽牌));break
+   case 103:this.heal(t,r.治疗);draw(r.抽牌);break
+   case 104:{const wounded=hurt(t);this.hit(t,r.伤害);if(wounded)draw(r.抽牌);break}
+   case 107:p.mana++;break
+  }
+ }
+ skillMode(field=false){return field?(this.me.field?.id===58?'ally':''):powerModes[this.me.path]}
+ skillError(field=false){
+  const p=this.me,f=p.field
+  if(!this.active)return '请等待你的回合'
+  if(field){
+   if(!f?.uses)return '没有可用次数'
+   if(f.cd)return '战场冷却中'
+  }else if(p.power)return '本回合已使用'
+  if(p.mana<(field?(val(f).激活??0):2))return '战技点不足'
+  if(!field&&p.path==='繁育'&&p.board.length===7)return '随从区已满'
+  const m=this.skillMode(field)
+  if(m&&!this.targets(m).length)return '没有合法目标'
+  return ''
+ }
+ skill(t,field=false){
+  if(this.skillError(field))return false
+  const p=this.me,e=this.opp,f=p.field,m=this.skillMode(field)
+  if(m&&!this.targets(m).includes(t))return false
+  p.mana-=field?(val(f).激活??0):2
+  this.log(this.label(p)+'发动「'+(field?C[f.id].name:p.path+'回响')+'」')
+  if(field){
+   f.cd=val(f).冷却;f.uses--
+   if(f.id===58)t.sh+=val(f).护盾
+   if(f.id===10)this.scry(p,val(f).推演,()=>{if(p.unique)this.draw(p,val(f).抽牌)})
+  }else{
+   p.power=true
+   switch(p.path){
+    case '毁灭':this.hit(t,2);break
+    case '智识':this.scry(p,2,()=>this.draw(p));break
+    case '巡猎':t.atk+=2;t.temp=2;break
+    case '同谐':this.buff(t,1,1);break
+    case '存护':t.sh+=2;break
+    case '丰饶':this.heal(t,2);break
+    case '虚无':this.hit(t,1);t.dot=(t.dot||0)+1;break
+    case '记忆':t.freeze=true;break
+    case '繁育':this.summon(p,{id:108,gen:true});break
+    case '欢愉':{
+     const list=[()=>this.hit(pick(this.all(e)),2),()=>this.draw(p)]
+     if(p.board.length)list.push(()=>this.buff(pick(p.board),2,2))
+     pick(list)()
+    }
+   }
+  }
+  this.finish()
+  return true
+ }
+ start(){
+  const p=this.me
+  if(this.first===this.turn)this.round++
+  this.log('第 '+this.round+' 回合 · '+this.label(p)+'的回合')
+  this.event('turn',{i:p.i})
+  p.cap=Math.min(10,p.cap+1);p.mana=p.cap
+  p.power=false;p.spells=0;p.cut=0
+  for(const a of this.players){
+   if(a.field)a.field.used=false
+   for(const v of a.board){v.used=false;if(v.gear)v.gear.used=false}
+  }
+  if(p.field?.cd)p.field.cd--
+  for(const u of this.all(p)){
+   if(u.dot){this.hit(u,u.dot);u.dot--}
+   if(u.hero)continue
+   u.fresh=false;u.spent=false
+   if(u.hp<=0||u.freeze)continue
+   if(kw(u,'燃魂')){this.hit(u,1);u.atk++}
+  }
+  this.clean()
+  if(this.result!==null)return
+  this.draw(p)
+  this.zoneTriggers(p,'start')
+  if(native(p.field)===34&&p.unique)this.draw(p,val(p.field).抽牌)
+  if(native(p.field)===67&&p.hand.length)this.later(()=>{
+   this.choice={i:p.i,kind:'discard',cards:p.hand.slice(),done:k=>{p.grave.push(...p.hand.splice(k,1));this.draw(p)}}
+  })
+ }
+ end(){
+  if(!this.active)return false
+  const p=this.me
+  for(const u of this.all(p)){
+   if(u.burn)this.hit(u,u.burn)
+   if(u.temp){u.atk=Math.max(0,u.atk-u.temp);u.temp=0}
+   if(u.delay){u.dot=(u.dot||0)+u.delay;u.delay=false}
+   if(!u.freeze&&native(u.gear)===13&&p.spells)this.heal(p.hero,val(u.gear).治疗)
+   u.freeze=false
+  }
+  this.zoneTriggers(p,'end')
+  if(native(p.field)===8&&hurt(p.hero))this.heal(p.hero,val(p.field).治疗)
+  this.clean()
+  this.later(()=>{this.turn=1-this.turn;this.start()})
+  this.finish()
+  return true
+ }
+
+ // Re-evaluate after each action. Never inspect the opponent's hand or future draws.
+ ai(){
+  const q=this.choice,p=this.me,e=this.opp
+  const best=(list,score)=>list.slice().sort((a,b)=>score(b)-score(a))[0]
+  if(q){
+   const a=this.players[q.i]
+   const score=k=>{
+    const d=C[q.cards[k].id]
+    return (d.cost<=a.cap+1?5:0)+d.cost*.45+(d.type==='随'?2:0)-(q.kind==='discard'&&d.id===107?10:0)
+   }
+   const indices=q.cards.map((_,k)=>k)
+   if(q.kind==='scry')this.resolve(indices.sort((x,y)=>score(y)-score(x)),indices.filter(k=>score(k)>=5).length)
+   else this.resolve(best(indices,k=>q.kind==='target'?10-q.cards[k].hp:q.kind==='discard'?-score(k):score(k)))
+   return
+  }
+  if(!this.active)return
+  const attackers=p.board.filter(v=>this.attackTargets(v).includes(e.hero))
+  if(attackers.length&&attackers.reduce((n,v)=>n+this.atk(v),0)>=e.hero.hp+e.hero.sh)return this.attack(attackers[0],e.hero)
+  const choose=(m,id)=>best(this.targets(m),v=>{
+   if(m==='allies'&&id!==-2)return (v.max-v.hp)*2+(v.hero?1:0)
+   if(v.i===p.i)return (m==='any'?-100:0)+(v.hero?5:this.atk(v)+v.hp*.3+(v.gear?-3:0)+(!v.spent?2:0))
+   return this.atk(v)*1.1+(v.hp+v.sh<=2?6:0)+(kw(v,'嘲讽')?2:0)+(hurt(v)?2:0)
+  })
+  const acts=[]
+  for(const [k,c] of p.hand.entries()){
+   if(this.allowed(k))continue
+   const {id}=c,d=C[id]
+   if(id===107){
+    if(p.hand.some(v=>this.cost(v)===p.mana+1&&!(C[v.id].type==='随'&&p.board.length===7)))acts.push([9,()=>this.play(k)])
+    continue
+   }
+   const foe=this.targets('enemy')
+   const b=id===101?+!foe.length:id===72?+!!foe.length:id===4?+this.all(p).some(v=>v.max-v.hp>=3):0
+   const m=mode(id,b),t=choose(m,id)
+   const boost=!!d.extra&&!this.allowed(k,true)
+   let score=2+this.cost(c)+(d.type==='随'?2:0)+(t?1:0)
+   if([77,90,17,45].includes(id))score=e.board.length?e.board.length*3+2:-1
+   if([20,74,70,76,77].includes(id)&&p.hero.hp<=2)score=-1
+   if(id===76&&p.hand.length>=7||id===39&&p.board.length===7)score=-1
+   if(d.type==='战'&&p.field?.id===id&&!d.uses)score=-1
+   if(id===98&&p.hand.some(v=>C[v.id].type==='法'))score+=3
+   if(d.type==='装'&&t?.gear)score-=5
+   if(id===107||score<0)continue
+   acts.push([score,()=>this.play(k,t,b,boost)])
+  }
+  for(const field of [true,false]){
+   if(this.skillError(field))continue
+   const m=this.skillMode(field),t=choose(m,p.path==='存护'?-2:-1)
+   if(m==='any'&&t.i===p.i||!field&&p.path==='丰饶'&&!hurt(t))continue
+   if(!field&&p.path==='巡猎'&&!this.attackTargets(t).length)continue
+   if(!field&&p.path==='智识'&&(p.hand.length>=9||!p.deck.length))continue
+   acts.push([field&&p.field.id===58?10:m==='any'&&t.hp<=2?6.5:1,()=>this.skill(t,field)])
+  }
+  if(acts.length&&best(acts,a=>a[0])[1]())return true
+  const fights=[]
+  for(const u of p.board)for(const v of this.attackTargets(u)){
+   let score=3+(e.hero.hp<13?4:0)
+   if(!v.hero){
+    const kills=!v.barrier&&this.atk(u)>=v.hp+v.sh, dies=!u.barrier&&this.atk(v)>=u.hp+u.sh
+    score=(kills?5+this.atk(v):1)+(dies?-this.atk(u):2)+(kw(v,'嘲讽')?3:0)
+   }
+   fights.push({u,v,score})
+  }
+  const f=best(fights,f=>f.score)
+  if(f&&f.score>=0)return this.attack(f.u,f.v)
+  return this.end()
+ }
+}
+globalThis.Rail={Duel,pool,validate,fillDeck,classCount,sortDeck,kw,mode,targets:targetLabels,pick,count,maxCopies}
+}
+if(globalThis.DB?.cards)RailInit()

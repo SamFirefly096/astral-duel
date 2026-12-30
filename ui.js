@@ -1,0 +1,643 @@
+'use strict';
+globalThis.DuelUI = function DuelUI(){
+const $=s=>document.querySelector(s), app=$('#app'),modal=$('#modal'),fx=$('#fx')
+const {cards:C,decks:defaults,powers,keywords}=DB
+const {Duel,mode,pool,kw,validate,fillDeck,classCount,sortDeck,count,maxCopies,pick}=Rail
+const types={随:'随从',装:'装备',战:'战场',法:'法术'}
+const heroes=[68,70,81,82],paths=Object.keys(powers)
+const artIds=[68,70,81,82,93,94,98,100,99,72,50,101,97,71,73,74,1,3,4,5,59,57,65,95,83,84,85,86,87,96,39,19,20,21,24,25,26,27,30,75,32,55,102,103,104,76,77,79,80,67,90,91,92,106,51,41,6,10,60,37,48,53,46,89,105,56,2,7,8,9,11,12,13,14,15,16,17,18,22,23,28,29,31,33,34,35,36,38,40,42,43,44,45,47,49,52,54,58,61,62,63,64,66,69,78,88]
+const faces={毁灭:68,巡猎:94,智识:81,同谐:100,存护:93,丰饶:65,虚无:59,欢愉:57,记忆:66,繁育:32}
+const portrait=d=>heroes[d.art]||faces[d.path]
+const icons={
+ sound:'<path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/>',
+ mute:'<path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m-6 0 6-6"/>',
+ gear:'<path d="m10 2-.7 2.4-2 1.1L5 5 2.7 9l1.8 1.9v2.2L2.7 15 5 19l2.3-.6 2 1.2L10 22h4l.7-2.4 2-1.2 2.3.6 2.3-4-1.8-1.9v-2.2L21.3 9 19 5l-2.3.5-2-1.1L14 2z"/><circle cx="12" cy="12" r="3.4"/>',
+ help:'<circle cx="12" cy="12" r="9.6"/><path d="M9 9a3 3 0 1 1 4.6 2.45Q12 12.5 12 14m0 3v.25"/>',
+ back:'<path d="M21 12H3m8-8-8 8 8 8"/>',next:'<path d="m9 5 7 7-7 7"/>',prev:'<path d="m15 5-7 7 7 7"/>',
+ close:'<path d="m5 5 14 14m0-14L5 19"/>', check:'<path stroke-width="2.7" d="m4 12 5 5L20 6"/>',
+ add:'<path d="M4 12h16M12 4v16"/>',
+ book:'<path d="M2 4q6-1 10 2 4-3 10-2v15q-6-1-10 2-4-3-10-2zM12 6v15M5 8l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1"/>',
+ cards:'<path d="M6 18 2 6l6-2m1 13V3h9m-4 3 8 2-4 14-9-2z"/><path fill="currentColor" stroke="none" d="m16.5 10 .1 3.2 2 1.4-2.6.3-1.4 2.4V15l-2.2-1.6 2.7-.5z"/>',
+ history:'<path d="M3 9a9.2 9.2 0 1 1 .6 7M2 4v6h6m4-3v6l3 2"/>',
+ trophy:'<path d="M6 3h12v6q0 7-6 7T6 9zM6 5H2q0 7 5 7m11-7h4q0 7-5 7M12 16v5m-5 0h10"/>',
+ swords:'<path d="m4 21 4-4m-3-3 5 5M3 3l4 1 11 11-3 3L4 7zM20 21l-4-4m3-3-5 5M14 8l3-4 4-1-1 4-4 4m-5 3-3 3-2-2 3-3"/>',
+ shuffle:'<path d="M3 6h3c5 0 7 12 12 12h3l-3 3m3-3-3-3M3 18h3c2 0 3-2 4-3m4-6q2-3 4-3h3l-3 3m3-3-3-3"/>',
+ star:'<path fill="currentColor" stroke="none" d="m12 0 2.6 9.4L24 12l-9.4 2.6L12 24l-2.6-9.4L0 12l9.4-2.6z"/>',
+ destroy:'<path fill="currentColor" stroke="none" d="M1 5l6 3-2-5 7 6 7-6-2 5 6-3-5 8-3 1 5 7-7-4-1 6-1-6-7 4 5-7-3-1zM8 0l4 3 4-3-4 7z"/><path stroke="#332433" d="m8 10 4 4 4-4"/>',
+ scholar:'<path d="M20 14a8 8 0 1 0-13 4l4 1 4-3-3-3-2 1"/><path d="M3 6l4-3 6 3-8 4 5 2M13 9h8l-5 3 4 5-6 5h-4"/>',
+ edit:'<path d="m4 15 13-13 5 5L9 20l-6 1zM14 5l5 5M4 15l5 5"/>',
+ menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
+ fullscreen:'<path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/>',
+ deck:'<path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>',
+ list:'<path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/>'
+}
+const ic=k=>'<svg viewBox="0 0 24 24" class="ic" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">'+icons[k]+'</svg>'
+const sym=p=>ic(p==='毁灭'?'destroy':p==='智识'?'scholar':'star')
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const btn=(a,t,cls='',attrs='')=>'<button data-a="'+a+'" class="'+cls+'" '+attrs+'>'+t+'</button>'
+const icon=(a,k,title)=>btn(a,ic(k),'icon','aria-label="'+title+'" title="'+title+'"')
+const gold=(a,t,disabled=false)=>btn(a,t,'gold',disabled?'disabled':'')
+const head=t=>'<h2 class="orn">'+ic('star')+t+ic('star')+'</h2>'
+const pathLabel=d=>d.path+' · '+d.name
+const names=['heroes','other','spells','extra','last']
+function art(id,cls=''){
+ const index=artIds.indexOf(({107:103,108:21,109:39,110:66})[id]||id)
+ const g=index<16?0:index<41?1:index<66?2:index<86?3:4
+ const n=index-[0,16,41,66,86][g],w=[4,5,5,4,4][g],h=g?5:4
+ const x=n%w,y=Math.floor(n/w)
+ return '<span class="art '+cls+'"><i class="'+names[g]+'" style="width:'+w*102+'%;height:'+h*102+'%;left:'+(-x*102-1)+'%;top:'+(-y*102-1)+'%"></i></span>'
+}
+const read=(k,f)=>{try{return JSON.parse(localStorage.getItem('astral.'+k))??f}catch{return f}}
+const save=(k,v)=>{try{localStorage.setItem('astral.'+k,JSON.stringify(v))}catch{toast('浏览器已限制本地保存，当前页面仍可使用')}}
+let custom=read('decks',[]).filter(d=>!validate(d)),records=read('records',[])
+const decks=()=>defaults.concat(custom)
+let selected=Math.min(read('selected',0),decks().length-1),enemy=-1,settings=read('settings',{audio:true,fast:false,motion:true})
+let screen='home',timer,g,opponent,off=[],intent=null,sorting=null,answer=null,finished=false
+let edit=null,filters={},popupReturn=null
+let ac,toastTimer
+function toast(s){
+ clearTimeout(toastTimer);$('#toast').textContent=s;$('#toast').classList.add('show')
+ toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),1850)
+}
+function sound(kind='tap'){
+ if(!settings.audio)return
+ try{
+  ac??=new (window.AudioContext||window.webkitAudioContext)()
+  if(ac.state==='suspended')ac.resume()
+  const o=ac.createOscillator(),a=ac.createGain(),t=ac.currentTime
+  const [f,end,d,v]=({tap:[850,520,.07,.043],play:[270,820,.24,.07],attack:[160,31,.21,.14],turn:[633,970,.36,.06],finish:[445,1150,.6,.07]})[kind]
+  o.type=kind==='attack'?'triangle':'sine'
+  o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(end,t+d)
+  a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.0001,t+d)
+  o.connect(a).connect(ac.destination);o.start();o.stop(t+d)
+ }catch{}
+}
+function dialog(title,body,cls='',lock=false){
+ clearTimeout(timer)
+ modal.innerHTML='<div class="veil" '+(lock?'':'data-a="close"')+'><section class="window '+cls+'" role="dialog" aria-label="'+title+'" data-a="noop">'+(lock?'':icon('close','close','关闭'))+(title?head(title):'')+body+'</section></div>'
+}
+function close(){
+ modal.innerHTML=''
+ if(popupReturn){const fn=popupReturn;popupReturn=null;fn();return}
+ if(screen==='duel')schedule()
+}
+const mark='<svg class="mark" viewBox="0 0 100 100" fill="none" stroke="currentColor"><circle cx="50" cy="50" r="34" stroke-width="2"/><circle cx="50" cy="50" r="29" stroke-width=".7"/><ellipse cx="50" cy="50" rx="49" ry="12" transform="rotate(-33 50 50)" stroke-width="2"/><path fill="currentColor" d="M50 0 58 41 87 50 58 57 50 100 42 57 13 50 42 41Z"/><path fill="#624f38" stroke="none" d="m50 21 5 23-5 6-5-6zm0 58-5-23 5-6 5 6z"/><path d="M23 23l54 54M17 74l66-48"/></svg>'
+function deckBanner(d,i){
+ return btn('deck:'+i,'<span class="banner-art">'+art(portrait(d))+'</span><i class="crest">'+sym(d.path)+'</i><span class="deck-title"><small>'+d.path+'</small><strong>'+esc(d.name)+'</strong></span><i class="tick">'+ic('check')+'</i>',
+ 'banner tint'+(d.art??4)+(selected===i?' chosen':''),'aria-pressed="'+(selected===i)+'"')
+}
+function home(){
+ clearTimeout(timer);g=null;screen='home';intent=null;popupReturn=null;modal.innerHTML='';fx.innerHTML=''
+ const page=Math.floor(selected/4),ds=decks()
+ app.className='home'
+ app.innerHTML='<div class="sky"></div><div class="stars">'+Array.from({length:28},(_,i)=>'<i style="left:'+((i*173)%97)+'%;top:'+((i*71)%100)+'%;animation-delay:-'+((i*7)%31)/10+'s"></i>').join('')+'</div>'+
+ '<div class="brand">'+mark+'<div><h1>命途对决</h1><small>ASTRAL DUEL</small></div></div>'+
+ '<nav class="tools">'+icon('help','help','对战规则')+icon('sound',settings.audio?'sound':'mute','音效开关')+icon('settings','gear','设置')+'</nav>'+
+ '<div class="launch"><div class="pick-head">'+(custom.length?icon('page:-1','prev','上一页'):'')+head(page?'自组卡组':'选择卡组')+(custom.length?icon('page:1','next','下一页'):'')+'</div>'+
+ '<div class="banners">'+ds.slice(page*4,page*4+4).map((d,i)=>deckBanner(d,page*4+i)).join('')+(page&&ds.length%4?btn('manage',ic('add')+' 新建卡组','empty-deck'):'')+'</div>'+
+ btn('enemy','<span>对手</span><b>'+ic(enemy===-1?'shuffle':'swords')+(enemy===-1?'随机 AI':esc(ds[enemy].name)+' · AI')+ic('next')+'</b>','enemy-select')+
+ '<div class="start-wrap">'+gold('start',ic('swords')+'开始对战')+'</div></div>'+
+ '<nav class="dock">'+[['library','book','卡牌图鉴'],['manage','cards','我的卡组'],['records','trophy','对战记录']].map(([a,k,t])=>btn(a,ic(k)+t)).join('')+'</nav>'
+}
+function preferences(){
+ dialog('游戏设置','<div class="settings">'+[['sound','对局音效',settings.audio],['fast','快速 AI 行动',settings.fast],['motion','动态特效',settings.motion]].map(([a,t,v])=>btn(a,t+'<i class="switch '+(v?'on':'')+'"></i>','setting')).join('')+
+ (document.fullscreenEnabled?btn('fullscreen','全屏显示'+ic('fullscreen'),'setting'):'')+'</div><p class="muted">卡牌与规则 0.8　·　单人对战</p>'+(g?btn('quit','认输并返回大厅','plain danger'):''))
+}
+function history(){
+ const wins=records.filter(r=>r.result===0).length
+ dialog('对战记录','<p class="muted">最近 '+records.length+' 局　·　胜利 '+wins+' 局</p><div class="list">'+(records.map(r=>'<div class="item"><b class="'+(r.result?'':'yellow')+'">'+['胜利','战败','平局'][r.result]+'</b><span>'+esc(r.d)+'　vs　'+esc(r.e)+'</span><small>'+r.round+' 回合</small></div>').join('')||'<p>还没有记录，开启你的第一局吧。</p>')+'</div>')
+}
+function help(){
+ dialog('对战规则','<div class="article"><h3>赢得对决</h3><p>双方英雄各有 30 点生命。先将对方英雄生命降至 0 即可获胜。先手抓 3 张，后手抓 4 张并在换牌后获得「后手补给」。每回合抽 1 张，战技点上限增加 1 并回满，最多 10 点。空牌库继续抽牌会受到从 1 递增的疲劳伤害。</p><h3>出牌与攻击</h3><p>点手牌查看完整效果并打出，也可以直接将牌拖上场。点亮边随从，再点高亮目标攻击。普通随从登场时不能攻击，双方随从交战会同时对彼此造成伤害。点击英雄查看回响，点回响按钮发动。长按随从查看详情。</p><p>手牌上限 10 张，每方最多 7 个随从、1 个战场，每个随从有 1 个装备位。新战场或装备会替换旧牌。主动战场使用后在第二个己方回合开始时恢复。没有有效目标仍可打出随从，跳过需要目标的登场效果。</p><h3>卡组与命途</h3><p>经典模式需要 15 张职业牌与 15 张开拓牌。自由模式保留单命途与 30 张限制，允许自选比例。同名最多 2 张，传说限 1 张。各命途仅通过回响提供技能。</p><h3>爆能强化</h3><p>打出时可按牌面选择额外支付一次战技点。基础和强化效果一起结算。</p><h3>关键词</h3>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'</b>　'+esc(v)+'</p>').join('')+'</div>','wide')
+}
+
+
+// Persist only changed records. Keep the full file for imports and GitHub review.
+const {clone,validateCard,render}=Forge
+const original=clone(DB.source)
+const getVersions=()=>DB.source.filter((c,i)=>JSON.stringify(c)!==JSON.stringify(original[i]))
+let draft,stagedCards
+function applyCard(raw){
+ const idx=raw.id-1
+ validateCard(raw,original[idx])
+ const value=clone(raw)
+ DB.source[idx]=value
+ Object.assign(C[value.id],render(value))
+}
+function persistPool(){
+ try{localStorage.setItem('astral.edits.v1',JSON.stringify(getVersions()));return true}
+ catch{return false}
+}
+function restoreDrafts(){
+ try{
+  const changes=read('edits.v1',[])
+  const staged=clone(original)
+  for(const item of changes)staged[item.id-1]=item
+  Forge.validate(staged,original)
+  changes.forEach(applyCard)
+ }catch{toast('本地卡牌与当前版本不兼容，已使用原牌库')}
+}
+function estimateHTML(raw){
+ const report=boost=>{
+  const r=estimateCard(raw,boost)
+  return '<div class="rating"><strong>'+r.mode+' · '+r.label+'</strong><b>'+r.score+' 分</b></div><p>预算 '+r.budget+'　估值 '+r.value+'　差额 '+(r.delta>0?'+':'')+r.delta+'</p>'
+ }
+ const r=estimateCard(raw)
+ return report(false)+(raw.native&&raw.extra?report(true):'')+'<p class="muted">身材 '+r.body+'　关键词 '+r.keys+'　效果 '+r.effects+'</p><small>'+esc(r.notes.join('。')||'仅供参考，请结合实战调整。')+'</small>'
+}
+function showDraft(){
+ const box=$('#editorPreview'),submit=$('[data-a="keepCard"]')
+ try{
+  validateCard(draft,original[draft.id-1])
+  const d=render(draft)
+  box.innerHTML='<div class="sample">'+card(d.id,d.cost,d)+'</div><div class="estimate">'+estimateHTML(draft)+'</div>'
+  $('#previewText').textContent=d.text+(d.extra?'\n爆能强化（+'+d.extra+'）'+d.boost:'')
+  submit.disabled=false
+ }catch(e){
+  box.innerHTML='<p class="danger">'+esc(e.message)+'</p>'
+  submit.disabled=true
+ }
+}
+function openEditor(id,scroll=0){
+ if(id)draft=clone(DB.source[id-1])
+ const d=draft
+ const num=(label,key,value,max=10,min=0)=>'<label>'+label+'<input type="number" inputmode="numeric" data-key="'+key+'" min="'+min+'" max="'+max+'" step="1" value="'+value+'"></label>'
+ const choose=(key,dict,v)=>'<select data-key="'+key+'">'+Object.entries(dict).map(([k,label])=>'<option value="'+k+'" '+(v===k?'selected':'')+'>'+label.replace('{n}','X')+'</option>').join('')+'</select>'
+ const times=Object.fromEntries(Forge.allowed(d).map(k=>[k,Forge.triggers[k]]))
+ const field=(label,k)=>'<label class="text-label">'+label+'<textarea data-key="'+k+'" rows="3" maxlength="600">'+esc(d[k])+'</textarea></label>'
+ const rows=d.effects.map((r,i)=>'<div class="effect-row">'+choose('row.'+i+'.when',times,r.when)+choose('row.'+i+'.action',Forge.actions,r.action)+num('','row.'+i+'.n',r.n,r.action==='scry'?5:10,1)+icon('dropEffect:'+i,'close','移除效果')+'</div>').join('')
+ const body='<div class="editor-body"><div id="editorPreview"></div><div class="edit-form"><h3>'+esc(d.name)+'　<small>'+d.key+'</small></h3><div class="numbers">'+
+ num('费用','cost',d.cost)+(d.type==='随'?num('攻击','atk',d.atk,30)+num('生命','hp',d.hp,30,1):'')+
+ (d.boost&&d.native?num('爆能','extra',d.extra):'')+'</div>'+
+ '<label class="native-toggle"><input type="checkbox" data-key="native" '+(d.native?'checked':'')+'>保留原有效果</label>'+
+ (d.native?'<div class="numbers">'+Object.entries(d.params).map(([k,v])=>num(k,'params.'+k,v,Forge.limit(k),Forge.min(k))).join('')+'</div>':'<p class="muted">原有特殊机制已关闭。战斗关键词保留，请添加新效果。</p>')+
+ '<div class="effect-head"><h3>自定义效果</h3>'+btn('extraEffect',ic('add')+'添加','plain',d.effects.length>=6?'disabled':'')+'</div>'+rows+
+ '<p class="muted" id="previewText"></p>'+
+ '<details><summary>关键词与牌面描述</summary><label class="text-label">关键词（顿号分隔）<input data-key="kw" value="'+esc(d.kw)+'"></label><p class="muted">嘲讽、冲锋、突进等战斗关键词直接生效。复杂机制由上方参数与动作决定。</p>'+
+ (d.native?field('牌面描述', 'text')+(d.boost?field('强化描述','boost'):'')+'<p class="muted">花括号引用实战参数。只改描述不会新增动作。</p>':'')+'</details></div></div>'+
+ '<div class="actions">'+btn('close','取消','plain')+btn('resetCard','恢复原牌','plain')+gold('keepCard','本地保存')+'</div>'
+ dialog('编辑卡牌',body,'editor')
+ const form=$('.edit-form')
+ form.scrollTop=scroll
+ form.oninput=e=>{
+  const el=e.target,k=el.dataset.key
+  if(!k)return
+  const value=el.type==='number'?el.valueAsNumber:el.value
+  const [group,i,prop]=k.split('.')
+  if(k==='native'){
+   if(!el.checked&&draft.effects.some(r=>r.when==='crown')){el.checked=true;toast('请先移除加冕触发的附加效果');return}
+   d.native=el.checked
+   openEditor(null,form.scrollTop);return
+  }
+  if(group==='row')d.effects[i][prop]=value
+  else if(group==='params')d.params[i]=value
+  else d[k]=value
+  showDraft()
+ }
+ showDraft()
+}
+function databaseDialog(){
+ const n=getVersions().length
+ const links='<a target="_blank" rel="noopener noreferrer" class="plain" href="'+Forge.rawURL+'">查看原始 JSON</a><a target="_blank" rel="noopener noreferrer" class="plain" href="'+Forge.editURL+'">在 GitHub 编辑 ↗</a>'
+ dialog('卡牌数据库','<div class="article database"><p>当前牌池共 106 张，本地变更 <b>'+n+'</b> 张。保存后可在新对局试用。</p>'+
+ '<div class="db-ops">'+btn('exportDB','导出 JSON','plain')+btn('importDB','导入 JSON','plain')+btn('syncDB','拉取公开版','plain')+'</div>'+
+ '<input type="file" id="dbFile" accept=".json,application/json" hidden><h3>更新共享牌池</h3><p>复制完整 JSON，在 GitHub 编辑页全选替换，检查差异后提交。只有仓库写入者可以直接更新主分支。多人编辑时请先比对最新版本。</p>'+
+ '<div class="db-ops">'+btn('copyDB','复制完整 JSON','gold')+links+'</div><div id="copyFallback"></div>'+
+ (n?btn('resetDB','清除本地变更','plain danger'):'')+'</div>','wide')
+ $('#dbFile').onchange=async ev=>{
+  const file=ev.target.files[0]
+  if(!file)return
+  try{if(file.size>1048576)throw Error('文件不能超过 1 MB');stageFile(await file.text(),'导入文件')}
+  catch(e){toast(e.message)}
+ }
+}
+function stageFile(text,source){
+ const next=Forge.validate(JSON.parse(text.replace(/^\uFEFF/,'')),original)
+ const n=next.filter((c,i)=>JSON.stringify(c)!==JSON.stringify(DB.source[i])).length
+ if(!n){toast('已是相同版本');return}
+ stagedCards=next
+ dialog(source,'<p>将更改 '+n+' 张牌并覆盖对应的本地编辑。可以先导出备份。</p><div class="actions">'+btn('data','取消','plain')+btn('exportDB','备份','plain')+gold('acceptDB','确认应用')+'</div>')
+}
+function dbString(){return JSON.stringify(DB.source,null,2)+'\n'}
+async function copyDB(){
+ try{await navigator.clipboard.writeText(dbString());toast('完整 JSON 已复制')}
+ catch{
+  if(!$('#copyFallback'))return
+  $('#copyFallback').innerHTML='<textarea rows="4" readonly></textarea>'
+  const area=$('#copyFallback textarea')
+  area.value=dbString();area.focus();area.select();toast('请复制已选中的内容')
+ }
+}
+async function syncDB(){
+ const el=$('[data-a="syncDB"]')
+ el.disabled=true;el.textContent='读取中…'
+ try{
+  const res=await fetch(Forge.rawURL+'?v='+Date.now(),{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000)})
+  if(!res.ok)throw Error('读取失败 · HTTP '+res.status)
+  const text=await res.text()
+  if(el.isConnected)stageFile(text,'拉取公开版')
+ }catch(e){if(el.isConnected)toast('拉取失败，可改用导入 JSON')}
+ finally{el.disabled=false;el.textContent='拉取公开版'}
+}
+
+function card(id,cost=C[id].cost,d=C[id]){
+ const text=d.text.replaceAll('\n','')+(d.extra?' 爆能 '+d.extra+'：'+d.boost:'')
+ return '<span class="card r'+d.rarity+'">'+art(id)+'<span class="cost '+(cost<d.cost?'cheap':'')+'">'+cost+'</span><span class="card-name '+(d.name.length>7?'long':'')+'">'+d.name+'</span><span class="card-bottom"><span class="gem"></span><span class="desc '+(text.length>42?'dense':'')+'">'+esc(text.length>66?text.slice(0,62)+'…':text)+'</span><span class="type">'+types[d.type]+'</span></span>'+(d.type==='随'?'<span class="atk">'+d.atk+'</span><span class="hp">'+d.hp+'</span>':'')+'</span>'
+}
+function detail(id,actions='',more='',cost){
+ const d=C[id]
+ const keys=Object.keys(keywords).filter(k=>d.kw?.includes(k))
+ dialog('', '<div class="detail"><div class="large-card">'+card(id,cost)+'</div><div class="info"><h2>'+d.name+'</h2><small>'+[d.path,types[d.type]+'牌',d.rarity,d.set].join('　·　')+'</small><p>'+esc(d.text).replaceAll('\n','<br>')+'</p>'+(d.extra?'<p class="yellow">爆能强化（+'+d.extra+'）　'+esc(d.boost)+'</p>':'')+more+(keys.length?'<div class="definitions">'+keys.map(k=>'<p><b>'+k+'</b>　'+keywords[k]+'</p>').join('')+'</div>':'')+'</div></div>'+(actions?'<div class="actions">'+actions+'</div>':''),'wide inspect')
+}
+function manage(){
+ const row=(d,i)=>'<div class="item">'+art(portrait(d))+'<b>'+esc(pathLabel(d))+'</b><span>'+ (d.free?'自由':'经典')+'</span>'+btn('edit:'+i,ic('edit')+(i<4?'复制编辑':'编辑'),'plain')+(i<4?'':icon('delete:'+i,'close','删除卡组'))+'</div>'
+ dialog('我的卡组','<div class="list">'+decks().map(row).join('')+'</div><div class="actions">'+gold('new',ic('add')+'新建卡组')+'</div>','wide')
+}
+function newDeck(){
+ dialog('选择命途','<p class="muted">毁灭、智识可组经典卡组，全部命途可自由构筑。</p><div class="paths">'+paths.map(p=>btn('build:'+p,art(faces[p])+'<b>'+p+'</b>')).join('')+'</div>','wide')
+}
+function library(d=null,idx=-1){
+ screen='library';modal.innerHTML='';app.className='library'
+ edit=d?{...d,cards:[...d.cards],idx}:null;filters={q:'',path:'',type:'',cost:'',rarity:''}
+ const dropdown=(key,title,ls)=>'<select aria-label="'+title+'" data-f="'+key+'"><option value="">'+title+'</option>'+ls.map(v=>'<option>'+v+'</option>').join('')+'</select>'
+ app.innerHTML='<header>'+icon('back','back','返回大厅')+'<h2>'+(edit?'构筑卡组':'卡牌图鉴')+'</h2>'+(edit?'':btn('data',ic('deck')+'牌库','plain db-button'))+'<span id="amount"></span><div class="filters"><input id="search" placeholder="搜索卡名 / 关键词" maxlength="30" type="search">'+dropdown('path','命途',edit?[edit.path,'开拓']:[...paths,'开拓'])+dropdown('type','类型',Object.values(types))+dropdown('cost','费用',['0','1','2','3','4','5','6+'])+dropdown('rarity','稀有度',['普通','精良','稀有','传说'])+'</div></header><div class="shelves"><div id="grid"></div>'+(edit?'<aside><div class="edit-top"><input id="deckName" value="'+esc(edit.name)+'" placeholder="输入卡组名" maxlength="12">'+btn('format',edit.free?'自由':'经典','plain','id="format"')+'</div><div id="summary"></div><div id="deckList"></div><div class="edit-bottom">'+btn('clear','清空','plain')+btn('fill','补齐','plain')+gold('save','保存')+'</div></aside>':'')+'</div>'
+ $('#search').oninput=e=>{filters.q=e.target.value.trim().toLowerCase();refresh(true)}
+ if(edit)$('#deckName').oninput=e=>edit.name=e.target.value
+ document.querySelectorAll('[data-f]').forEach(el=>el.onchange=()=>{filters[el.dataset.f]=el.value;refresh(true)})
+ refresh(true)
+}
+function refresh(reset=false){
+ const matches=pool.filter(c=>(!edit||[edit.path,'开拓'].includes(c.path))&&(!filters.path||c.path===filters.path)&&(!filters.type||types[c.type]===filters.type)&&(!filters.cost||(filters.cost==='6+'?c.cost>=6:c.cost===+filters.cost))&&(!filters.rarity||filters.rarity===c.rarity)&&[c.name,c.kw,c.text,c.group,c.tags,c.set,c.source].join(' ').toLowerCase().includes(filters.q))
+ $('#amount').textContent=matches.length+' 张'
+ const grid=$('#grid')
+ grid.innerHTML=sortDeck(matches.map(c=>c.id)).map(id=>'<div class="tile">'+btn('view:'+id,card(id),'tile-face','aria-label="'+C[id].name+'"')+(edit?btn('add:'+id,ic('add')+count(edit.cards,id)+' / '+maxCopies(id),'insert',canAdd(id)?'disabled':''):'')+'</div>').join('')||'<p class="muted">没有符合条件的卡牌</p>'
+ if(reset)grid.scrollTop=0
+ if(!edit)return
+ const n=classCount(edit),ls=sortDeck(edit.cards)
+ $('#format').textContent=edit.free?'自由':'经典'
+ $('#summary').innerHTML='<b>'+edit.path+' '+n+'　开拓 '+(ls.length-n)+'</b><strong>'+ls.length+' / 30</strong>'
+ $('#deckList').innerHTML=Array.from(new Set(ls)).map(id=>btn('remove:'+id,'<i>'+C[id].cost+'</i>'+art(id)+'<span>'+C[id].name+'</span><b>×'+count(ls,id)+'</b> −','row')).join('')||'<p class="muted">点击左侧卡牌下方的 + 加入卡组，点击这里的牌可移除。</p>'
+}
+function canAdd(id){
+ if(edit.cards.length>=30)return '卡组已满'
+ if(count(edit.cards,id)>=maxCopies(id))return '同名牌已达上限'
+ if(!edit.free&&edit.cards.filter(j=>C[j].path===C[id].path).length>=15)return '经典模式每类限 15 张'
+ return ''
+}
+function saveDeck(){
+ const msg=validate(edit)
+ if(msg)return toast(msg)
+ if(!edit.name.trim())return toast('请输入卡组名称')
+ const d={...edit,name:edit.name.trim()};delete d.idx
+ if(edit.idx>=4){custom[edit.idx-4]=d;selected=edit.idx}
+ else{custom.push(d);selected=decks().length-1}
+ save('decks',custom);save('selected',selected)
+ home();toast('卡组已保存并选用')
+}
+function launch(rematch=false){
+ clearTimeout(timer)
+ if(!rematch)opponent=enemy<0?pick(defaults.filter((d,i)=>i!==selected)):decks()[enemy]
+ g=new Duel([decks()[selected],opponent])
+ screen='duel';modal.innerHTML='';app.className='duel';fx.innerHTML=''
+ finished=false;off=[];answer=null;intent=null;sorting=null;popupReturn=null
+ board();mulligan()
+}
+function mulligan(){
+ const hand=g.players[0].hand
+ dialog('起手换牌','<p class="muted">你是'+(g.first?'后手 · 另获「后手补给」':'先手')+'　｜　点选换牌，长按查看详情</p><div class="choices">'+hand.map((c,i)=>btn('swap:'+i,card(c.id)+'<em>替 换</em>','swap '+(off.includes(i)?'out':''))).join('')+'</div><div class="actions">'+btn('cancelstart','返回大厅','plain')+gold('ready',off.length?'替换 '+off.length+' 张':'全部保留')+'</div>','choice-window',true)
+}
+function promptChoice(){
+ const q=g.choice
+ if(q.kind==='scry'){
+  sorting??={order:q.cards.map((_,i)=>i),bottom:[]}
+  const {order,bottom}=sorting
+  dialog('推演牌库','<p class="muted">从左到右抽取。点牌切换牌顶与牌底，箭头排序，长按查看。</p><div class="choices">'+order.map((i,k)=>'<div class="scry">'+btn('flip:'+i,card(q.cards[i].id),'swap')+'<div>'+btn('shift:'+k+':-1',ic('prev'),'plain',k===0?'disabled':'')+btn('flip:'+i,bottom.includes(i)?'牌底':'牌顶',bottom.includes(i)?'plain':'yellow')+btn('shift:'+k+':1',ic('next'),'plain',k===order.length-1?'disabled':'')+'</div></div>').join('')+'</div><div class="actions">'+gold('arrange','确认顺序')+'</div>','choice-window',true)
+ }else{
+  dialog(({discover:'发现一张牌',discard:'星穹列车 · 弃一张再抽一张',target:'选择第二个目标'})[q.kind],'<div class="choices '+(q.cards.length>4?'many':'')+'">'+q.cards.map((c,i)=>btn('choice:'+i,card(c.id)+(q.kind==='target'?'<b>攻击 '+g.atk(c)+' · 生命 '+c.hp+'</b>':''),'swap')).join('')+'</div>','choice-window',true)
+ }
+}
+
+function legal(){
+ if(!intent)return []
+ return intent.u?g.attackTargets(intent.u):g.targets(intent.m)
+}
+function board(){
+ const [p,e]=g.players,turn=g.active&&!g.turn,valid=legal()
+ const tag=t=>'<i>'+t+'</i>'
+ const badges=u=>'<span class="badges">'+(u.sh?tag('盾'+u.sh):'')+(u.barrier?tag('屏'): '')+(u.freeze?tag('禁'): '')+(u.stealth?tag('隐'):'')+(u.dot?tag('蚀'+u.dot):'')+(u.burn?tag('燃'+u.burn):'')+(u.gear?tag('装'):'')+(u.crown||u.gear?.crown?tag('冕'+((u.crown||0)+(u.gear?.crown||0))):'')+'</span>'
+ const opponent=e.hand.map((c,i)=>'<i style="--i:'+(i-(e.hand.length-1)/2)+'">'+ic('star')+'</i>').join('')
+ const hero=a=>'<div class="captain '+(a.i?'opp':'own')+'">'+btn('unit:'+a.hero.uid,art(portrait(a.info))+'<span class="hp">'+a.hero.hp+'</span>'+badges(a.hero),'hero '+(valid.includes(a.hero)?'target':''),'data-uid="'+a.hero.uid+'" aria-label="'+(a.i?'敌方':'己方')+'英雄"')+
+ btn('skill:'+a.i,sym(a.path)+'<small>'+(a.power?'✓':'2')+'</small>','skill '+(turn&&!a.i&&!g.skillError()?'ready':'')+(a.power?' spent':''),'aria-label="'+a.path+'回响"')+
+ '<div class="hero-label"><b>'+esc(a.info.name)+'</b><small>'+a.path+' · '+(a.i?'AI':'我方')+'</small></div></div>'
+ const lane=a=>'<div class="lane '+(a.i?'top':'low')+'">'+a.board.map(u=>{
+  const active=turn&&g.attackTargets(u).length>0
+  return btn('unit:'+u.uid,'<span class="avatar">'+art(u.id)+'</span><span class="unit-name">'+C[u.id].name+'</span><span class="atk">'+g.atk(u)+'</span><span class="hp '+(u.hp<u.max?'damaged':'')+'">'+u.hp+'</span>'+badges(u)+(kw(u,'嘲讽')?'<em>嘲讽</em>':''),
+   'unit '+(active?'ready ':'')+(valid.includes(u)?'target ':'')+(intent?.u===u?'selected ':'')+(kw(u,'嘲讽')?'guard ':'')+(u.freeze?'frozen ':'')+(u.spent?'spent':''),
+   'data-uid="'+u.uid+'" aria-label="'+C[u.id].name+'"')
+ }).join('')+'</div>'
+ const field=a=>!a.field?'':btn('field:'+a.i,art(a.field.id)+'<b>'+C[a.field.id].name+'</b><small>'+(C[a.field.id].uses?(a.field.cd?'冷却 '+a.field.cd:'剩余 '+a.field.uses+' 次'):'被动')+'</small>','field '+(a.i?'up':'down')+(turn&&!a.i&&!g.skillError(true)?' ready':''))
+ const mana=a=>'<div class="mana '+(a.i?'up':'down')+'"><b>'+ic('star')+a.mana+' / '+a.cap+'</b><div>'+Array.from({length:10},(_,k)=>'<i class="'+(k<a.mana?'lit':k<a.cap?'spent':'')+'"></i>').join('')+'</div></div>'
+ const deck=a=>btn('pile:'+a.i,ic('deck')+' '+a.deck.length,'pile '+(a.i?'up':'down'),'aria-label="牌库与弃牌堆"')
+ app.innerHTML='<div class="boardbg"></div><div class="battletools">'+icon('pause','menu','对战菜单')+icon('log','history','对战日志')+'</div>'+
+ '<div class="backs">'+opponent+'</div>'+[p,e].map(a=>hero(a)+lane(a)+field(a)+mana(a)+deck(a)).join('')+
+ '<div class="turn"><small>第 '+g.round+' 回合</small>'+gold('end',turn?'结束回合':'对手回合',!turn||!!intent)+'</div>'+
+ '<div class="hand '+(p.hand.length>6?'packed':'')+'" style="--cards:'+p.hand.length+'">'+p.hand.map((c,i)=>btn('hand:'+i,card(c.id,turn?g.cost(c):Math.max(0,C[c.id].cost-(c.cut||0))),'handcard '+(turn&&!g.allowed(i)?'use':'')+(intent?.k===i?' selected':''),'style="--i:'+(i-(p.hand.length-1)/2)+'" aria-label="'+C[c.id].name+'"')).join('')+'</div>'+
+ (intent?'<div class="aim">'+Rail.targets[intent.m]+btn('undo','取消')+'</div>':'')+
+ (answer&&g.turn?'<div class="ai-play">'+art(answer)+'<small>对手打出</small><b>'+C[answer].name+'</b></div>':'')
+}
+function coords(){
+ const m={}
+ document.querySelectorAll('[data-uid]').forEach(el=>{const r=el.getBoundingClientRect();m[el.dataset.uid]={x:r.x+r.width/2,y:r.y+r.height/2}})
+ return m
+}
+function effects(events,old){
+ const now=coords()
+ if(!settings.motion)return
+ for(const ev of events){
+  const pos=now[ev.uid]||old[ev.uid]
+  if(ev.kind==='change'&&pos){
+   const f=document.createElement('b');f.textContent=ev.n>0?'+'+ev.n:ev.n
+   f.className='float '+(ev.n>0?'green':'')
+   f.style.left=pos.x+'px';f.style.top=pos.y+'px';fx.append(f);setTimeout(()=>f.remove(),900)
+  }
+  if(ev.kind==='attack'){
+   const a=old[ev.from],b=old[ev.to]
+   if(!a||!b)continue
+   const el=$('[data-uid="'+ev.from+'"]')
+   el?.animate([{translate:'0 0'},{translate:(b.x-a.x)*.77+'px '+(b.y-a.y)*.77+'px',scale:'1.14'},{translate:'0 0'}],{duration:340,easing:'ease-out'})
+   const line=document.createElement('i');line.className='strike'
+   line.style.cssText='left:'+a.x+'px;top:'+a.y+'px;width:'+Math.hypot(b.x-a.x,b.y-a.y)+'px;transform:rotate('+Math.atan2(b.y-a.y,b.x-a.x)+'rad)'
+   fx.append(line);setTimeout(()=>line.remove(),360)
+  }
+  if(ev.kind==='enter')$('[data-uid="'+ev.uid+'"]')?.animate([{scale:'.6',opacity:.3},{scale:'1.09'},{scale:'1'}],{duration:320})
+  if(ev.kind==='turn'){
+   const f=document.createElement('strong');f.textContent=ev.i?'对手回合':'你的回合'
+   f.className='newturn';fx.append(f);setTimeout(()=>f.remove(),950)
+  }
+ }
+}
+function schedule(){
+ clearTimeout(timer)
+ if(!g||g.result!==null||modal.innerHTML||g.opening)return
+ if(g.choice?.i===0){promptChoice();return}
+ if(g.turn||g.choice?.i===1)timer=setTimeout(()=>advance(()=>g.ai()),settings.fast?215:910)
+}
+function advance(fn){
+ clearTimeout(timer)
+ const old=coords()
+ modal.innerHTML='';intent=null;sorting=null
+ const ok=fn()
+ if(ok===false)toast('当前行动不可用')
+ const ev=g.events.splice(0)
+ if(ev.some(v=>v.kind==='turn'))answer=null
+ for(const v of ev)if(v.kind==='play'&&v.i)answer=v.id
+ const tone=['attack','turn','play'].find(k=>ev.some(v=>v.kind===k))
+ if(tone)sound(tone)
+ board();effects(ev,old)
+ if(g.result!==null)endGame()
+ else schedule()
+}
+function endGame(){
+ if(!finished){
+  finished=true
+  records.unshift({d:g.players[0].info.name,e:g.players[1].info.name,result:g.result,round:g.round})
+  records=records.slice(0,50);save('records',records)
+ }
+ sound('finish')
+ dialog(['对战胜利','对战失败','平局'][g.result],'<div class="result">'+mark+'<p>'+esc(g.players[0].info.name)+'　VS　'+esc(g.players[1].info.name)+'</p><p class="muted">共 '+g.round+' 回合　·　剩余生命 '+g.players.map(a=>Math.max(0,a.hero.hp)).join(' / ')+'</p></div><div class="actions">'+btn('home','返回大厅','plain')+gold('again','再战一局')+'</div>','',true)
+}
+function aim(a){intent=a;modal.innerHTML='';board()}
+function unitInfo(u){
+ if(!u)return
+ if(u.hero){
+  const a=g.players[u.i]
+  dialog(a.path+'回响','<p>'+powers[a.path]+'</p><p class="muted">'+(a.unique?'宇宙卡组 · ':'')+esc(a.info.name)+'　生命 '+u.hp+' / 30　护盾 '+u.sh+'</p>')
+  return
+ }
+ const s=u.gear
+ detail(u.id,'','<p class="yellow">当前攻防 '+g.atk(u)+' / '+u.hp+'　护盾 '+u.sh+(u.freeze?'　禁锢中':'')+(u.id===50&&C[u.id].native?'　加冕 '+(u.crown||0)+' 次 · 进度 '+u.progress+'/'+C[u.id].params.里程:'')+'</p>'+(s?'<p>装备 · '+C[s.id].name+'　'+C[s.id].text+(s.id===53&&C[s.id].native?'　加冕 '+(s.crown||0)+' 次 · 进度 '+s.progress+'/'+C[s.id].params.里程:'')+'</p>':''))
+}
+function tapUnit(uid){
+ const u=g.find(uid)
+ if(intent){
+  if(legal().includes(u)){
+   const {k,b,boost,skill,field,u:src}=intent
+   advance(()=>src?g.attack(src,u):skill?g.skill(u,field):g.play(k,u,b,boost))
+  }else if(intent.u===u)aim(null)
+  else toast('请选择发光的目标')
+ }else if(g.turn===0&&g.attackTargets(u).length)aim({u,m:'attack'})
+ else unitInfo(u)
+}
+function hand(k){
+ const c=g.players[0].hand[k],id=c.id,d=C[id]
+ const message=g.turn?'对手回合':g.allowed(k)
+ const price=g.turn?Math.max(0,d.cost-(c.cut||0)):g.cost(c)
+ const opts=g.options(id)
+ const button=(b,boost,t)=>gold('play:'+k+':'+b+':'+Number(boost),t,!!message||boost&&!!g.allowed(k,true)||!!(opts&&mode(id,b)&&!g.targets(mode(id,b)).length))
+ const buttons=message?'<p class="muted">'+message+'</p>':opts?opts.map((t,b)=>button(b,false,t)).join(''):button(0,false,'打出 · '+price)+(d.extra?button(0,true,'爆能强化 · '+(price+d.extra)):'')
+ const skip=mode(id)&&!g.targets(mode(id)).length&&d.type==='随'
+ detail(id,btn('close','收起','plain')+buttons,skip?'<p class="yellow">没有合适的目标，登场的指向效果将跳过。</p>':'',price)
+}
+function play(k,b=0,boost=false){
+ const id=g.me.hand[k].id,m=mode(id,b)
+ if(m&&g.targets(m).length)aim({k,m,b,boost})
+ else advance(()=>g.play(k,null,b,boost))
+}
+function skillInfo(i,field){
+ const a=g.players[i]
+ const msg=i||g.turn?'':g.skillError(field)
+ const action=i||g.turn?'':msg?'<p class="muted">'+msg+'</p>':gold('use:'+Number(field),'发动 · '+(field?(C[a.field.id].params.激活??0):2))
+ if(field)detail(a.field.id,C[a.field.id].uses?action:'')
+ else dialog(a.path+'回响','<p>'+powers[a.path]+'</p><div class="actions">'+action+'</div>')
+}
+function toggle(arr,i){const j=arr.indexOf(i);if(j<0)arr.push(i);else arr.splice(j,1)}
+function act(v){
+ const [a,s,h,z]=v.split(':'),i=Number(s),j=Number(h)
+ if(a==='noop')return
+ sound()
+ switch(a){
+  case 'vertical':$('#rotate').style.display='none';break
+  case 'close':close();break
+  case 'home':case 'cancelstart':home();break
+  case 'deck':case 'page':{
+   const n=Math.ceil(decks().length/4)
+   selected=a==='deck'?i:((Math.floor(selected/4)+i+n)%n)*4
+   save('selected',selected)
+   if(a==='deck'){
+    document.querySelectorAll('.banner').forEach(el=>{const on=el.dataset.a===v;el.classList.toggle('chosen',on);el.setAttribute('aria-pressed',on)})
+   }else home()
+   break
+  }
+  case 'enemy':dialog('选择对手','<div class="list">'+[null,...decks()].map((d,k)=>btn('vs:'+(k-1),(d?art(portrait(d)):ic('shuffle'))+'<b>'+(d?esc(pathLabel(d)):'随机 AI')+'</b>'+(enemy===k-1?ic('check'):''),'item')).join('')+'</div>');break
+  case 'vs':enemy=i;home();break
+  case 'help':help();break
+  case 'settings':preferences();break
+  case 'sound':case 'fast':case 'motion':{
+   const key=a==='sound'?'audio':a
+   settings[key]=!settings[key];save('settings',settings)
+   document.body.classList.toggle('still',!settings.motion)
+   if(modal.innerHTML)preferences();else home()
+   break
+  }
+  case 'fullscreen':(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>toast('浏览器不支持全屏'));break
+  case 'records':history();break
+  case 'library':library();break
+  case 'manage':manage();break
+  case 'delete':dialog('删除卡组','<p>确定删除「'+esc(decks()[i].name)+'」吗？</p><div class="actions">'+btn('manage','取消','plain')+gold('confirmdel:'+i,'删除')+'</div>');break
+  case 'confirmdel':custom.splice(i-4,1);enemy=-1;selected=0;save('decks',custom);save('selected',0);home();manage();break
+  case 'new':newDeck();break
+  case 'build':library({path:s,name:s+'卡组',cards:[],free:!['毁灭','智识'].includes(s)});break
+  case 'edit':library({...decks()[i],name:decks()[i].name+(i<4?'副本':'')},i);break
+  case 'back':if(edit)dialog('离开构筑','<p>本次未保存的改动将丢失。</p><div class="actions">'+btn('close','继续编辑','plain')+gold('home','离开')+'</div>');else home();break
+  case 'format':
+   if(!['毁灭','智识'].includes(edit.path))return toast('当前命途的职业牌不足 15 张，只能自由构筑')
+   if(edit.free&&Math.max(classCount(edit),edit.cards.length-classCount(edit))>15)return toast('请先将两类牌各减至 15 张以内')
+   edit.free=!edit.free;refresh();toast(edit.free?'自由构筑 · 职业和开拓比例不限':'经典构筑 · 职业与开拓各 15 张');break
+  case 'add':if(canAdd(i))return toast(canAdd(i));edit.cards.push(i);close();refresh();break
+  case 'remove':edit.cards.splice(edit.cards.indexOf(i),1);refresh();break
+  case 'fill':fillDeck(edit);refresh();break
+  case 'clear':edit.cards=[];refresh();break
+  case 'save':saveDeck();break
+  case 'view':detail(i,edit?gold('add:'+i,canAdd(i)||'加入卡组',!!canAdd(i)):gold('modify:'+i,ic('edit')+'编辑效果'),'<p class="muted">'+esc([C[i].group,C[i].tags,C[i].source].filter(Boolean).join('　·　'))+'</p>');break
+  case 'modify':openEditor(i);break
+  case 'extraEffect':{
+   draft.effects.push({when:'play',action:'draw',n:1})
+   openEditor(null,$('.edit-form').scrollTop)
+   const rows=document.querySelectorAll('.effect-row')
+   rows[rows.length-1].scrollIntoView({block:'nearest'})
+   break
+  }
+  case 'dropEffect':draft.effects.splice(i,1);openEditor(null,$('.edit-form').scrollTop);break
+  case 'keepCard':
+   try{applyCard(draft);const saved=persistPool();close();refresh();toast(saved?'已保存，新对局生效':'当前页面已应用，请导出备份')}
+   catch(e){toast(e.message)}
+   break
+  case 'resetCard':draft=clone(original[draft.id-1]);openEditor();toast('已恢复预览，保存后生效');break
+  case 'data':databaseDialog();break
+  case 'copyDB':copyDB();break
+  case 'syncDB':syncDB();break
+  case 'importDB':$('#dbFile').click();break
+  case 'resetDB':stageFile(JSON.stringify(original),'清除本地变更');break
+  case 'acceptDB':{
+   stagedCards.forEach(applyCard)
+   const saved=persistPool()
+   close();refresh();toast(saved?'牌库已更新':'已应用，请导出备份')
+   break
+  }
+  case 'exportDB':{
+   const link=document.createElement('a')
+   link.href=URL.createObjectURL(new Blob([dbString()],{type:'application/json'}))
+   link.download='cards.json';link.click()
+   setTimeout(()=>URL.revokeObjectURL(link.href),5000)
+   break
+  }
+  case 'start':launch();break
+  case 'again':launch(true);break
+  case 'swap':toggle(off,i);mulligan();break
+  case 'ready':advance(()=>g.mulligan(off));break
+  case 'hand':if(intent)aim(null);hand(i);break
+  case 'play':play(i,j,!!Number(z));break
+  case 'end':advance(()=>g.end());break
+  case 'unit':tapUnit(s);break
+  case 'undo':aim(null);break
+  case 'skill':case 'field':skillInfo(i,a==='field');break
+  case 'use':{
+   const m=g.skillMode(!!i)
+   if(m)aim({skill:true,field:!!i,m})
+   else advance(()=>g.skill(null,!!i))
+   break
+  }
+  case 'pile':{
+   const p=g.players[i]
+   dialog((i?'对方':'我方')+'牌库','<p>剩余 '+p.deck.length+' 张　·　手牌 '+p.hand.length+' 张　·　弃牌 '+p.grave.length+' 张</p><div class="list">'+p.grave.slice().reverse().map(c=>'<div class="item">'+art(c.id)+C[c.id].name+'</div>').join('')+'</div>')
+   break
+  }
+  case 'pause':dialog('对战暂停','<div class="settings">'+btn('close','继续对战','gold')+btn('help','对战规则','plain')+btn('settings','游戏设置','plain')+btn('quit','认输','plain danger')+'</div>');break
+  case 'quit':dialog('确认认输','<p>认输后，本局会记录为战败。</p><div class="actions">'+btn('close','继续对战','plain')+gold('surrender','确认认输')+'</div>');break
+  case 'surrender':g.result=1;endGame();break
+  case 'log':dialog('对战日志','<div class="article log">'+g.logs.slice().reverse().map(s=>'<p>'+esc(s)+'</p>').join('')+'</div>');break
+  case 'choice':advance(()=>g.resolve(i));break
+  case 'flip':toggle(sorting.bottom,i);promptChoice();break
+  case 'shift':{
+   const arr=sorting.order;[arr[i],arr[i+j]]=[arr[i+j],arr[i]];promptChoice();break
+  }
+  case 'arrange':{
+   const {order,bottom}=sorting
+   advance(()=>g.resolve([...order.filter(k=>!bottom.includes(k)),...order.filter(k=>bottom.includes(k))],order.length-bottom.length))
+   break
+  }
+ }
+}
+
+let drag=null,blockClick=0,longPress
+function resetPointer(){
+ clearTimeout(longPress)
+ drag?.ghost?.remove()
+ drag=null
+ document.querySelectorAll('.drag-target').forEach(el=>el.classList.remove('drag-target'))
+}
+document.addEventListener('pointerdown',e=>{
+ if(screen!=='duel'||!e.isPrimary||e.button!==0)return
+ const choice=e.target.closest('.choices .swap')
+ if(choice){
+  const k=+choice.dataset.a.split(':')[1],entry=(g.opening?g.players[0].hand:g.choice.cards)[k]
+  longPress=setTimeout(()=>{
+   blockClick=Date.now()+400
+   popupReturn=g.opening?mulligan:promptChoice
+   detail(entry.id,btn('close','返回选牌','plain'))
+  },450)
+  return
+ }
+ if(modal.innerHTML)return
+ const el=e.target.closest('.unit,.handcard')
+ if(!el)return
+ const [,id]=el.dataset.a.split(':'),u=g.find(id)
+ if(u)longPress=setTimeout(()=>{resetPointer();blockClick=Date.now()+450;unitInfo(u)},500)
+ if(g.turn||!g.active||intent||(!u&&g.allowed(+id))||u&&!g.attackTargets(u).length)return
+ drag={x:e.clientX,y:e.clientY,el,id,u}
+})
+document.addEventListener('pointermove',e=>{
+ if(!drag||!e.isPrimary)return
+ const {el,x,y,id,u}=drag
+ const dx=e.clientX-x,dy=e.clientY-y
+ if(!drag.ghost&&Math.hypot(dx,dy)>9){
+  clearTimeout(longPress)
+  drag.ghost=el.cloneNode(true);drag.ghost.classList.add('ghost')
+  fx.append(drag.ghost)
+  const targets=u?g.attackTargets(u):g.targets(mode(g.me.hand[id].id))
+  targets.forEach(t=>$('[data-uid="'+t.uid+'"]')?.classList.add('drag-target'))
+ }
+ if(drag.ghost){drag.ghost.style.left=e.clientX+'px';drag.ghost.style.top=e.clientY+'px'}
+})
+document.addEventListener('pointerup',e=>{
+ clearTimeout(longPress)
+ if(!drag?.ghost)return resetPointer()
+ const {id,u}=drag;resetPointer();blockClick=Date.now()+300
+ const uid=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-uid]')?.dataset.uid,t=g.find(uid)
+ if(u){if(g.attackTargets(u).includes(t))advance(()=>g.attack(u,t));return}
+ if(e.clientY>app.clientHeight*.8)return
+ const c=g.me.hand[id],d=C[c.id]
+ if(g.options(c.id)||d.extra&&!g.allowed(+id,true))hand(+id)
+ else if(g.targets(mode(c.id)).includes(t))advance(()=>g.play(+id,t))
+ else play(+id)
+})
+document.addEventListener('pointercancel',resetPointer)
+document.addEventListener('click',e=>{
+ if(Date.now()<blockClick)return
+ const el=e.target.closest('[data-a]')
+ if(el&&!el.disabled)act(el.dataset.a)
+ else if(!el&&intent)aim(null)
+})
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Escape')return
+ if($('#modal [data-a="close"]'))close()
+ else if(modal.innerHTML)return
+ else if(intent)aim(null)
+ else if(g)act('pause')
+ else if(screen==='library')act('back')
+})
+document.body.classList.toggle('still',!settings.motion)
+restoreDrafts()
+if(location.hash==='#cards')library()
+else home()
+}
