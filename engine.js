@@ -172,6 +172,11 @@ class Duel {
   q.done(...args)
   this.finish()
  }
+ loseMaxHealth(u,n){
+  const loss=Math.min(u.max,n)
+  u.max-=loss
+  u.hp=Math.max(0,u.hp-loss)
+ }
  buff(u,a,h){if(u){u.atk=Math.max(0,u.atk+a);u.max+=h;u.hp+=h}}
  heal(u,n,over=false){
   if(!u||u.hp<=0)return
@@ -254,7 +259,7 @@ class Duel {
    case 'dissonance':
     for(const v of all)if(!v.hero){
      const base=C[v.id],bonus=Math.max(0,v.max-base.hp)
-     v.hp-=bonus;v.max-=bonus
+     this.loseMaxHealth(v,bonus)
      v.atk=Math.min(base.atk,Math.max(0,v.atk-(v.temp||0)))
      v.temp=0;v.grants=[]
     }
@@ -753,9 +758,8 @@ class Duel {
    }
    if(u.wind&&u.hp>0){
     const n=u.wind--
-    u.max=Math.max(0,u.max-n)
-    u.hp=Math.min(u.hp,u.max)
-    this.log((u.hero?'英雄':C[u.id].name)+' · 风化，生命上限降为 '+u.max)
+    this.loseMaxHealth(u,n)
+    this.log((u.hero?'英雄':C[u.id].name)+' · 风化，生命降为 '+u.hp+' / '+u.max)
    }
    if(u.burn)this.hit(u,u.burn)
    if(u.temp){u.atk=Math.max(0,u.atk-u.temp);u.temp=0}

@@ -86,14 +86,16 @@ for(const c of pool.filter(c=>c.id<10001)){
  status('iceT',1,a);status('iceT',1,d)
  assert.equal(g.attackTargets(a).length,0)
  status('shockT',2,b);status('shockT',1,b)
+ p.hero.hp=20
  status('windT',2,c);status('windT',3,p.hero)
  g.end()
- assert.deepEqual([a.hp,b.hp,c.hp,d.hp],[5,5,5,8])
- assert.deepEqual([a.ice,d.ice,b.shock,c.wind,c.max,p.hero.max,p.hero.hp],[false,true,2,1,6,27,27])
+ assert.deepEqual([a.hp,b.hp,c.hp,d.hp],[5,5,3,8])
+ assert.deepEqual([a.ice,d.ice,b.shock,c.wind,c.max,p.hero.max,p.hero.hp],[false,true,2,1,6,27,17])
  g.end()
  assert(g.attackTargets(a).length&&!g.attackTargets(d).length)
  g.end()
  assert.equal(d.ice,false)
+ assert(!p.board.includes(c))
 }
 {
  const g=fixture(),prev=cards[115],t=unit(g,689,g.opp)
