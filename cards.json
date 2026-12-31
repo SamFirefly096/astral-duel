@@ -21957,7 +21957,7 @@
     "group": "反物质军团",
     "tags": "毁灭、星神",
     "kw": "",
-    "text": "登场：摧毁所有其他随从和双方战场。",
+    "text": "星神：每回合可用两项技能，四项各用一次，从下个己方回合起可攻击。",
     "extra": 0,
     "boost": "",
     "field": "无",
@@ -21966,15 +21966,31 @@
     "source": "命途工坊",
     "params": {},
     "native": false,
-    "effects": [
+    "effects": [],
+    "target": "",
+    "id": 689,
+    "aeonSkills": [
       {
-        "when": "play",
+        "name": "万物寂灭",
         "action": "annihilate",
         "n": 1
+      },
+      {
+        "name": "湮灭之刻",
+        "action": "halve",
+        "n": 1
+      },
+      {
+        "name": "毁灭浪潮",
+        "action": "sweep",
+        "n": 5
+      },
+      {
+        "name": "反物质军团传送门",
+        "action": "portal",
+        "n": 1
       }
-    ],
-    "target": "",
-    "id": 689
+    ]
   },
   {
     "key": "duel-purgeCreated",

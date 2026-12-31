@@ -417,6 +417,16 @@ class Duel {
   u.rites.push(k);u.casts++
   this.log(C[u.id].name+' · '+s.name+' · '+Forge.aeonText(s))
   switch(action){
+   case 'annihilate':this.arrival(p,u,null,'annihilate',1);break
+   case 'halve':
+    for(const a of this.players){
+     const count=Math.floor(a.deck.length/2)
+     a.grave.push(...a.deck.splice(0,count))
+     this.log(this.label(a)+'的牌库被摧毁 '+count+' 张牌')
+    }
+    break
+   case 'sweep':for(const v of [e.hero,...this.live(e)])this.hit(v,n,u);break
+   case 'portal':this.specialField={i:p.i,kind:'portal',name:'反物质军团传送门'};break
    case 'blood':this.hit(p.hero,n);this.draw(p,n);break
    case 'draw':this.draw(p,n);break
    case 'heal':this.heal(p.hero,n);break
@@ -739,6 +749,11 @@ class Duel {
    u.freeze=false
   }
   this.zoneTriggers(p,'end')
+  if(this.specialField?.i===p.i&&this.specialField.kind==='portal'){
+   const ally=pick(pool.filter(c=>c.type==='随'&&c.group==='反物质军团'&&!c.aeonSkills))
+   if(ally&&this.summon(p,{id:ally.id,gen:true}))this.log('传送门召唤了「'+ally.name+'」')
+   else this.log('传送门未能召唤 · '+(ally?'随从区已满':'没有可用随从'))
+  }
   if(native(p.field)===8&&hurt(p.hero))this.heal(p.hero,val(p.field).治疗)
   this.clean()
   this.later(()=>{this.turn=1-this.turn;this.start()})
@@ -766,7 +781,7 @@ class Duel {
    const skills=C[u.id].aeonSkills
    const k=best(skills.map((_,i)=>i).filter(i=>!this.aeonError(u,i)),i=>{
     const {action,n}=skills[i]
-    return {damage:10+n,strike:this.targets('enemy').length?9:0,area:e.board.length*3,quake:e.board.length-p.board.length+1,blood:p.hero.hp+p.hero.sh<=n?-100:2,heal:3,draw:2}[action]
+    return {annihilate:14,portal:13,sweep:e.hero.hp+e.hero.sh<=n?30:12,halve:4,damage:10+n,strike:this.targets('enemy').length?9:0,area:e.board.length*3,quake:e.board.length-p.board.length+1,blood:p.hero.hp+p.hero.sh<=n?-100:2,heal:3,draw:2}[action]
    })
    if(k!=null){
     const s=skills[k]

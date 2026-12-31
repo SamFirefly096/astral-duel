@@ -79,6 +79,10 @@
   return card
  }
  const aeonActions={
+  annihilate:'摧毁所有其他随从和双方普通战场',
+  halve:'摧毁双方各自牌库顶一半的牌（向下取整）',
+  sweep:'对所有敌人造成 {n} 点伤害',
+  portal:'开启不可摧毁的特殊战场，每个己方回合结束时随机召唤一个非星神反物质军团随从',
   blood:'己方英雄受到 {n} 点伤害，抽 {n} 张牌',
   strike:'对一个敌方随从造成 {n} 点伤害',
   quake:'对所有其他随从造成 {n} 点伤害',
@@ -146,7 +150,7 @@
    if(row.token!=null&&(typeof row.token!=='string'||!row.token||/[<>&"'\s]/.test(row.token)))fail('召唤物标识无效')
   }
   if(c.effects.some(r=>r.action==='iceT'&&(['ownHero','enemyHero'].includes(r.target)||needsAim(r)&&['ownHero','enemyHero'].includes(c.target))))fail('冰冻只能选择随从')
-  if(!c.native&&!c.effects.length)fail('替换原效果时请先添加一条效果')
+  if(!c.native&&!c.effects.length&&!c.aeonSkills)fail('替换原效果时请先添加一条效果')
   if(c.kw&&keywords(c.kw).some(k=>!Object.hasOwn(DB.keywords,k)))fail('未知关键词，请用分号分隔')
   return c
  }

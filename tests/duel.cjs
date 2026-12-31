@@ -141,9 +141,27 @@ for(const path of paths){
 {
  const g=fixture()
  for(const p of g.players){unit(g,111,p).barrier=true;p.field={id:111}}
+ const prev=cards[689]
+ cards[689]={...prev,effects:[],aeonSkills:['annihilate','halve','sweep','portal'].map(action=>({name:action,action,n:5}))}
  put(g,689)
+ const god=g.me.board[1]
+ assert(g.opp.board.length&&g.players.every(p=>p.field))
+ assert(g.useAeon(god,3))
+ assert(g.useAeon(god,0))
  assert.deepEqual(g.me.board.map(v=>v.id),[689])
  assert(!g.opp.board.length&&g.players.every(p=>!p.field))
+ g.end()
+ assert.equal(cards[g.opp.board[1].id].group,'反物质军团')
+ g.end()
+ const hp=g.opp.hero.hp
+ g.me.deck.length=5;g.opp.deck.length=6
+ assert(g.useAeon(god,1))
+ assert.deepEqual([g.me.deck.length,g.opp.deck.length],[3,3])
+ assert(g.useAeon(god,2))
+ assert.equal(g.opp.hero.hp,hp-5)
+ g.end()
+ assert.equal(g.opp.board.length,3)
+ cards[689]=prev
 }
 // Independent of the editable skill loadout.
 {

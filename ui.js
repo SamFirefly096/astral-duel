@@ -262,7 +262,7 @@ function openEditor(id,scroll=0){
   return '<div class="effect-row">'+choose('row.'+i+'.when',times,r.when)+choose('row.'+i+'.action',actions,r.action)+amount+icon('dropEffect:'+i,'close','移除效果')+'</div>'+aim
  }).join('')
  const aeon=d.type!=='随'?'':'<label class="native-toggle"><input type="checkbox" data-key="isAeon" '+(d.aeonSkills?'checked':'')+'>星神随从 · 四个主动技能</label>'+
- (d.aeonSkills||[]).map((s,i)=>'<div class="aeon-edit"><input data-key="aeon.'+i+'.name" maxlength="16" value="'+esc(s.name)+'">'+choose('aeon.'+i+'.action',Forge.aeonActions,s.action)+num('','aeon.'+i+'.n',s.n,10,1)+'</div>').join('')
+ (d.aeonSkills||[]).map((s,i)=>'<div class="aeon-edit"><input data-key="aeon.'+i+'.name" maxlength="16" value="'+esc(s.name)+'">'+choose('aeon.'+i+'.action',Forge.aeonActions,s.action)+(Forge.aeonActions[s.action].includes('{n}')?num('','aeon.'+i+'.n',s.n,10,1):'')+'</div>').join('')
  const identity=creating?'<div class="numbers"><label>卡名<input data-key="name" maxlength="60" value="'+esc(d.name)+'"></label><label>版本<input data-key="version" maxlength="24" value="'+esc(d.version)+'"></label>'+
   [['path','命途',[...paths,'开拓']],['type','类型',['随','法']],['rarity','稀有度',['普通','精良','稀有','传说']]].map(([k,title,ls])=>'<label>'+title+choose(k,Object.fromEntries(ls.map(v=>[v,k==='type'?types[v]:v])),d[k])+'</label>').join('')+'</div><p class="muted">初始效果仅作参考，请核对左侧估值和目标后再提交。'+esc(d.tags)+'</p>'+(d.lore?'<details><summary>原始资料</summary><p>'+esc(d.lore)+'</p></details>':''):''
  const body='<div class="editor-body"><div id="editorPreview"></div><div class="edit-form"><h3>'+esc(d.name)+'　<small>'+d.key+'</small></h3>'+identity+'<div class="numbers">'+
@@ -313,7 +313,10 @@ function openEditor(id,scroll=0){
    if(prop==='when'&&value!=='play'&&Object.hasOwn(Forge.arrival,d.effects[i].action))d.effects[i].action='draw'
    if(prop==='action'&&['betray','swallow'].includes(value)){d.target='enemy';d.effects[i].target='chosen'}
   }
-  else if(group==='aeon')d.aeonSkills[i][prop]=value
+  else if(group==='aeon'){
+   d.aeonSkills[i][prop]=value
+   if(prop==='action'){openEditor(null,form.scrollTop);return}
+  }
   else if(group==='params')d.params[i]=value
   else d[k]=value
   if(k==='target'||group==='row'&&prop!=='n'){openEditor(null,form.scrollTop);return}
@@ -639,6 +642,7 @@ function board(){
  const deck=a=>btn('pile:'+a.i,ic('deck')+' '+a.deck.length,'pile '+(a.i?'up':'down'),'aria-label="牌库与弃牌堆"')
  app.innerHTML='<div class="boardbg"></div><div class="battletools">'+icon('pause','menu','对战菜单')+icon('log','history','对战日志')+'</div>'+
  '<div class="backs">'+opponent+'</div>'+[p,e].map(a=>hero(a)+lane(a)+field(a)+mana(a)+deck(a)).join('')+
+ (g.specialField?btn('specialField',(g.specialField.i?'敌':'我')+' · 传送门','special-field'):'')+
  '<div class="turn"><small>第 '+g.round+' 回合</small>'+gold('end',turn?'结束回合':'对手回合',!turn||!!intent)+'</div>'+
  '<div class="hand '+(p.hand.length>6?'packed':'')+'" style="--cards:'+p.hand.length+'">'+p.hand.map((c,i)=>btn('hand:'+i,card(c.id,turn?g.cost(c):Math.max(0,C[c.id].cost-(c.cut||0))),'handcard '+(turn&&!g.allowed(i)?'use':'')+(intent?.k===i?' staged-slot':''),'style="--i:'+(i-(p.hand.length-1)/2)+'" aria-label="'+C[c.id].name+'"')).join('')+'</div>'+
  (intent?'<div class="aim">'+Rail.targets[intent.m]+btn('undo','取消')+'</div>':'')+
@@ -902,6 +906,7 @@ function act(v){
   case 'aeonAttack':if(g.attackTargets(g.find(s)).length)aim({u:g.find(s),m:'attack'});break
   case 'unit':tapUnit(s);break
   case 'undo':aim(null);break
+  case 'specialField':if(g.specialField)dialog(g.specialField.name,'<p>特殊战场 · '+(g.specialField.i?'敌方':'我方')+'控制</p><p>双方共享一个特殊战场位。传送门无法被摧毁，新的特殊战场会替换它。</p><p>控制者每回合结束时，随机召唤一个反物质军团随从（星神除外）。随从区已满时跳过。</p>');break
   case 'skill':case 'field':skillInfo(i,a==='field');break
   case 'use':{
    const m=g.skillMode(!!i)

@@ -404,3 +404,5 @@ aside{width:max(29vw,226px);padding:2rem;display:flex;flex-direction:column;back
 .aeon-grid button:enabled:hover{background:#58422b}
 .aeon-edit{display:grid;grid-template-columns:30% 1fr 14%;gap:1rem;margin:1rem 0}
 .aeon-edit input,.aeon-edit select,.aeon-edit label{width:100%;min-width:0}
+.special-field{position:absolute;top:47.5%;left:4.3%;translate:0 -50%;width:11.5rem;min-width:59px;padding:.8rem 0;background:#351933;border:1px solid #f2aa6b;border-radius:2rem;color:#ffddaf;font-size:max(9px,1.7rem)}
+.aeon-grid b{overflow-wrap:anywhere}
