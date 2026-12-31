@@ -28,6 +28,8 @@ jobs:
           node tests/duel.cjs 4
       - name: Prepare static site
         run: node tools/build-site.cjs
+      - name: Check Pages artifact
+        run: node tools/check-site.cjs
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact

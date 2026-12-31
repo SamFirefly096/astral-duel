@@ -20,3 +20,7 @@ jobs:
         run: node tools/validate.cjs cards.json
       - name: Run regression
         run: node tests/duel.cjs 4
+      - name: Build and check Pages artifact
+        run: |
+          node tools/build-site.cjs
+          node tools/check-site.cjs
