@@ -378,3 +378,13 @@ aside{width:max(29vw,226px);padding:2rem;display:flex;flex-direction:column;back
  .library header .filters select{min-width:9rem}
  .editor .actions{gap:1rem}
 }
+.window.star-browser{width:min(156rem,95vw);height:92dvh;gap:1.5rem}
+.star-tools{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+.star-tools input{flex:1 1 23rem}
+.star-tools select{max-width:26rem}
+.star-tools small,#starsList small{color:#b3c9e4}
+#starsList small{display:block;font-size:max(11px,1.8rem);font-weight:400}
+#starsList{flex:1;width:100%}
+#starsList .item{padding:1rem 1.7rem}
+.star-tools .plain{min-height:30px}
+@media(max-height:480px){.star-tools select{max-width:20rem}.star-tools{gap:.6rem}.window.star-browser{padding:2.4rem 3rem}}

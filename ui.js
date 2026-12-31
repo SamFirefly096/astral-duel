@@ -62,8 +62,8 @@ function art(id,cls=''){
 }
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem('astral.'+k))??f}catch{return f}}
 const save=(k,v)=>{try{localStorage.setItem('astral.'+k,JSON.stringify(v))}catch{toast('浏览器已限制本地保存，当前页面仍可使用')}}
-let custom=read('decks',[]).filter(d=>!validate(d)),records=read('records',[])
-const decks=()=>defaults.concat(custom)
+let custom=read('decks',[]),records=read('records',[])
+const decks=()=>defaults.concat(custom).map(Rail.playableDeck)
 const classicReady=p=>pool.filter(c=>c.path===p).reduce((n,c)=>n+maxCopies(c.id),0)>=15
 let selected=Math.min(read('selected',0),decks().length-1),enemy=-1,settings=read('settings',{audio:true,fast:false,motion:true})
 let screen='home',timer,g,opponent,off=[],intent=null,sorting=null,answer=null,finished=false
@@ -142,11 +142,13 @@ function applyCard(raw){
  if(idx<0){
   DB.source.push(value)
   C[value.id]=render(value)
-  pool.push(C[value.id])
  }else{
   DB.source[idx]=value
-  Object.assign(C[value.id],render(value))
+  Object.assign(C[value.id],{deleted:false},render(value))
  }
+ const card=C[value.id],at=pool.indexOf(card)
+ if(value.deleted&&at>=0)pool.splice(at,1)
+ if(!value.deleted&&at<0)pool.push(card)
 }
 function persistPool(){
  try{localStorage.setItem('astral.edits.v1',JSON.stringify(getVersions()));return true}
@@ -184,23 +186,54 @@ function showDraft(){
   submit.forEach(b=>b.disabled=true)
  }
 }
-function starDatabase(query=''){
- const heroes=original.filter(c=>c.key.startsWith('hsr-c-'))
- dialog('星穹数据库','<div class="db-ops"><input type="search" id="starSearch" placeholder="搜索角色、命途或技能">'+gold('newCard','新建空白卡')+'</div><div class="article list" id="starsList"></div>','wide')
- const input=$('#starSearch')
- input.value=query
- input.oninput=()=>{
-  const q=input.value.trim().toLowerCase()
-  $('#starsList').innerHTML=heroes.filter(c=>[c.name,c.path,c.version,c.lore].join(' ').toLowerCase().includes(q)).map(c=>'<div class="item"><b>'+esc(c.name)+'</b><small>'+esc(c.path)+' · '+esc(c.version)+'</small>'+btn('skills:'+c.id,'查看技能','plain')+btn('newCard:'+c.id,'据此创建新卡','plain')+'</div>').join('')||'没有找到匹配的角色'
- }
- input.oninput()
+// Source records survive removal of their playable cards. Links use keys, never names.
+const catalog=original.filter(c=>c.id<10001).map(c=>({...c,kind:c.key.startsWith('hsr-c-')?'角色':c.key.startsWith('hsr-lc-')?'光锥':c.key.startsWith('hsr-e-')?'敌人':'命途工坊',
+ group:!c.group||['无','星穹铁道'].includes(c.group)?'未标注':c.group,version:c.version||'未标注'}))
+for(const t of DB.tokens){
+ const code=t.key.split('-')[2]
+ const owner=catalog.find(c=>c.key===(code.startsWith('e')?'hsr-e-'+code.slice(1):'hsr-c-'+code))||catalog.find(c=>c.effects.some(r=>r.token===t.key))
+ catalog.push({...t,kind:'衍生物',owner,version:owner?.version||'未标注',group:owner?.group||'未标注',path:owner?.path||t.path})
 }
-let starQuery=''
+for(const id of [107,108,109,110]){
+ const t=C[id]
+ catalog.push({...t,key:'builtin-'+id,kind:'衍生物',version:'基础规则',group:'基础规则',lore:t.text,kw:'',effects:[],type:t.type})
+}
+const sourceOf=c=>catalog.find(d=>d.key===(c.sourceKey||c.key))||
+ (c.id>=10001&&c.tags?catalog.find(d=>d.kind==='角色'&&c.tags.split('、')[0]===d.name):null)
+const cardLinks=d=>DB.source.filter(c=>sourceOf(c)?.id===d.id||c.effects.some(r=>r.token===d.key))
+const starFilters={kind:'',version:'',group:'',path:'',element:'',rank:'',q:''}
+const starValues=(c,k)=>k==='element'?(c.element||'').split(/[,，、]\s*/).filter(Boolean):[c[k]].filter(Boolean)
+function starDatabase(){
+ const selects=Object.entries({kind:'分类',version:'版本',group:'派系',path:'命途',element:'属性',rank:'敌人等级'}).map(([k,label])=>{
+  const options=[...new Set(catalog.flatMap(c=>starValues(c,k)))].sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}))
+  return '<select aria-label="'+label+'" data-star="'+k+'"><option value="">'+label+'</option>'+options.map(v=>'<option '+(starFilters[k]===v?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select>'
+ }).join('')
+ dialog('星穹数据库','<div class="star-tools"><input type="search" id="starSearch" placeholder="名称、技能、弱点、编号" value="'+esc(starFilters.q)+'">'+selects+btn('resetStars','重置','plain')+'<small id="starCount"></small></div><div class="article list" id="starsList"></div>','wide star-browser')
+ const input=$('#starSearch')
+ const redraw=()=>{
+  const terms=starFilters.q.trim().toLowerCase().split(/\s+/)
+  const matches=catalog.filter(c=>Object.entries(starFilters).every(([k,v])=>!v||k==='q'||starValues(c,k).includes(v))&&terms.every(q=>[c.name,c.id,c.key,c.path,c.group,c.version,c.kind,c.element,c.weak,c.rank,c.owner?.name,c.lore,c.tags].join(' ').toLowerCase().includes(q)))
+  $('#starCount').textContent=matches.length+' 条'
+  $('#starsList').innerHTML=matches.map(c=>'<div class="item"><b>'+esc(c.name)+'<small>'+esc([c.kind,c.version,c.group,c.path,c.owner?.name].filter(Boolean).join(' · '))+'</small></b>'+btn('skills:'+c.id,c.kind==='角色'?'查看技能':'查看资料','plain')+btn('newCard:'+c.id,'据此创建新卡','plain')+'</div>').join('')||'没有匹配的资料'
+ }
+ input.oninput=()=>{starFilters.q=input.value;redraw()}
+ document.querySelectorAll('[data-star]').forEach(el=>el.onchange=()=>{starFilters[el.dataset.star]=el.value;redraw()})
+ redraw()
+}
 function skillList(id){
- starQuery=$('#starSearch')?.value||''
- const c=baseOf(id)
+ const c=catalog.find(x=>x.id===id)
+ if(!c)return toast('未找到资料')
  const list=Forge.skills(c).map((sk,k)=>'<details open><summary>'+esc(sk.kind+' · '+sk.name)+'</summary><p>'+esc(sk.body)+'</p>'+btn('newCard:'+id+':'+k,'据此创建新卡','plain')+'</details>').join('')
- dialog(esc(c.name)+' · '+esc(c.path)+' · '+esc(c.version),'<div class="article">'+list+'</div><div class="actions">'+btn('returnStars','返回角色','plain')+gold('newCard:'+id,'以角色创建新卡')+'</div>','wide')
+ const links=cardLinks(c).map(v=>btn((v.deleted?'restorePrompt:':'view:')+v.id,esc(v.name)+(v.deleted?' · 已删除':' · #'+v.id),'plain')).join('')
+ const related=catalog.filter(d=>d.owner?.id===id||c.owner?.id===d.id).map(d=>btn('skills:'+d.id,esc(d.name)+' · '+d.kind,'plain')).join('')
+ const meta=[c.kind,c.version,c.path,c.group,c.element,c.rank,c.weak&&'弱点 '+c.weak,c.kind==='衍生物'&&c.type==='随'&&c.atk+'/'+c.hp].filter(Boolean).join(' · ')
+ dialog(esc(c.name),'<div class="article"><p>'+esc(meta)+'</p><h3>关联卡牌</h3><div class="db-ops">'+(links||'尚未制卡')+'</div>'+(related?'<h3>相关资料</h3><div class="db-ops">'+related+'</div>':'')+(list||'<p>'+esc(c.lore||c.text||'暂无技能说明')+'</p>')+'</div><div class="actions">'+btn('returnStars','返回检索','plain')+gold('newCard:'+id,'据此创建新卡')+'</div>','wide')
+}
+function sourceButtons(c){
+ const record=sourceOf(c)
+ const links=record?[btn('skills:'+record.id,'星穹资料','plain')]:[]
+ for(const t of catalog.filter(t=>(t.owner&&t.owner.id===record?.id)||c.effects.some(r=>r.token===t.key)))links.push(btn('skills:'+t.id,esc(t.name),'plain'))
+ return links.join('')
 }
 function openEditor(id,scroll=0){
  if(id){draft=clone(DB.source.find(c=>c.id===id));creationBase=clone(draft)}
@@ -268,13 +301,40 @@ function openEditor(id,scroll=0){
  }
  showDraft()
 }
+function trashDialog(){
+ const rows=DB.source.filter(c=>c.deleted).map(c=>'<div class="item"><b>'+esc(c.name)+'</b><small>'+esc(c.path)+' · #'+c.id+'</small>'+btn('restorePrompt:'+c.id,'恢复','plain')+'</div>').join('')
+ dialog('已删除卡牌','<div class="article list">'+(rows||'没有已删除的卡牌')+'</div><div class="actions">'+btn('data','返回牌库','plain')+'</div>','wide')
+}
+function deletionDialog(id){
+ const c=C[id],op=c.deleted?'恢复':'删除'
+ const affected=defaults.concat(custom).filter(d=>d.cards.includes(id)).map(d=>esc(d.name))
+ const note=c.deleted?'恢复后会重新出现在图鉴和可用牌池。':'从图鉴和对战牌池移除。星穹资料保留，可在「牌库 → 已删除」恢复。'
+ const info=affected.length?'<p>涉及卡组 '+affected.join('、')+'。删除期间将临时补入同命途、费用接近的牌，原牌组记录保留。</p>':''
+ const remote=GH_MODE&&!!baseOf(id)&&!!baseOf(id).deleted===!!c.deleted
+ dialog(op+'卡牌','<div class="article"><p>「'+esc(c.name)+'」 · #'+id+'</p><p>'+note+'</p>'+info+'</div><div class="actions">'+btn('close','取消','plain')+btn('toggleTrash:'+id,'仅本地'+op,'plain')+(remote?gold('toggleTrash:'+id+':1',op+'并推送'):'')+'</div>')
+}
+function toggleTrash(id,push){
+ const old=DB.source.find(c=>c.id===id)
+ const c=clone(old)
+ if(c.deleted)delete c.deleted
+ else c.deleted=true
+ applyCard(c)
+ if(defaults.some(d=>validate(Rail.playableDeck(d)))){
+  applyCard(old)
+  return toast('该命途可用牌不足，无法补齐预组，请先增加卡牌')
+ }
+ const saved=persistPool()
+ close();refresh()
+ if(push&&getVersions().some(v=>v.id===id))submitDialog(GH_MODE?id:0)
+ else toast((c.deleted?'已从本地牌池删除':'已恢复')+(saved?'':'，仅本次有效'))
+}
 function databaseDialog(){
  const n=getVersions().length
  const links='<a target="_blank" rel="noopener noreferrer" class="plain" href="'+rawSrc+'">查看原始 JSON</a><a target="_blank" rel="noopener noreferrer" class="plain" href="'+Forge.editURL+'">在 GitHub 编辑 ↗</a>'
  const share=SERVER_API?'<p class="muted">当前是公网服务端模式：编辑后可直接提交到 GitHub main。</p>':GH_MODE?'<p class="muted">当前是 GitHub Pages 模式：编辑后可用 GitHub 令牌直接提交到 main，不需要本服务器。</p>':''
  const text=SERVER_API?'在服务端模式下，「提交到 GitHub」会校验当前完整牌库、写入 cards.json 并推送到 main；也可以复制 JSON 在 GitHub 编辑页修改。只有仓库写入者可以提交。多人编辑时请先刷新比对最新版本。':GH_MODE?'在 GitHub Pages 模式下，「提交到 GitHub」会先比对远端 cards.json，再用你的 fine-grained PAT 通过 GitHub API 写入 main；提交后由 GitHub Actions 重新部署 Pages。':'复制完整 JSON，在 GitHub 编辑页全选替换，检查差异后提交。只有仓库写入者可以直接更新主分支。多人编辑时请先比对最新版本。'
- dialog('卡牌数据库','<div class="article database"><p>当前牌池共 '+DB.source.length+' 张，本地变更 <b>'+n+'</b> 张。保存后可在新对局试用。</p>'+share+
- '<div class="db-ops">'+btn('exportDB','导出 JSON','plain')+btn('importDB','导入 JSON','plain')+btn('syncDB','拉取公开版','plain')+btn('balanceTips','平衡建议','plain')+'</div>'+
+ dialog('卡牌数据库','<div class="article database"><p>当前牌池共 '+pool.length+' 张，本地变更 <b>'+n+'</b> 张。保存后可在新对局试用。</p>'+share+
+ '<div class="db-ops">'+btn('trash','已删除（'+DB.source.filter(c=>c.deleted).length+'）','plain')+btn('exportDB','导出 JSON','plain')+btn('importDB','导入 JSON','plain')+btn('syncDB','拉取公开版','plain')+btn('balanceTips','平衡建议','plain')+'</div>'+
  '<input type="file" id="dbFile" accept=".json,application/json" hidden><h3>更新共享牌池</h3><p>'+text+'</p>'+
  '<div class="db-ops">'+btn('copyDB','复制完整 JSON',SUBMIT_MODE?'plain':'gold')+(SUBMIT_MODE?gold('submitDialog','提交到 GitHub'):'')+links+'</div><div id="copyFallback"></div>'+
  (n?btn('resetDB','清除本地变更','plain danger'):'')+'</div>','wide')
@@ -397,13 +457,15 @@ function submitDialog(id=0){
  let token=''
  try{token=sessionStorage.getItem(TOKEN_KEY)||''}catch{}
  const github=GH_MODE
- const lead=id?'仅推送「<b>'+esc(C[id].name)+'</b>」至 '+esc(GH.owner+'/'+GH.repo)+' 的 main 分支，其他草稿保留在本地。<br>'+esc(C[id].text).replaceAll('\n','<br>'):github?'本地修改 <b>'+n+'</b> 张。提交后会用 GitHub 令牌直接写入 main 的 cards.json，再由 GitHub Actions 重新部署 Pages。':'本地修改 <b>'+n+'</b> 张。提交后服务端会校验完整牌库，写入 cards.json，并直接推送到 GitHub main。'
+ const operation=id&&C[id].deleted?'删除':id&&baseOf(id)?.deleted?'恢复':'编辑'
+ const batch=getVersions().filter(c=>c.deleted&&!baseOf(c.id)?.deleted).map(c=>c.name)
+ const lead=id?'本次操作为'+operation+'「<b>'+esc(C[id].name)+'</b>」，写入 '+esc(GH.owner+'/'+GH.repo)+' 的 main 分支，其他草稿保留在本地。<br>'+esc(C[id].text).replaceAll('\n','<br>'):github?'本地修改 <b>'+n+'</b> 张。提交后会用 GitHub 令牌直接写入 main 的 cards.json，再由 GitHub Actions 重新部署 Pages。':'本地修改 <b>'+n+'</b> 张。提交后服务端会校验完整牌库，写入 cards.json，并直接推送到 GitHub main。'
  const label=github?'GitHub 令牌':'管理员令牌'
  const placeholder=github?'fine-grained PAT · Contents: Read and write':'服务器 ~/.dsh/astral-duel-admin-token.txt'
  const note=github?'令牌只在当前浏览器使用，不经过本服务器。请使用仅限本仓库、Contents: Read and write 的 fine-grained PAT；提交前会先比对远端 cards.json，页面过期会拒绝。':'令牌等同仓库写入权限，请勿公开。服务端会校验卡牌数量、编号、顺序与基础字段；本页当前牌库之外的内容不会提交。'
  dialog('提交到 GitHub',
-  '<div class="article"><p>'+lead+'</p>'+
-  '<label class="text-label">提交说明<textarea id="submitMsg" rows="2" maxlength="120">'+esc('编辑卡牌：'+(id?C[id].name:n+' 张'))+'</textarea></label>'+
+  '<div class="article"><p>'+lead+'</p>'+(!id&&batch.length?'<p class="danger">将删除 '+esc(batch.join('、'))+'</p>':'')+
+  '<label class="text-label">提交说明<textarea id="submitMsg" rows="2" maxlength="120">'+esc(operation+'卡牌：'+(id?C[id].name:n+' 张'))+'</textarea></label>'+
   '<label class="text-label">'+label+'<input id="submitToken" type="password" autocomplete="off" spellcheck="false" value="'+esc(token)+'" placeholder="'+esc(placeholder)+'"></label>'+
   '<label class="native-toggle"><input id="submitRemember" type="checkbox" '+(token?'checked':'')+'> 本标签页记住令牌</label>'+
   '<p class="muted">'+note+'</p>'+
@@ -441,7 +503,7 @@ async function doSubmit(){
  }catch(e){
   if(button){button.disabled=false;button.textContent='确认提交'}
   const stale=/页面已过期|刷新|在此期间/.test(e.message)
-  dialog('提交失败','<div class="article"><p class="danger">'+esc(e.message)+'</p>'+(stale?'<p class="muted">请先导出备份，再刷新页面后重新提交。</p>':'')+'<div class="actions">'+btn(id?'resumeCard':'submitDialog','返回修改','plain')+'</div></div>')
+  dialog('提交失败','<div class="article"><p class="danger">'+esc(e.message)+'</p>'+(stale?'<p class="muted">请先导出备份，再刷新页面后重新提交。</p>':'')+'<div class="actions">'+btn(id?'resumeCard':'submitDialog','返回修改','plain')+(id?btn('retryPush:'+id,'重新提交','gold'):'')+'</div></div>')
  }finally{writing=false}
 }
 function balanceTips(){
@@ -510,7 +572,8 @@ function saveDeck(){
 }
 function launch(rematch=false){
  clearTimeout(timer)
- if(!rematch)opponent=enemy<0?pick(defaults.filter((d,i)=>i!==selected)):decks()[enemy]
+ if(!rematch)opponent=enemy<0?pick(decks().slice(0,defaults.length).filter((d,i)=>i!==selected)):decks()[enemy]
+ if(validate(decks()[selected])||validate(opponent))return toast('可用牌不足，请先调整卡组或恢复卡牌')
  g=new Duel([decks()[selected],opponent])
  screen='duel';modal.innerHTML='';app.className='duel';fx.innerHTML=''
  finished=false;off=[];answer=null;intent=null;sorting=null;popupReturn=null
@@ -697,10 +760,11 @@ function act(v){
   case 'records':history();break
   case 'library':library();break
   case 'stars':starDatabase();break
-  case 'returnStars':starDatabase(starQuery);break
+  case 'returnStars':starDatabase();break
+  case 'resetStars':for(const k of Object.keys(starFilters))starFilters[k]='';starDatabase();break
   case 'skills':skillList(i);break
   case 'newCard':{
-   const hero=baseOf(i)
+   const hero=catalog.find(c=>c.id===i)
    draft=Forge.createCard(DB.source,hero,hero&&Number.isInteger(j)?Forge.skills(hero)[j]:null)
    creationBase=clone(draft)
    openEditor()
@@ -722,7 +786,7 @@ function act(v){
   case 'fill':fillDeck(edit);refresh();break
   case 'clear':edit.cards=[];refresh();break
   case 'save':saveDeck();break
-  case 'view':detail(i,edit?gold('add:'+i,canAdd(i)||'加入卡组',!!canAdd(i)):gold('modify:'+i,ic('edit')+'编辑效果'),'<p class="muted">'+esc([C[i].group,C[i].tags,C[i].source].filter(Boolean).join('　·　'))+'</p>');break
+  case 'view':detail(i,edit?gold('add:'+i,canAdd(i)||'加入卡组',!!canAdd(i)):btn('deletePrompt:'+i,'删除卡牌','plain danger')+sourceButtons(C[i])+gold('modify:'+i,ic('edit')+'编辑效果'),'<p class="muted">'+esc([C[i].group,C[i].tags,C[i].source,C[i].sourceSkill].filter(Boolean).join('　·　'))+'</p>');break
   case 'modify':openEditor(i);break
   case 'extraEffect':{
    draft.effects.push({when:'play',action:'draw',n:1})
@@ -740,7 +804,8 @@ function act(v){
     toast('已生成 '+draft.effects.length+' 条效果，请核对预览')
    }catch(e){$('#parseError').textContent=e.message}
    break
-  case 'resumeCard':openEditor(pendingId);break
+  case 'retryPush':submitDialog(i);break
+  case 'resumeCard':if(C[pendingId]?.deleted)trashDialog();else openEditor(pendingId);break
   case 'pushCard':
    try{
     applyCard(draft)
@@ -756,6 +821,9 @@ function act(v){
    break
   case 'resetCard':draft=clone(baseOf(draft.id)||creationBase);openEditor();toast('已恢复预览，保存后生效');break
   case 'data':databaseDialog();break
+  case 'trash':trashDialog();break
+  case 'deletePrompt':case 'restorePrompt':deletionDialog(i);break
+  case 'toggleTrash':toggleTrash(i,j===1);break
   case 'submitDialog':submitDialog();break
   case 'doSubmit':doSubmit();break
   case 'balanceTips':balanceTips();break
@@ -766,7 +834,7 @@ function act(v){
   case 'resetDB':stageFile(JSON.stringify(original),'清除本地变更');break
   case 'acceptDB':{
    for(const c of DB.source.slice())if(!baseOf(c.id)&&!stagedCards.some(v=>v.id===c.id)){
-    pool.splice(pool.indexOf(C[c.id]),1);delete C[c.id];DB.source.splice(DB.source.indexOf(c),1)
+    if(pool.includes(C[c.id]))pool.splice(pool.indexOf(C[c.id]),1);delete C[c.id];DB.source.splice(DB.source.indexOf(c),1)
    }
    stagedCards.forEach(applyCard)
    const saved=persistPool()
@@ -887,6 +955,8 @@ document.addEventListener('keydown',e=>{
 })
 document.body.classList.toggle('still',!settings.motion)
 restoreDrafts()
+custom=custom.filter(d=>d?.cards?.length===30&&d.cards.every(id=>C[id])&&powers[d.path])
+selected=Math.max(0,Math.min(selected,decks().length-1))
 if(location.hash==='#cards')library()
 else home()
 }

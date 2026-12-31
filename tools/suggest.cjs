@@ -10,7 +10,7 @@ const write=args.includes('--write');
 const filter=args.find(a=>!a.startsWith('--'))||'';
 try{
  const cards=Forge.validate(JSON.parse(fs.readFileSync(path.join(root,'cards.json'),'utf8').replace(/^\uFEFF/,'')));
- const chosen=cards.filter(c=>!filter||c.key===filter||c.name.includes(filter)||String(c.id)===filter||c.path===filter||String(c.version)===filter);
+ const chosen=cards.filter(c=>!c.deleted).filter(c=>!filter||c.key===filter||c.name.includes(filter)||String(c.id)===filter||c.path===filter||String(c.version)===filter);
  if(!chosen.length)throw Error('没有匹配的卡牌');
  const rows=balanceSuggestions(chosen);
  const strong=rows.filter(r=>r.delta>0).length,weak=rows.filter(r=>r.delta<0).length;

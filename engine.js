@@ -1,7 +1,7 @@
 'use strict';
 globalThis.RailInit = function RailInit(){
 const {cards:C,powers} = DB
-const pool = C.slice(1).filter(Boolean)
+const pool = C.slice(1).filter(c=>c&&!c.deleted)
 const native = x=>C[x?.id]?.native===false?0:x?.id
 const val = x=>C[x.id].params
 const token = (id,name,type,text,kw='') => C[id]={id,name,type,text,kw,cost:0,atk:1,hp:1,path:'开拓',rarity:'普通',set:'衍生牌',extra:0}
@@ -30,6 +30,18 @@ function validate(d) {
  if(d.cards.some(id=>count(d.cards,id)>maxCopies(id)))return '同名牌超出上限'
  if(!d.free && classCount(d)!==15)return '经典构筑需要 15 张职业牌和 15 张中立牌'
  return ''
+}
+// Substitute only for play. Keep the saved list intact for restoration.
+function playableDeck(d){
+ if(!d?.cards?.some(id=>C[id]?.deleted))return d
+ const cards=d.cards.filter(id=>!C[id]?.deleted)
+ for(const id of d.cards.filter(id=>C[id]?.deleted)){
+  const old=C[id],score=c=>Math.abs(c.cost-old.cost)*2+Number(c.type!==old.type)
+  const best=pool.filter(c=>c.path===old.path&&count(cards,c.id)<maxCopies(c.id))
+   .sort((a,b)=>score(a)-score(b)||a.id-b.id)[0]
+  if(best)cards.push(best.id)
+ }
+ return {...d,cards:sortDeck(cards)}
 }
 function fillDeck(d) {
  const list=d.cards
@@ -753,6 +765,6 @@ class Duel {
   return this.end()
  }
 }
-globalThis.Rail={Duel,pool,validate,fillDeck,classCount,sortDeck,kw,mode,targets:targetLabels,pick,count,maxCopies}
+globalThis.Rail={Duel,playableDeck,pool,validate,fillDeck,classCount,sortDeck,kw,mode,targets:targetLabels,pick,count,maxCopies}
 }
 if(globalThis.DB?.cards)RailInit()

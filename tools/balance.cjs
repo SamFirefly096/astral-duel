@@ -7,7 +7,7 @@ const file=args.find(a=>a.endsWith('.json'))||path.join(__dirname,'..','cards.js
 const filter=args.find(a=>!a.endsWith('.json'))||''
 try{
  const cards=Forge.validate(JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'')))
- const chosen=cards.filter(c=>!filter||c.key===filter||c.path===filter||c.name.includes(filter)||String(c.id)===filter)
+ const chosen=cards.filter(c=>!c.deleted).filter(c=>!filter||c.key===filter||c.path===filter||c.name.includes(filter)||String(c.id)===filter)
  if(!chosen.length)throw Error('没有匹配的卡牌')
  const rows=chosen.flatMap(c=>[suggestCard(c),...(c.extra&&c.native?[suggestCard(c,true)]:[])])
  console.table(rows.map(r=>({卡牌:r.name,模式:r.mode,费用:r.cost,预算:r.budget,身材:r.body,关键词:r.keys,效果:r.effects,总估值:r.value,差额:r.delta,贴合度:r.score,参考:r.label,建议:r.tips.join('；')||r.label})))

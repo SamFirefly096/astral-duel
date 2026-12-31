@@ -8,12 +8,12 @@ const {cards,decks,powers,tokens}=DB
 let seed=4729
 Math.random=()=>((seed=seed*16807%2147483647)-1)/2147483646
 
-assert.equal(pool.length,DB.source.length)
+assert.equal(pool.length,DB.source.filter(c=>!c.deleted).length)
 assert.equal(decks.length,4)
-assert.equal(DB.schema.length,pool.filter(c=>c.id<10001).length)
-decks.forEach(d=>assert.equal(validate(d),''))
+assert.equal(DB.schema.length,DB.source.filter(c=>c.id<10001).length)
+decks.forEach(d=>assert.equal(validate(Rail.playableDeck(d)),''))
 const paths=Object.keys(powers)
-const all=[...decks,...paths.map(path=>{
+const all=[...decks.map(Rail.playableDeck),...paths.map(path=>{
  const d={path,cards:[],name:path,free:true}
  fillDeck(d)
  assert.equal(validate(d),'')
@@ -37,7 +37,7 @@ assert(newCards.every(c=>c.native===false&&c.version&&c.lore&&c.source==='星铁
 
 function fixture(path='毁灭'){
  const deck=all.find(d=>d.path===path)||decks[0]
- const g=new Duel([deck,decks[0]],0)
+ const g=new Duel([deck,all[0]],0)
  g.mulligan()
  g.me.cap=g.me.mana=10
  return g

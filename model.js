@@ -45,8 +45,15 @@
    atk:skill?0:3,hp:skill?0:3,group:hero?.group||'自制',set:'自制卡牌',source:'命途工坊',
    tags:hero?[hero.name,skill?.kind].filter(Boolean).join('、'):'',lore:skill?'【'+skill.kind+'】'+skill.name+'：'+source:hero?.lore||'',
    kw:'',text:'',extra:0,boost:'',field:'无',uses:0,params:{},native:false,target:'',effects:[{when:'play',action:'draw',n:1}]}
-  if(hero&&!skill){
-   for(const k of ['cost','atk','hp','kw','target','effects','params'])card[k]=clone(hero[k]??'')
+  if(hero){
+   card.sourceKey=hero.key
+   if(skill)card.sourceSkill=skill.name
+  }
+  if(hero&&!skill&&hero.effects?.length){
+   for(const k of ['type','cost','atk','hp','kw','target','effects','params'])card[k]=clone(hero[k]??'')
+  }else if(hero&&!skill){
+   card.atk=hero.atk||1;card.hp=hero.hp||1;card.cost=Math.max(1,Math.ceil((card.atk+card.hp-1)/2))
+   card.kw=hero.kw||''
   }else if(skill){
    const act=/护盾/.test(source)?'shieldT':/治疗|恢复.{0,12}生命|回复.{0,12}生命/.test(source)?'healT':/造成.{0,80}伤害/.test(source)?(/敌方全体|所有敌方/.test(source)?'area':'strike'):'draw'
    card.target=act==='strike'?'foe':['shieldT','healT'].includes(act)?'allies':''
@@ -69,6 +76,9 @@
    if(v==null)continue
    if(typeof v!=='string'||v.length>2000||/[<>&"']/.test(v))fail(k+' 内容无效')
   }
+  if(c.deleted!=null&&typeof c.deleted!=='boolean')fail('删除标记不合法')
+  if(c.sourceKey!=null&&(typeof c.sourceKey!=='string'||!/^[a-zA-Z0-9_.-]{1,100}$/.test(c.sourceKey)))fail('来源标识不合法')
+  if(c.sourceSkill!=null&&(typeof c.sourceSkill!=='string'||c.sourceSkill.length>100))fail('来源技能无效')
   if(c.id>=10001){
    if(c.id>99999||c.key!=='custom-'+c.id||c.native||!['随','法'].includes(c.type))fail('自制牌编号或类型不合法')
    if(!c.name.trim()||c.name.length>60||!c.version?.trim()||c.version.length>24)fail('请填写名称和版本')
