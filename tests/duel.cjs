@@ -72,6 +72,45 @@ for(const c of pool.filter(c=>c.id<10001)){
  }
 }
 
+// Status timing, fixed neighbours and manual targeting.
+{
+ const g=fixture(),p=g.me
+ const [a,b,c,d]=Array.from({length:4},()=>unit(g,689))
+ a.fresh=false
+ const status=(action,n,target)=>{const prev=cards[111]
+  try{
+   cards[111]={...prev,effects:[{when:'play',action,n,target:'chosen'}]}
+   g.trigger(p,{id:111},'play',{target})
+  }finally{cards[111]=prev}
+ }
+ status('iceT',1,a);status('iceT',1,d)
+ assert.equal(g.attackTargets(a).length,0)
+ status('shockT',2,b);status('shockT',1,b)
+ status('windT',2,c);status('windT',3,p.hero)
+ g.end()
+ assert.deepEqual([a.hp,b.hp,c.hp,d.hp],[5,5,5,8])
+ assert.deepEqual([a.ice,d.ice,b.shock,c.wind,c.max,p.hero.max,p.hero.hp],[false,true,2,1,6,27,27])
+ g.end()
+ assert(g.attackTargets(a).length&&!g.attackTargets(d).length)
+ g.end()
+ assert.equal(d.ice,false)
+}
+{
+ const g=fixture(),prev=cards[115],t=unit(g,689,g.opp)
+ try{
+  cards[115]=Forge.parseEffects({...prev,target:''},'登场：对目标施加2层感电。')
+  assert.equal(mode(115),'character')
+  g.me.hand.unshift({id:115})
+  const before=JSON.stringify(g.me)
+  assert(!g.play(0))
+  assert.equal(JSON.stringify(g.me),before)
+  assert(g.play(0,t));assert.equal(t.shock,2)
+  cards[115]=Forge.parseEffects(prev,'登场：冰冻一个随机敌方随从。')
+  put(g,115);assert(t.ice)
+  assert.equal(Forge.render({...prev,kw:'突进；嘲讽'}).kw,'突进；嘲讽')
+ }finally{cards[115]=prev}
+}
+
 // hero powers
 for(const path of paths){
  const g=fixture(path)

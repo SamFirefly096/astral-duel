@@ -11,7 +11,7 @@ legacy cards keep 1..106 until the final rebuild removes them.
 import argparse, collections, hashlib, html, json, os, re, sqlite3, sys, unicodedata
 
 TRIGGERS = {
-    "play": "打出时", "death": "谢幕", "start": "己方回合开始",
+    "play": "登场", "death": "谢幕", "start": "己方回合开始",
     "end": "己方回合结束", "spell": "己方施法后", "attack": "攻击后", "damaged": "受到攻击后",
     "crown": "每次加冕",
 }

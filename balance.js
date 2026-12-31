@@ -3,13 +3,13 @@
  // Per point. Repeated effects use an explicit two-trigger estimate.
  const keyword={嘲讽:.4,突进:.6,冲锋:1.4,屏障:.9,隐匿:.7,汲取:.7,致命:.8,反击:.6,锁敌:-.5,过愈:.4,燃魂:.5,猎杀:.5}
  const weight={攻击:1,生命:1,伤害:.9,治疗:.4,护盾:.45,抽牌:1.4,推演:.2,自伤:-.55,削弱:.7,侵蚀:.65,追加:.6,减费:1,磨牌:.35,额外护盾:.24,额外抽牌:.7,追加攻击:.5,追加生命:.5}
- const action={draw:1.4,damage:.9,area:1.8,heal:.4,shield:.45,self:-.55,buff:4,burn:1.2,burnAll:2.4,scry:.2,mana:1.2,attackUp:1,rallySurvivor:.65,healthUp:1,strike:.9,splash:.9,sweep:2,shieldT:.45,healT:.4,buffT:2,weakenT:.45,burnT:1,erodeT:.6,freezeT:1.4,summon:2.2,discard:.7,shieldAll:1.2,healAll:.8,buffAll:4,weakenAll:1}
+ const action={draw:1.4,damage:.9,area:1.8,heal:.4,shield:.45,self:-.55,buff:4,burn:1.2,burnAll:2.4,scry:.2,mana:1.2,attackUp:1,rallySurvivor:.65,healthUp:1,strike:.9,splash:.9,sweep:2,shieldT:.45,healT:.4,buffT:2,weakenT:.45,burnT:1,erodeT:.6,iceT:1,shockT:1.6,windT:1.15,freezeT:1.4,summon:2.2,discard:.7,shieldAll:1.2,healAll:.8,buffAll:4,weakenAll:1}
  // These cards depend on both boards or on hidden information.
  const situational={annihilate:6,purgeCreated:4,melt:2,dissonance:3,ignite:2,swallow:7,scramble:2,betray:4,quake:1}
  const round=n=>Math.round(n*10)/10
  function evaluate(c,boost=false){
   const d=Forge.render(c),r=c.params,cost=c.cost+(boost?d.extra:0),budget=2*cost+1
-  const body=d.atk+d.hp,keys=d.kw.split('、').reduce((n,k)=>n+(keyword[k]||0),0)
+  const body=d.atk+d.hp,keys=Forge.keywords(d.kw).reduce((n,k)=>n+(keyword[k]||0),0)
   const notes=[]
   let effects=0
   if(c.native){

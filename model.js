@@ -2,7 +2,7 @@
 (() => {
  const address='https://github.com/SamFirefly096/astral-duel'
  const rawURL='https://raw.githubusercontent.com/SamFirefly096/astral-duel/main/cards.json'
- const triggers={play:'打出时',death:'谢幕',start:'己方回合开始',end:'己方回合结束',spell:'己方施法后',attack:'攻击后',damaged:'受到攻击后',wounded:'每回合首次受伤并存活后',crown:'每次加冕'}
+ const triggers={play:'登场',death:'谢幕',start:'己方回合开始',end:'己方回合结束',spell:'己方施法后',attack:'攻击后',damaged:'受到攻击后',wounded:'每回合首次受伤并存活后',crown:'每次加冕'}
  const arrival={
   annihilate:'摧毁所有其他随从和双方战场',
   purgeCreated:'摧毁双方场上、手牌、牌库和弃牌堆中所有非初始牌，包括衍生随从和战场',
@@ -17,13 +17,29 @@
  const actions={
   ...arrival,
   rallySurvivor:'若该随从是友方且存活，使其获得 +{n} 攻击',
+  iceT:'冰冻目标',shockT:'对目标施加 {n} 层感电',windT:'对目标施加 {n} 层风化',
   burnAll:'给所有敌方角色附加 {n} 层燃烧',
   draw:'抽取 {n} 张牌',damage:'对敌方英雄造成 {n} 点伤害',area:'对所有敌方随从造成 {n} 点伤害',shield:'己方英雄获得 {n} 点护盾',heal:'为己方英雄恢复 {n} 点生命',self:'己方英雄受到 {n} 点伤害',buff:'己方随从获得 +{n}/+{n}',burn:'给敌方英雄附加燃烧 {n}',scry:'推演 {n}',
   mana:'获得 {n} 点战技点',attackUp:'使目标获得 +{n} 攻击',healthUp:'使目标获得 +{n} 生命',strike:'对目标造成 {n} 点伤害',splash:'对目标以外的敌方随从造成 {n} 点伤害',sweep:'对所有敌方角色造成 {n} 点伤害',shieldT:'使目标获得 {n} 点护盾',healT:'恢复目标 {n} 点生命',buffT:'使目标获得 +{n}/+{n}',weakenT:'使目标失去 {n} 点攻击',burnT:'对目标施加 {n} 层燃烧',erodeT:'对目标施加 {n} 层侵蚀',freezeT:'禁锢目标',summon:'召唤 {n} 个召唤物',discard:'使对手随机弃掉 {n} 张牌',shieldAll:'使己方全体角色获得 {n} 点护盾',healAll:'使己方全体角色恢复 {n} 点生命',buffAll:'使己方所有随从获得 +{n}/+{n}',weakenAll:'使所有敌方随从失去 {n} 点攻击'
  }
  const clone=x=>JSON.parse(JSON.stringify(x))
  const keywordList=['嘲讽','突进','冲锋','屏障','隐匿','汲取','致命','反击','锁敌','燃魂','猎杀','虫群','加冕']
- const targetList=['','foe','enemy','ally','allies','any','hurt','broken','attack']
+ const randomModes={random:'character',randomMinion:'any',randomAlly:'allies',randomAllyMinion:'ally',randomEnemy:'foe',randomEnemyMinion:'enemy'}
+ const targetList=['','foe','enemy','ally','allies','any','hurt','broken','attack','character','ownHero','enemyHero',...Object.keys(randomModes)]
+ const minionOnly=['iceT','freezeT','attackUp','healthUp','buffT','weakenT','rallySurvivor']
+ const needsAim=r=>r.when==='play'&&(!r.target||r.target==='chosen')&&actions[r.action]?.includes('目标')
+ function playMode(c){
+  const rows=c.effects.filter(needsAim)
+  const mode=c.target||''
+  if(!rows.length)return mode
+  if(rows.some(r=>minionOnly.includes(r.action))){
+   const limited={character:'any',allies:'ally',foe:'enemy',random:'randomMinion',randomAlly:'randomAllyMinion',randomEnemy:'randomEnemyMinion'}
+   if(!mode)return 'any'
+   if(rows.some(r=>r.action==='iceT'))return limited[mode]||mode
+  }
+  return mode||'character'
+ }
+ const keywords=s=>s.split(/[；;、]/).map(k=>k.trim()).filter(Boolean)
  const rowTargetList=[...targetList,'chosen','self','enemyHero','ownHero','randomEnemy','randomEnemyMinion','randomAlly','randomAllyMinion']
  function allowed(c){
   if(c.type==='法')return c.target==='ally'?['play','start','end','attack','damaged','death']:['play']
@@ -106,13 +122,14 @@
     if(row.when!=='play'||c.type!=='随')fail('此效果只能用于随从登场')
     if(['betray','swallow'].includes(row.action)&&(c.target!=='enemy'||row.target!=='chosen'))fail('这个登场效果需要指定一个敌方随从')
    }
-   if(row.action==='rallySurvivor'&&(row.when!=='play'||!['ally','any'].includes(c.target)))fail('此动作须在打出时选择任一随从或友方随从')
+   if(row.action==='rallySurvivor'&&(row.when!=='play'||!['ally','any'].includes(c.target)))fail('此动作须在登场选择任一随从或友方随从')
    int(row.n,1,row.action==='scry'?5:10,'效果数值')
    if(row.target!=null&&!rowTargetList.includes(row.target))fail('效果目标无效')
    if(row.token!=null&&(typeof row.token!=='string'||!row.token||/[<>&"'\s]/.test(row.token)))fail('召唤物标识无效')
   }
+  if(c.effects.some(r=>r.action==='iceT'&&(['ownHero','enemyHero'].includes(r.target)||needsAim(r)&&['ownHero','enemyHero'].includes(c.target))))fail('冰冻只能选择随从')
   if(!c.native&&!c.effects.length)fail('替换原效果时请先添加一条效果')
-  if(c.kw&&c.kw.split('、').some(k=>!Object.hasOwn(DB.keywords,k)))fail('未知关键词，请用顿号分隔')
+  if(c.kw&&keywords(c.kw).some(k=>!Object.hasOwn(DB.keywords,k)))fail('未知关键词，请用分号分隔')
   return c
  }
  function validate(list,base){
@@ -129,7 +146,7 @@
   })
   return list
  }
- const targets={ally:'一个友方随从',enemy:'一个敌方随从',any:'一个随从',foe:'一个敌方角色',allies:'一个友方角色'}
+ const targets={character:'任一角色',random:'一个随机角色',randomMinion:'一个随机随从',randomAlly:'一个随机友方角色',randomAllyMinion:'一个随机友方随从',randomEnemy:'一个随机敌方角色',randomEnemyMinion:'一个随机敌方随从',ownHero:'己方英雄',enemyHero:'敌方英雄',ally:'一个友方随从',enemy:'一个敌方随从',any:'一个随从',foe:'一个敌方角色',allies:'一个友方角色'}
  const compact=s=>s.replace(/(\d) (?=[点张个层])/g,'$1').replace(/([\u4e00-\u9fff]) (?=\d)/g,'$1')
  // Only compile known card templates. Do not execute user-supplied code.
  function parseEffects(card,input){
@@ -143,14 +160,22 @@
    const [,label,desc]=parts
    const when=label==='登场'&&card.type==='随'||label==='施放'&&card.type==='法'?'play':Object.keys(triggers).find(k=>triggers[k]===label)
    if(!allowed({...card,target:''}).includes(when))fail('这张牌不支持该触发时机')
+   const status=desc.match(/^对(.+?)施加(\d+)层(感电|风化)$/)||desc.match(/^冰冻(.+)$/)
+   if(status){
+    const who=status[1],action=status[3]?status[3]==='感电'?'shockT':'windT':'iceT'
+    const chosen=who==='目标'?card.target:Object.keys(targets).find(k=>targets[k]===who||targets[k].replace(/^一个/,'')===who)
+    if(when!=='play'||chosen===undefined||target&&chosen!==target)fail('请使用同一登场目标或改用动作编辑器')
+    target=chosen||''
+    return {when,action,n:Number(status[2]||1),target:'chosen'}
+   }
    const hit=desc.match(/^(?:对(.+?))?造成(\d+)点伤害$/)
    if(hit){
     const n=Number(hit[2]),who=hit[1]
     const simple={'敌方英雄':'damage','所有敌方随从':'area','所有敌方角色':'sweep'}
     if(Object.hasOwn(simple,who))return {when,action:simple[who],n}
-    const chosen=(!who||who==='目标')?card.target:Object.keys(targets).find(k=>targets[k]===who||targets[k].slice(2)===who)
-    if(!chosen||!targets[chosen])fail('请在「打出目标」中选择目标，或写明对谁造成伤害')
-    if(when!=='play'||target&&target!==chosen)fail('只有打出时能选择目标，各条效果须共用同一目标')
+    const chosen=(!who||who==='目标')?card.target:Object.keys(targets).find(k=>targets[k]===who||targets[k].replace(/^一个/,'')===who)
+    if(chosen===undefined||chosen&&!targets[chosen])fail('未识别的伤害目标')
+    if(when!=='play'||target&&target!==chosen)fail('只有登场能选择目标，各条效果须共用同一目标')
     target=chosen
     return {when,action:'strike',n,target:'chosen'}
    }
@@ -173,7 +198,7 @@
    let desc=actions[row.action].replaceAll('{n}',row.n)
    const name={self:'自身',ownHero:'己方英雄',enemyHero:'敌方英雄',randomEnemy:'一个随机敌方角色',randomEnemyMinion:'一个随机敌方随从',randomAlly:'一个随机友方角色',randomAllyMinion:'一个随机友方随从'}[row.target]
    if(name)desc=desc.replace('目标',name)
-   else if(row.target==='chosen'&&targets[c.target])desc=desc.replace('目标',targets[c.target])
+   else if(needsAim(row)&&targets[playMode(c)])desc=desc.replace('目标',targets[playMode(c)])
    if(c.type==='法'){
     const statPair=previous?.action==='attackUp'&&row.action==='healthUp'&&row.when==='play'&&previous.when==='play'&&row.target===previous.target&&c.target==='ally'
     if(statPair)extra[extra.length-1]='施放：使一个友方随从获得 +'+previous.n+'/+'+row.n+'。'
@@ -189,7 +214,7 @@
    previous=row
   }
   if(c.params?.里程&&c.effects.some(r=>r.when==='crown'))extra.unshift('加冕条件：每累计对敌方造成 '+c.params.里程+' 点伤害，加冕一次。')
-  const kw=c.native?c.kw:c.kw.split('、').filter(k=>keywordList.includes(k)).join('、')
+  const kw=c.native?c.kw:keywords(c.kw).filter(k=>keywordList.includes(k)).join('；')
   return {...c,kw,text:[c.native?fmt(c.text):kw,...extra.map(compact)].filter(Boolean).join('\n'),uses:c.native?(c.params.次数||0):0,extra:c.native?c.extra:0,boost:c.native?fmt(c.boost):''}
  }
  function install(list){
@@ -198,5 +223,5 @@
   DB.cards=[]
   for(const c of list)DB.cards[c.id]=render(c)
  }
- globalThis.Forge={skills,createCard,parseEffects,clone,actions,arrival,triggers,allowed,limit,min,validate,validateCard,install,render,rawURL,editURL:address+'/edit/main/cards.json'}
+ globalThis.Forge={randomModes,playMode,keywords,skills,createCard,parseEffects,clone,actions,arrival,triggers,allowed,limit,min,validate,validateCard,install,render,rawURL,editURL:address+'/edit/main/cards.json'}
 })();

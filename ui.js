@@ -138,6 +138,7 @@ function applyCard(raw){
  if(idx<0&&raw.id<10001)throw Error('找不到原牌 '+raw.id)
  validateCard(raw,baseOf(raw.id))
  const value=clone(raw)
+ value.kw=Forge.keywords(value.kw).join('；')
  if(!value.native)value.text=render(value).text
  if(idx<0){
   DB.source.push(value)
@@ -173,12 +174,21 @@ function estimateHTML(raw){
  const tips=s.tips.length?'<p class="muted">平衡建议：'+esc(s.tips.join('；'))+'</p>':'<p class="muted">'+esc(r.label==='需人工复核'?'此效果依赖双方资源，需结合实战评估。':'当前估值接近预算。')+'</p>'
  return report(false)+(raw.native&&raw.extra?report(true):'')+'<p class="muted">身材 '+r.body+'　关键词 '+r.keys+'　效果 '+r.effects+'</p>'+tips+'<small>'+esc(r.notes.join('。')||'仅供参考，请结合实战调整。')+'</small>'
 }
+function sourceDescription(card){
+ const record=sourceOf(card)||card
+ const profile=DB.profiles?.[record.key]
+ const desc=record.lore||record.text
+ if(!profile&&!desc)return ''
+ return '<section class="source-copy"><h3>星穹数据库 · '+esc(record.name)+'</h3>'+
+ (profile?'<b>角色介绍</b><p>'+esc(profile)+'</p>':'')+
+ (desc?'<p>'+esc(desc).replaceAll('；【','<br><br>【')+'</p>':'')+'</section>'
+}
 function showDraft(){
  const box=$('#editorPreview'),submit=document.querySelectorAll('[data-a="keepCard"],[data-a="pushCard"]')
  try{
   validateCard(draft,baseOf(draft.id))
   const d=render(draft)
-  box.innerHTML='<div class="sample">'+card(d.id,d.cost,d)+'</div><div class="estimate">'+estimateHTML(draft)+'</div>'
+  box.innerHTML='<div class="sample">'+card(d.id,d.cost,d)+'</div><div class="estimate">'+estimateHTML(draft)+'</div>'+sourceDescription(draft)
   $('#previewText').textContent=d.text+(d.extra?'\n爆能强化（+'+d.extra+'）'+d.boost:'')
   submit.forEach(b=>b.disabled=!!$('#effectInput')?.value.trim())
  }catch(e){
@@ -212,7 +222,7 @@ function starDatabase(){
  const input=$('#starSearch')
  const redraw=()=>{
   const terms=starFilters.q.trim().toLowerCase().split(/\s+/)
-  const matches=catalog.filter(c=>Object.entries(starFilters).every(([k,v])=>!v||k==='q'||starValues(c,k).includes(v))&&terms.every(q=>[c.name,c.id,c.key,c.path,c.group,c.version,c.kind,c.element,c.weak,c.rank,c.owner?.name,c.lore,c.tags].join(' ').toLowerCase().includes(q)))
+  const matches=catalog.filter(c=>Object.entries(starFilters).every(([k,v])=>!v||k==='q'||starValues(c,k).includes(v))&&terms.every(q=>[c.name,c.id,c.key,c.path,c.group,c.version,c.kind,c.element,c.weak,c.rank,c.owner?.name,c.lore,c.tags,DB.profiles?.[c.key]].join(' ').toLowerCase().includes(q)))
   $('#starCount').textContent=matches.length+' 条'
   $('#starsList').innerHTML=matches.map(c=>'<div class="item"><b>'+esc(c.name)+'<small>'+esc([c.kind,c.version,c.group,c.path,c.owner?.name].filter(Boolean).join(' · '))+'</small></b>'+btn('skills:'+c.id,c.kind==='角色'?'查看技能':'查看资料','plain')+btn('newCard:'+c.id,'据此创建新卡','plain')+'</div>').join('')||'没有匹配的资料'
  }
@@ -224,10 +234,11 @@ function skillList(id){
  const c=catalog.find(x=>x.id===id)
  if(!c)return toast('未找到资料')
  const list=Forge.skills(c).map((sk,k)=>'<details open><summary>'+esc(sk.kind+' · '+sk.name)+'</summary><p>'+esc(sk.body)+'</p>'+btn('newCard:'+id+':'+k,'据此创建新卡','plain')+'</details>').join('')
+ const intro=DB.profiles?.[c.key]
  const links=cardLinks(c).map(v=>btn((v.deleted?'restorePrompt:':'view:')+v.id,esc(v.name)+(v.deleted?' · 已删除':' · #'+v.id),'plain')).join('')
  const related=catalog.filter(d=>d.owner?.id===id||c.owner?.id===d.id).map(d=>btn('skills:'+d.id,esc(d.name)+' · '+d.kind,'plain')).join('')
  const meta=[c.kind,c.version,c.path,c.group,c.element,c.rank,c.weak&&'弱点 '+c.weak,c.kind==='衍生物'&&c.type==='随'&&c.atk+'/'+c.hp].filter(Boolean).join(' · ')
- dialog(esc(c.name),'<div class="article"><p>'+esc(meta)+'</p><h3>关联卡牌</h3><div class="db-ops">'+(links||'尚未制卡')+'</div>'+(related?'<h3>相关资料</h3><div class="db-ops">'+related+'</div>':'')+(list||'<p>'+esc(c.lore||c.text||'暂无技能说明')+'</p>')+'</div><div class="actions">'+btn('returnStars','返回检索','plain')+gold('newCard:'+id,'据此创建新卡')+'</div>','wide')
+ dialog(esc(c.name),'<div class="article"><p>'+esc(meta)+'</p>'+(intro?'<h3>角色介绍</h3><p class="profile">'+esc(intro)+'</p>':'')+'<h3>关联卡牌</h3><div class="db-ops">'+(links||'尚未制卡')+'</div>'+(related?'<h3>相关资料</h3><div class="db-ops">'+related+'</div>':'')+(list||'<p>'+esc(c.lore||c.text||'暂无技能说明')+'</p>')+'</div><div class="actions">'+btn('returnStars','返回检索','plain')+gold('newCard:'+id,'据此创建新卡')+'</div>','wide')
 }
 function sourceButtons(c){
  const record=sourceOf(c)
@@ -243,11 +254,11 @@ function openEditor(id,scroll=0){
  const choose=(key,dict,v)=>'<select data-key="'+key+'">'+Object.entries(dict).map(([k,label])=>'<option value="'+k+'" '+(v===k?'selected':'')+'>'+label.replaceAll('{n}','X')+'</option>').join('')+'</select>'
  const times=Object.fromEntries(Forge.allowed(d).map(k=>[k,Forge.triggers[k]]))
  const field=(label,k)=>'<label class="text-label">'+label+'<textarea data-key="'+k+'" rows="3" maxlength="600">'+esc(d[k])+'</textarea></label>'
- const targets={'':'无指定目标',ally:'友方随从',allies:'友方角色',enemy:'敌方随从',foe:'敌方角色',any:'任一随从',hurt:'受伤的敌方随从',broken:'受伤或有盾的敌方随从',attack:'攻击目标'}
+ const targets={'':'未指定 · 按效果点选',character:'任一角色',any:'任一随从',allies:'友方角色（英雄或随从）',ally:'友方随从',ownHero:'友方英雄',foe:'敌方角色（英雄或随从）',enemy:'敌方随从',enemyHero:'敌方英雄',random:'随机角色',randomMinion:'随机随从',randomAlly:'随机友方角色',randomAllyMinion:'随机友方随从',randomEnemy:'随机敌方角色',randomEnemyMinion:'随机敌方随从',hurt:'受伤的敌方随从',broken:'受伤或有盾的敌方随从'}
  const rows=d.effects.map((r,i)=>{
   const actions=Object.fromEntries(Object.entries(Forge.actions).filter(([k])=>!(k in Forge.arrival)||d.type==='随'&&r.when==='play'))
   const amount=Forge.actions[r.action].includes('{n}')?num('','row.'+i+'.n',r.n,r.action==='scry'?5:10,1):'<span></span>'
-  const aim=Forge.actions[r.action].includes('目标')?'<label>效果目标 '+choose('row.'+i+'.target',{'':'默认目标',chosen:'打出时选择的目标',self:'自身',enemyHero:'敌方英雄',ownHero:'己方英雄',randomEnemy:'随机敌方角色',randomEnemyMinion:'随机敌方随从',randomAlly:'随机友方角色',randomAllyMinion:'随机友方随从',attack:'交战目标'},r.target||'')+'</label>':''
+  const aim=Forge.actions[r.action].includes('目标')?'<label>效果目标 '+choose('row.'+i+'.target',{'':'默认目标',chosen:'登场目标',self:'自身',enemyHero:'敌方英雄',ownHero:'己方英雄',randomEnemy:'随机敌方角色',randomEnemyMinion:'随机敌方随从',randomAlly:'随机友方角色',randomAllyMinion:'随机友方随从',attack:'交战目标'},r.target||'')+'</label>':''
   return '<div class="effect-row">'+choose('row.'+i+'.when',times,r.when)+choose('row.'+i+'.action',actions,r.action)+amount+icon('dropEffect:'+i,'close','移除效果')+'</div>'+aim
  }).join('')
  const identity=creating?'<div class="numbers"><label>卡名<input data-key="name" maxlength="60" value="'+esc(d.name)+'"></label><label>版本<input data-key="version" maxlength="24" value="'+esc(d.version)+'"></label>'+
@@ -258,10 +269,10 @@ function openEditor(id,scroll=0){
  (d.id<=106?'<label class="native-toggle"><input type="checkbox" data-key="native" '+(d.native?'checked':'')+'>保留原有效果</label>':'')+
  (Object.keys(d.params).length?'<div class="numbers">'+Object.entries(d.params).map(([k,v])=>num(k,'params.'+k,v,Forge.limit(k),Forge.min(k))).join('')+'</div>':'<p class="muted">下方动作按顺序结算。选择友方随从的法术可赋予持续能力。</p>')+
  (!d.native?'<label>打出目标 '+choose('target',targets,d.target||'')+'</label>':'')+
- (!d.native?'<details><summary>用文字生成效果</summary><p class="muted">每行一条，支持伤害、抽牌、回血、护盾、推演等固定句式。省略伤害对象时使用上方打出目标。解析会替换下方动作，请先核对预览。</p><label class="text-label">效果文字<textarea id="effectInput" rows="3" maxlength="600" placeholder="'+(d.type==='法'?'施放：对一个敌方随从造成1点伤害。':'登场：对一个敌方随从造成1点伤害。')+'">'+esc(unparsed)+'</textarea></label>'+btn('parseEffects','解析并预览','plain')+'<p id="parseError" class="danger" role="alert"></p></details>':'')+
+ (!d.native?'<details><summary>用文字生成效果</summary><p class="muted">每行一条，支持冰冻、感电、风化、伤害、抽牌等。未指定目标时，指向效果会在登场后等待点选。解析会替换下方动作，请先核对预览。</p><label class="text-label">效果文字<textarea id="effectInput" rows="3" maxlength="600" placeholder="'+(d.type==='法'?'施放：对一个敌方随从造成1点伤害。':'登场：对一个敌方随从造成1点伤害。')+'">'+esc(unparsed)+'</textarea></label>'+btn('parseEffects','解析并预览','plain')+'<p id="parseError" class="danger" role="alert"></p></details>':'')+
  '<div class="effect-head"><h3>自定义效果</h3>'+btn('extraEffect',ic('add')+'添加','plain',d.effects.length>=6?'disabled':'')+'</div>'+rows+
  '<p class="muted" id="previewText"></p>'+
- '<details><summary>关键词与牌面描述</summary><label class="text-label">关键词（顿号分隔）<input data-key="kw" value="'+esc(d.kw)+'"></label><p class="muted">嘲讽、冲锋、突进等战斗关键词直接生效。复杂机制由上方参数与动作决定。</p>'+
+ '<details><summary>关键词与牌面描述</summary><label class="text-label">关键词（用；分隔）<input data-key="kw" value="'+esc(d.kw)+'"></label><p class="muted">嘲讽、冲锋、突进等战斗关键词直接生效。复杂机制由上方参数与动作决定。</p>'+
  (d.native?field('牌面描述', 'text')+(d.boost?field('强化描述','boost'):'')+'<p class="muted">花括号引用实战参数。只改描述不会新增动作。</p>':'')+'</details></div></div>'+
  '<div class="actions">'+btn('close','取消','plain')+btn('resetCard','恢复原牌','plain')+(GH_MODE?btn('keepCard','存草稿','plain')+gold('pushCard','推送到 GitHub'):gold('keepCard','本地保存'))+'</div>'
  dialog(creating?'创建新卡':'编辑卡牌',body,'editor')
@@ -519,7 +530,7 @@ function card(id,cost=C[id].cost,d=C[id]){
 }
 function detail(id,actions='',more='',cost){
  const d=C[id]
- const keys=Object.keys(keywords).filter(k=>d.kw?.includes(k))
+ const keys=Object.keys(keywords).filter(k=>d.kw?.includes(k)||['冰冻','感电','风化'].includes(k)&&d.text.includes(k))
  const meta=[d.path,types[d.type]+'牌',d.rarity,d.version?'星铁 '+d.version:'',d.set].filter(Boolean).join('　·　')
  const lore=d.lore?'<details class="lore"><summary>星穹铁道原技能</summary><p>'+esc(d.lore).replaceAll('\n','<br>')+'</p></details>':''
  dialog('', '<div class="detail"><div class="large-card">'+card(id,cost)+'</div><div class="info"><h2>'+d.name+'</h2><small>'+meta+'</small><p>'+esc(d.text).replaceAll('\n','<br>')+'</p>'+lore+(d.extra?'<p class="yellow">爆能强化（+'+d.extra+'）　'+esc(d.boost)+'</p>':'')+more+(keys.length?'<div class="definitions">'+keys.map(k=>'<p><b>'+k+'</b>　'+keywords[k]+'</p>').join('')+'</div>':'')+'</div></div>'+(actions?'<div class="actions">'+actions+'</div>':''),'wide inspect')
@@ -600,8 +611,10 @@ function legal(){
 }
 function board(){
  const [p,e]=g.players,turn=g.active&&!g.turn,valid=legal()
+ const pending=intent?.k!=null?p.hand[intent.k]:null
+ const staged=pending?btn('undo',art(pending.id)+'<b>'+esc(C[pending.id].name)+'</b><small>点此收回</small>','pending-card'+(p.board.length===7?' overflow':''),'aria-label="收回'+esc(C[pending.id].name)+'"'):''
  const tag=t=>'<i>'+t+'</i>'
- const badges=u=>'<span class="badges">'+(u.sh?tag('盾'+u.sh):'')+(u.barrier?tag('屏'): '')+(u.freeze?tag('禁'): '')+(u.stealth?tag('隐'):'')+(u.dot?tag('蚀'+u.dot):'')+(u.burn?tag('燃'+u.burn):'')+(u.crown?tag('冕'+u.crown):'')+'</span>'
+ const badges=u=>'<span class="badges">'+(u.sh?tag('盾'+u.sh):'')+(u.barrier?tag('屏'): '')+(u.freeze?tag('禁'): '')+(u.ice?tag('冻'):'')+(u.shock?tag('电'+u.shock):'')+(u.wind?tag('风'+u.wind):'')+(u.stealth?tag('隐'):'')+(u.dot?tag('蚀'+u.dot):'')+(u.burn?tag('燃'+u.burn):'')+(u.crown?tag('冕'+u.crown):'')+'</span>'
  const opponent=e.hand.map((c,i)=>'<i style="--i:'+(i-(e.hand.length-1)/2)+'">'+ic('star')+'</i>').join('')
  const hero=a=>'<div class="captain '+(a.i?'opp':'own')+'">'+btn('unit:'+a.hero.uid,art(portrait(a.info))+'<span class="hp">'+a.hero.hp+'</span>'+badges(a.hero),'hero '+(valid.includes(a.hero)?'target':''),'data-uid="'+a.hero.uid+'" aria-label="'+(a.i?'敌方':'己方')+'英雄"')+
  btn('skill:'+a.i,sym(a.path)+'<small>'+(a.power?'✓':'2')+'</small>','skill '+(turn&&!a.i&&!g.skillError()?'ready':'')+(a.power?' spent':''),'aria-label="'+a.path+'回响"')+
@@ -609,16 +622,16 @@ function board(){
  const lane=a=>'<div class="lane '+(a.i?'top':'low')+'">'+a.board.map(u=>{
   const active=turn&&g.attackTargets(u).length>0
   return btn('unit:'+u.uid,'<span class="avatar">'+art(u.id)+'</span><span class="unit-name">'+C[u.id].name+'</span><span class="atk">'+g.atk(u)+'</span><span class="hp '+(u.hp<u.max?'damaged':'')+'">'+u.hp+'</span>'+badges(u)+(kw(u,'嘲讽')?'<em>嘲讽</em>':''),
-   'unit '+(active?'ready ':'')+(valid.includes(u)?'target ':'')+(intent?.u===u?'selected ':'')+(kw(u,'嘲讽')?'guard ':'')+(u.freeze?'frozen ':'')+(u.spent?'spent':''),
+   'unit '+(active?'ready ':'')+(valid.includes(u)?'target ':'')+(intent?.u===u?'selected ':'')+(kw(u,'嘲讽')?'guard ':'')+(u.freeze||u.ice?'frozen ':'')+(u.spent?'spent':''),
    'data-uid="'+u.uid+'" aria-label="'+C[u.id].name+'"')
- }).join('')+'</div>'
+ }).join('')+(a.i?'':staged)+'</div>'
  const field=a=>!a.field?'':btn('field:'+a.i,art(a.field.id)+'<b>'+C[a.field.id].name+'</b><small>'+(C[a.field.id].uses?(a.field.cd?'冷却 '+a.field.cd:'剩余 '+a.field.uses+' 次'):'被动')+'</small>','field '+(a.i?'up':'down')+(turn&&!a.i&&!g.skillError(true)?' ready':''))
  const mana=a=>'<div class="mana '+(a.i?'up':'down')+'"><b>'+ic('star')+a.mana+' / '+a.cap+'</b><div>'+Array.from({length:10},(_,k)=>'<i class="'+(k<a.mana?'lit':k<a.cap?'spent':'')+'"></i>').join('')+'</div></div>'
  const deck=a=>btn('pile:'+a.i,ic('deck')+' '+a.deck.length,'pile '+(a.i?'up':'down'),'aria-label="牌库与弃牌堆"')
  app.innerHTML='<div class="boardbg"></div><div class="battletools">'+icon('pause','menu','对战菜单')+icon('log','history','对战日志')+'</div>'+
  '<div class="backs">'+opponent+'</div>'+[p,e].map(a=>hero(a)+lane(a)+field(a)+mana(a)+deck(a)).join('')+
  '<div class="turn"><small>第 '+g.round+' 回合</small>'+gold('end',turn?'结束回合':'对手回合',!turn||!!intent)+'</div>'+
- '<div class="hand '+(p.hand.length>6?'packed':'')+'" style="--cards:'+p.hand.length+'">'+p.hand.map((c,i)=>btn('hand:'+i,card(c.id,turn?g.cost(c):Math.max(0,C[c.id].cost-(c.cut||0))),'handcard '+(turn&&!g.allowed(i)?'use':'')+(intent?.k===i?' selected':''),'style="--i:'+(i-(p.hand.length-1)/2)+'" aria-label="'+C[c.id].name+'"')).join('')+'</div>'+
+ '<div class="hand '+(p.hand.length>6?'packed':'')+'" style="--cards:'+p.hand.length+'">'+p.hand.map((c,i)=>btn('hand:'+i,card(c.id,turn?g.cost(c):Math.max(0,C[c.id].cost-(c.cut||0))),'handcard '+(turn&&!g.allowed(i)?'use':'')+(intent?.k===i?' staged-slot':''),'style="--i:'+(i-(p.hand.length-1)/2)+'" aria-label="'+C[c.id].name+'"')).join('')+'</div>'+
  (intent?'<div class="aim">'+Rail.targets[intent.m]+btn('undo','取消')+'</div>':'')+
  (answer&&g.turn?'<div class="ai-play">'+art(answer)+'<small>对手打出</small><b>'+C[answer].name+'</b></div>':'')
 }
@@ -684,15 +697,18 @@ function endGame(){
  dialog(['对战胜利','对战失败','平局'][g.result],'<div class="result">'+mark+'<p>'+esc(g.players[0].info.name)+'　VS　'+esc(g.players[1].info.name)+'</p><p class="muted">共 '+g.round+' 回合　·　剩余生命 '+g.players.map(a=>Math.max(0,a.hero.hp)).join(' / ')+'</p></div><div class="actions">'+btn('home','返回大厅','plain')+gold('again','再战一局')+'</div>','',true)
 }
 function aim(a){intent=a;modal.innerHTML='';board()}
+function statusText(u){
+ return (u.ice?'　冰冻 · 跳过下一次攻击':'')+(u.shock?'　感电 '+u.shock:'')+(u.wind?'　风化 '+u.wind:'')
+}
 function unitInfo(u){
  if(!u)return
  if(u.hero){
   const a=g.players[u.i]
-  dialog(a.path+'回响','<p>'+powers[a.path]+'</p><p class="muted">'+(a.unique?'宇宙卡组 · ':'')+esc(a.info.name)+'　生命 '+u.hp+' / 30　护盾 '+u.sh+'</p>')
+  dialog(a.path+'回响','<p>'+powers[a.path]+'</p><p class="muted">'+(a.unique?'宇宙卡组 · ':'')+esc(a.info.name)+'　生命 '+u.hp+' / '+u.max+'　护盾 '+u.sh+statusText(u)+'</p>')
   return
  }
  const grants=(u.grants||[]).map(id=>'<p>法术 · '+esc(C[id].name)+'　'+esc(C[id].text)+'</p>').join('')
- detail(u.id,'','<p class="yellow">当前攻防 '+g.atk(u)+' / '+u.hp+'　护盾 '+u.sh+(u.freeze?'　禁锢中':'')+(C[u.id].params?.里程?'　加冕 '+(u.crown||0)+' 次 · 进度 '+u.progress+'/'+C[u.id].params.里程:'')+'</p>'+grants)
+ detail(u.id,'','<p class="yellow">当前攻防 '+g.atk(u)+' / '+u.hp+'（上限 '+u.max+'）　护盾 '+u.sh+statusText(u)+(u.freeze?'　禁锢中':'')+(C[u.id].params?.里程?'　加冕 '+(u.crown||0)+' 次 · 进度 '+u.progress+'/'+C[u.id].params.里程:'')+'</p>'+grants)
 }
 function tapUnit(uid){
  const u=g.find(uid)
@@ -717,7 +733,7 @@ function hand(k){
 }
 function play(k,b=0,boost=false){
  const id=g.me.hand[k].id,m=mode(id,b)
- if(m&&g.targets(m).length)aim({k,m,b,boost})
+ if(m&&!Object.hasOwn(Forge.randomModes,m)&&g.targets(m).length)aim({k,m,b,boost})
  else advance(()=>g.play(k,null,b,boost))
 }
 function skillInfo(i,field){
@@ -731,6 +747,7 @@ function toggle(arr,i){const j=arr.indexOf(i);if(j<0)arr.push(i);else arr.splice
 function act(v){
  const [a,s,h,z]=v.split(':'),i=Number(s),j=Number(h)
  if(a==='noop'||writing)return
+ if(intent?.k!=null&&!modal.innerHTML&&!['undo','unit','pause','log'].includes(a))return toast('请点选目标，或点击待结算的牌收回')
  sound()
  switch(a){
   case 'vertical':$('#rotate').style.display='none';break
@@ -921,7 +938,8 @@ document.addEventListener('pointermove',e=>{
   clearTimeout(longPress)
   drag.ghost=el.cloneNode(true);drag.ghost.classList.add('ghost')
   fx.append(drag.ghost)
-  const targets=u?g.attackTargets(u):g.targets(mode(g.me.hand[id].id))
+  const m=u?'':mode(g.me.hand[id].id)
+  const targets=u?g.attackTargets(u):Object.hasOwn(Forge.randomModes,m)?[]:g.targets(m)
   targets.forEach(t=>$('[data-uid="'+t.uid+'"]')?.classList.add('drag-target'))
  }
  if(drag.ghost){drag.ghost.style.left=e.clientX+'px';drag.ghost.style.top=e.clientY+'px'}
@@ -935,7 +953,7 @@ document.addEventListener('pointerup',e=>{
  if(e.clientY>app.clientHeight*.8)return
  const c=g.me.hand[id],d=C[c.id]
  if(g.options(c.id)||d.extra&&!g.allowed(+id,true))hand(+id)
- else if(g.targets(mode(c.id)).includes(t))advance(()=>g.play(+id,t))
+ else if(d.target&&!Object.hasOwn(Forge.randomModes,d.target)&&g.targets(mode(c.id)).includes(t))advance(()=>g.play(+id,t))
  else play(+id)
 })
 document.addEventListener('pointercancel',resetPointer)

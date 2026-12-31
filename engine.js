@@ -54,9 +54,9 @@ function fillDeck(d) {
 }
 const powerModes={'毁灭':'any','智识':'','存护':'allies','丰饶':'allies','巡猎':'ally','同谐':'ally','虚无':'enemy','欢愉':'','记忆':'enemy','繁育':''}
 const targets={23:'hurt',27:'enemy',29:'enemy',44:'enemy',46:'enemy',49:'ally',59:'enemy',65:'allies',71:'broken',73:'enemy',75:'hurt',78:'enemy',81:'enemy',89:'ally',96:'allies',97:'hurt',99:'ally',100:'ally',103:'allies',104:'enemy'}
-const targetLabels={any:'选择任一随从',enemy:'选择敌方随从',ally:'选择友方随从',allies:'选择友方英雄或随从',foe:'选择敌方角色',hurt:'选择已受伤的敌方随从',broken:'选择受伤或有盾的敌方随从',attack:'选择攻击目标'}
+const targetLabels={character:'选择任一英雄或随从',ownHero:'选择己方英雄',enemyHero:'选择敌方英雄',random:'随机角色',randomMinion:'随机随从',randomAlly:'随机友方角色',randomAllyMinion:'随机友方随从',randomEnemy:'随机敌方角色',randomEnemyMinion:'随机敌方随从',any:'选择任一随从',enemy:'选择敌方随从',ally:'选择友方随从',allies:'选择友方英雄或随从',foe:'选择敌方角色',hurt:'选择已受伤的敌方随从',broken:'选择受伤或有盾的敌方随从',attack:'选择攻击目标'}
 function mode(id,b) {
- if(C[id].native===false)return C[id].target||''
+ if(C[id].native===false)return Forge.playMode(C[id])
  if(id===72 && b===1 || id===101 && b===0) return 'enemy'
  return targets[id]||''
 }
@@ -330,6 +330,9 @@ class Duel {
     case 'weakenT':if(t&&!t.hero)t.atk=Math.max(0,t.atk-n);break
     case 'burnT':if(t)t.burn=(t.burn||0)+n;break
     case 'erodeT':if(t)t.dot=(t.dot||0)+n;break
+    case 'iceT':if(t&&!t.hero)t.ice=true;break
+    case 'shockT':if(t)t.shock=(t.shock||0)+n;break
+    case 'windT':if(t)t.wind=(t.wind||0)+n;break
     case 'freezeT':if(t&&!t.hero)t.freeze=true;break
     case 'summon':{
      const tok=(DB.tokens||[]).find(x=>x.key===row.token)
@@ -356,10 +359,10 @@ class Duel {
   if(s==='self')return ctx.unit||ctx.owner||source
   if(s==='enemyHero')return e.hero
   if(s==='ownHero')return p.hero
-  if(s==='randomEnemy')return one(e.board.concat([e.hero]))
-  if(s==='randomEnemyMinion')return one(e.board)||e.hero
-  if(s==='randomAlly')return one(p.board)||p.hero
-  if(s==='randomAllyMinion')return one(p.board)
+  if(Object.hasOwn(Forge.randomModes,s)){
+   const choices={random:this.all(p).concat(this.all(e)),randomMinion:p.board.concat(e.board),randomEnemy:this.all(e),randomEnemyMinion:e.board,randomAlly:this.all(p),randomAllyMinion:p.board}
+   return one(choices[s].filter(v=>v.hp>0&&!(v.hero&&row.action==='iceT')))
+  }
   if(s==='hurt')return one(e.board.filter(hurt))
   if(s==='broken')return one(e.board.filter(v=>hurt(v)||v.sh))
   if(s==='attack')return ctx.target||null
@@ -399,8 +402,8 @@ class Duel {
   return u
  }
  atk(u){return u.atk+(native(u)===64?this.live(this.players[u.i]).filter(v=>v!==u&&kw(v,'虫群')).length*val(u).攻击:0)}
- attackTargets(u){
-  if(!this.active||!u||u.hero||u.i!==this.turn||u.spent||u.freeze||!this.atk(u)||!this.me.board.includes(u))return []
+ attackTargets(u,ignoreIce=false){
+  if(!this.active||!u||u.hero||u.i!==this.turn||u.spent||u.freeze||(!ignoreIce&&u.ice)||!this.atk(u)||!this.me.board.includes(u))return []
   if(u.fresh&&!kw(u,'突进')&&!kw(u,'冲锋'))return []
   const a=this.opp.board.filter(v=>!v.stealth)
   const taunts=a.filter(v=>kw(v,'嘲讽'))
@@ -434,8 +437,12 @@ class Duel {
   return true
  }
  targets(m){
-  const a=this.me.board, b=this.opp.board.filter(u=>!u.stealth)
-  switch(m){
+  const random=Object.hasOwn(Forge.randomModes,m)
+  const a=this.live(this.me), b=this.live(this.opp).filter(u=>random||!u.stealth)
+  switch(random?Forge.randomModes[m]:m){
+   case 'character':return a.concat(b,this.me.hero,this.opp.hero)
+   case 'ownHero':return [this.me.hero]
+   case 'enemyHero':return [this.opp.hero]
    case 'allies':return this.all(this.me)
    case 'ally':return a
    case 'any':return a.concat(b)
@@ -470,8 +477,10 @@ class Duel {
   if(this.allowed(k,boost))return false
   const p=this.me,c=p.hand[k],id=c.id,d=C[id],m=mode(id,b)
   if(this.options(id)&&(!this.options(id)[b]||m&&!this.targets(m).length))return false
-  if(m&&this.targets(m).length&&!this.targets(m).includes(t))return false
-  if(!m||!this.targets(m).length)t=null
+  const choices=this.targets(m)
+  if(Object.hasOwn(Forge.randomModes,m))t=choices.length?pick(choices):null
+  if(m&&choices.length&&!choices.includes(t))return false
+  if(!m||!choices.length)t=null
   p.mana-=this.cost(c)+(boost?d.extra:0)
   p.hand.splice(k,1)
   this.log(this.label(p)+'打出「'+d.name+'」'+(boost?' · 爆能强化':''))
@@ -678,7 +687,24 @@ class Duel {
  end(){
   if(!this.active)return false
   const p=this.me
-  for(const u of this.all(p)){
+  // Snapshot adjacency before any deaths or end-of-turn summons.
+  const line=p.board.slice()
+  for(const u of line)if(u.ice&&this.attackTargets(u,true).length)u.ice=false
+  for(const u of [p.hero,...line]){
+   if(u.shock){
+    const n=u.shock--,i=line.indexOf(u)
+    this.hit(u,n)
+    if(i>=0){
+     if(i>0)this.hit(line[i-1],n)
+     if(i+1<line.length)this.hit(line[i+1],n)
+    }
+   }
+   if(u.wind&&u.hp>0){
+    const n=u.wind--
+    u.max=Math.max(0,u.max-n)
+    u.hp=Math.min(u.hp,u.max)
+    this.log((u.hero?'英雄':C[u.id].name)+' · 风化，生命上限降为 '+u.max)
+   }
    if(u.burn)this.hit(u,u.burn)
    if(u.temp){u.atk=Math.max(0,u.atk-u.temp);u.temp=0}
    if(u.delay){u.dot=(u.dot||0)+u.delay;u.delay=false}
@@ -711,6 +737,7 @@ class Duel {
   const attackers=p.board.filter(v=>this.attackTargets(v).includes(e.hero))
   if(attackers.length&&attackers.reduce((n,v)=>n+this.atk(v),0)>=e.hero.hp+e.hero.sh)return this.attack(attackers[0],e.hero)
   const choose=(m,id)=>best(this.targets(m),v=>{
+   if(m==='character'&&C[id]?.effects.some(r=>['strike','shockT','windT','burnT','erodeT'].includes(r.action))&&v.i===p.i)return -100
    if(v.hero)return v.i===p.i?(m==='allies'&&id!==-2?(v.max-v.hp)*2+1:5):5+(v.max-v.hp)*.6
    if(id===139&&v.i===p.i)return (v.hp+v.sh<=1&&!v.barrier)?-100:(v.id===296&&!v.wounded?16:!v.fresh&&!v.spent?10:4)
    if(id===298&&v.i===p.i)return v.id===296&&v.hp>2&&!v.wounded?18:(v.hp+v.sh>2||v.barrier)?8:0
