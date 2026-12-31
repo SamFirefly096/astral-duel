@@ -335,9 +335,13 @@ aside{width:max(29vw,226px);padding:2rem;display:flex;flex-direction:column;back
 .native-toggle input{cursor:pointer;width:max(16px,2.5rem);height:max(16px,2.5rem);accent-color:var(--gold)}
 .effect-head{border-top:1px solid #bba57a55;padding-top:1.8rem;margin:2rem 0 1rem}
 .effect-head button{min-height:max(26px,4.7rem);padding:0 1.8rem}
+.effect-tools{display:flex;gap:1rem}
+.custom-effect{margin:-.4rem 0 1.2rem;padding:.8rem 1.4rem;border:1px solid #6e84a75c;border-radius:.6rem;background:#08162c66}
+.custom-effect .text-label{margin:.8rem 0}
+.custom-path textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.93em;line-height:1.45}
 .parse-actions{display:flex;flex-wrap:wrap;gap:1rem;margin:1rem 0 .4rem}
 .parse-actions button{flex:1;padding:0 1.4rem}
-#parseStatus:empty,#parseError:empty{display:none}
+#parseStatus:empty,#parseError:empty,[data-custom-error]:empty{display:none}
 .effect-row{display:grid;grid-template-columns:1fr 1.5fr minmax(40px,10rem) auto;gap:1rem;align-items:center;margin:1rem 0}
 .effect-row input{width:100%;margin:0}
 .effect-row select{width:100%;padding:0 .6rem}

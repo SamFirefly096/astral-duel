@@ -71,6 +71,8 @@ class Duel {
   this.choice=null
   this.logs=[]
   this.events=[]
+  this.timers=[]
+  this.turnSeq=0
   this.players=decks.map((d,i)=>{
    const deck=shuffle(d.cards.map(id=>({id})))
    return {i,info:d,path:d.path,deck,hand:deck.splice(0,i===first?3:4),grave:[],board:[],mana:0,cap:0,power:false,
@@ -302,6 +304,12 @@ class Duel {
   const e=this.players[1-p.i]
   for(const row of source.passiveEffect?[source.passiveEffect]:C[source.id]?.effects||[]){
    if(row.when!==when)continue
+   if(row.action==='custom'){
+    const t=this.pickTarget(p,source,row,ctx)
+    this.log(C[source.id].name+' · '+Forge.triggers[when]+' · '+(row.label||'自定义效果'))
+    this.customEffect(p,source,row,ctx,t)
+    continue
+   }
    const n=row.n
    this.log(C[source.id].name+' · '+Forge.triggers[when]+' · '+Forge.actions[row.action].replaceAll('{n}',n))
    if(Object.hasOwn(Forge.passives,row.action)){
@@ -315,50 +323,256 @@ class Duel {
     this.arrival(p,ctx.unit,t,row.action,n)
     continue
    }
-   switch(row.action){
-    case 'draw':this.draw(p,n);break
-    case 'damage':this.hit(e.hero,n);break
-    case 'area':this.live(e).forEach(u=>this.hit(u,n,src));break
-    case 'shield':p.hero.sh+=n;break
-    case 'heal':this.heal(p.hero,n);break
-    case 'self':this.hit(p.hero,n);break
-    case 'buff':this.live(p).forEach(u=>this.buff(u,n,n));break
-    case 'burnAll':this.all(e).forEach(v=>{if(v.hp>0)v.burn=(v.burn||0)+n});break
-    case 'burn':e.hero.burn=(e.hero.burn||0)+n;break
-    case 'scry':this.scry(p,n);break
-    case 'mana':p.mana=Math.min(10,p.mana+n);break
-    case 'strike':if(t)this.hit(t,n,src);break
-    case 'splash':if(t)this.live(e).forEach(u=>{if(u!==t)this.hit(u,n,src)});break
-    case 'sweep':this.hit(e.hero,n,src);this.live(e).forEach(u=>this.hit(u,n,src));break
-    case 'shieldT':if(t)t.sh=(t.sh||0)+n;break
-    case 'healT':if(t)this.heal(t,n);break
-    case 'rallySurvivor':if(t&&!t.hero&&t.i===p.i&&t.hp>0)this.buff(t,n,0);break
-    case 'attackUp':if(t&&!t.hero)this.buff(t,n,0);break
-    case 'healthUp':if(t&&!t.hero)this.buff(t,0,n);break
-    case 'buffT':if(t&&!t.hero)this.buff(t,n,n);break
-    case 'weakenT':if(t&&!t.hero)t.atk=Math.max(0,t.atk-n);break
-    case 'burnT':if(t)t.burn=(t.burn||0)+n;break
-    case 'erodeT':if(t)t.dot=(t.dot||0)+n;break
-    case 'iceT':if(t&&!t.hero)t.ice=true;break
-    case 'shockT':if(t)t.shock=(t.shock||0)+n;break
-    case 'windT':if(t)t.wind=(t.wind||0)+n;break
-    case 'freezeT':if(t&&!t.hero)t.freeze=true;break
-    case 'summon':{
-     const tok=(DB.tokens||[]).find(x=>x.key===row.token)
-     if(tok)for(let i=0;i<n;i++)this.summon(p,{id:tok.id,gen:true})
-     break
-    }
-    case 'discard':for(let i=0;i<n;i++)this.discard(e);break
-    case 'shieldAll':this.all(p).forEach(u=>u.sh=(u.sh||0)+n);break
-    case 'healAll':this.all(p).forEach(u=>this.heal(u,n));break
-    case 'buffAll':this.live(p).forEach(u=>this.buff(u,n,n));break
-    case 'weakenAll':this.live(e).forEach(u=>u.atk=Math.max(0,u.atk-n));break
-   }
+   this.applyRowAction(p,row.action,n,t,src,row.token)
   }
   // A spell goes to the graveyard. Its granted abilities live on the recipient.
   if(when!=='play'&&when!=='crown'){
    for(const id of source.grants||[])this.trigger(p,{id},when,{...ctx,unit:source})
   }
+ }
+ applyRowAction(p,action,n,t,src,token){
+  const e=this.players[1-p.i]
+  switch(action){
+   case 'draw':this.draw(p,n);break
+   case 'damage':this.hit(e.hero,n);break
+   case 'area':this.live(e).forEach(u=>this.hit(u,n,src));break
+   case 'shield':p.hero.sh+=n;break
+   case 'heal':this.heal(p.hero,n);break
+   case 'self':this.hit(p.hero,n);break
+   case 'buff':this.live(p).forEach(u=>this.buff(u,n,n));break
+   case 'burnAll':this.all(e).forEach(v=>{if(v.hp>0)v.burn=(v.burn||0)+n});break
+   case 'burn':e.hero.burn=(e.hero.burn||0)+n;break
+   case 'scry':this.scry(p,n);break
+   case 'mana':p.mana=Math.min(10,p.mana+n);break
+   case 'strike':if(t)this.hit(t,n,src);break
+   case 'splash':if(t)this.live(e).forEach(u=>{if(u!==t)this.hit(u,n,src)});break
+   case 'sweep':this.hit(e.hero,n,src);this.live(e).forEach(u=>this.hit(u,n,src));break
+   case 'shieldT':if(t)t.sh=(t.sh||0)+n;break
+   case 'healT':if(t)this.heal(t,n);break
+   case 'rallySurvivor':if(t&&!t.hero&&t.i===p.i&&t.hp>0)this.buff(t,n,0);break
+   case 'attackUp':if(t&&!t.hero)this.buff(t,n,0);break
+   case 'healthUp':if(t&&!t.hero)this.buff(t,0,n);break
+   case 'buffT':if(t&&!t.hero)this.buff(t,n,n);break
+   case 'weakenT':if(t&&!t.hero)t.atk=Math.max(0,t.atk-n);break
+   case 'burnT':if(t)t.burn=(t.burn||0)+n;break
+   case 'erodeT':if(t)t.dot=(t.dot||0)+n;break
+   case 'iceT':if(t&&!t.hero)t.ice=true;break
+   case 'shockT':if(t)t.shock=(t.shock||0)+n;break
+   case 'windT':if(t)t.wind=(t.wind||0)+n;break
+   case 'freezeT':if(t&&!t.hero)t.freeze=true;break
+   case 'summon':{
+    const tok=(DB.tokens||[]).find(x=>x.key===token)
+    if(tok)for(let i=0;i<n;i++)this.summon(p,{id:tok.id,gen:true})
+    break
+   }
+   case 'discard':for(let i=0;i<n;i++)this.discard(e);break
+   case 'shieldAll':this.all(p).forEach(u=>u.sh=(u.sh||0)+n);break
+   case 'healAll':this.all(p).forEach(u=>this.heal(u,n));break
+   case 'buffAll':this.live(p).forEach(u=>this.buff(u,n,n));break
+   case 'weakenAll':this.live(e).forEach(u=>u.atk=Math.max(0,u.atk-n));break
+  }
+ }
+ customEffect(p,source,row,ctx,target){
+  const e=this.players[1-p.i]
+  const self=ctx.unit||(source&&source.uid?source:null)||null
+  const env={p,e,source,self,target:target||null,scope:{n:row.n},steps:0,label:row.label||'自定义效果'}
+  this.customRun(env,row.custom||[],0)
+ }
+ customRun(env,ops,depth){
+  if(!Array.isArray(ops))return
+  for(const op of ops){
+   if(env.steps++>300)return
+   this.customStep(env,op,depth)
+   if(env.steps>300)return
+  }
+ }
+ customStep(env,op,depth){
+  if(!op||typeof op!=='object')return
+  const p=env.p
+  if(op.do==='nop')return
+  if(op.do==='if'){
+   if(this.customValue(op.cond,env))this.customRun(env,op.then||[],depth+1)
+   else this.customRun(env,op.else||[],depth+1)
+   return
+  }
+  if(op.do==='forEach'){
+   const list=this.customSelect(op.from,env),name=op.as||'it'
+   const hasIt=Object.hasOwn(env.scope,'it'),oldIt=env.scope.it
+   const hasName=Object.hasOwn(env.scope,name),oldName=env.scope[name]
+   for(const item of list){
+    env.scope.it=item;env.scope[name]=item
+    if(op.where&&!this.customValue(op.where,env))continue
+    this.customRun(env,op.body||[],depth+1)
+    if(env.steps>300)break
+   }
+   if(hasIt)env.scope.it=oldIt;else delete env.scope.it
+   if(hasName)env.scope[name]=oldName;else delete env.scope[name]
+   return
+  }
+  if(op.do==='repeat'){
+   let n=Number(this.customValue(op.n,env))
+   if(!Number.isFinite(n))n=0
+   n=Math.max(0,Math.min(20,Math.floor(n)))
+   for(let i=0;i<n;i++){this.customRun(env,op.body||[],depth+1);if(env.steps>300)break}
+   return
+  }
+  if(op.do==='let'){env.scope[op.name]=this.customValue(op.value,env);return}
+  if(op.do==='add'){
+   const base=Number(env.scope[op.name]),inc=Number(this.customValue(op.value,env))
+   env.scope[op.name]=(Number.isFinite(base)?base:0)+(Number.isFinite(inc)?inc:0)
+   return
+  }
+  if(op.do==='delay'){
+   this.timers.push({
+    at:op.at,owner:p.i,dueSeq:op.at==='nextStart'?this.turnSeq+(this.turn===p.i?2:1):null,
+    source:env.source,self:env.self,target:env.target,scope:{...env.scope},ops:op.body||[],label:env.label
+   })
+   return
+  }
+  if(op.do==='destroy'){
+   const t=this.customTarget(env,op.to)
+   if(t&&!t.hero){t.hp=0;this.log('自定义效果摧毁了「'+C[t.id].name+'」')}
+   return
+  }
+  this.customPrimitive(env,op)
+ }
+ customPrimitive(env,op){
+  const action=op.do
+  if(action==='custom'||Object.hasOwn(Forge.arrival,action)||!Object.hasOwn(Forge.actions,action))return
+  const template=String(Forge.actions[action])
+  let n=1
+  if(template.includes('{n}')){
+   n=Number(this.customValue(op.n==null?1:op.n,env))
+   if(!Number.isFinite(n))n=1
+   n=Math.floor(n)
+   n=action==='scry'?Math.max(0,Math.min(5,n)):Math.max(0,Math.min(99,n))
+  }
+  if(template.includes('{n}')&&n<1)return
+  if(Object.hasOwn(Forge.passives,action)){
+   const id=env.source?.id??env.self?.id
+   if(id!=null)env.p.passive={id,passiveEffect:{...Forge.passives[action],n}}
+   return
+  }
+  const needs=action==='rallySurvivor'||template.includes('目标')
+  const t=needs?this.customTarget(env,op.to):null
+  const src=env.self&&!env.self.hero&&env.self.hp>0&&this.players[env.self.i]?.board.includes(env.self)?env.self:null
+  this.applyRowAction(env.p,action,n,t,src,op.token)
+ }
+ customSelect(name,env){
+  const p=env.p,e=env.e
+  if(name==='enemyMinions')return this.live(e)
+  if(name==='enemyCharacters')return [e.hero,...this.live(e)]
+  if(name==='allyMinions')return this.live(p)
+  if(name==='allyCharacters')return [p.hero,...this.live(p)]
+  if(name==='minions')return [...this.live(p),...this.live(e)]
+  if(name==='characters')return [p.hero,...this.live(p),e.hero,...this.live(e)]
+  return []
+ }
+ customCount(sel,env){
+  if(typeof sel==='string'){
+   const p=env.p,e=env.e
+   if(['enemyMinions','enemyCharacters','allyMinions','allyCharacters','minions','characters'].includes(sel))return this.customSelect(sel,env).length
+   if(sel==='ownHand')return p.hand.length
+   if(sel==='enemyHand')return e.hand.length
+   if(sel==='ownDeck')return p.deck.length
+   if(sel==='enemyDeck')return e.deck.length
+   if(sel==='ownGrave')return p.grave.length
+   if(sel==='enemyGrave')return e.grave.length
+   return 0
+  }
+  if(!sel||typeof sel!=='object')return 0
+  const list=this.customSelect(sel.from,env)
+  if(!sel.where)return list.length
+  const hasIt=Object.hasOwn(env.scope,'it'),oldIt=env.scope.it
+  let count=0
+  for(const item of list){
+   env.scope.it=item
+   if(this.customValue(sel.where,env))count++
+  }
+  if(hasIt)env.scope.it=oldIt;else delete env.scope.it
+  return count
+ }
+ customTarget(env,ref){
+  if(typeof ref!=='string')return null
+  if(ref==='target')return this.customAlive(env.target)
+  if(ref==='source')return this.customAlive(env.source&&env.source.uid?env.source:null)
+  if(ref==='self')return this.customAlive(env.self)
+  if(ref==='myHero')return env.p.hero
+  if(ref==='enemyHero')return env.e.hero
+  if(Object.hasOwn(Forge.randomModes,ref)){
+   const p=env.p,e=env.e
+   const lists={random:[p.hero,...this.live(p),e.hero,...this.live(e)],randomMinion:[...this.live(p),...this.live(e)],randomEnemy:[e.hero,...this.live(e)],randomEnemyMinion:this.live(e),randomAlly:[p.hero,...this.live(p)],randomAllyMinion:this.live(p)}
+   const choices=(lists[ref]||[]).filter(u=>u&&u.hp>0)
+   return choices.length?pick(choices):null
+  }
+  const u=env.scope[ref]
+  return u&&typeof u==='object'&&u.uid?this.customAlive(u):null
+ }
+ customAlive(u){
+  if(!u)return null
+  if(u.hero)return u.hp>0?u:null
+  return u.hp>0&&this.players[u.i]?.board.includes(u)?u:null
+ }
+ customValue(v,env){
+  if(typeof v==='number')return Number.isFinite(v)?v:0
+  if(typeof v==='boolean')return v
+  if(!v||typeof v!=='object')return 0
+  if(Object.hasOwn(v,'stat')){
+   const u=this.customTarget(env,v.of)
+   if(!u)return 0
+   if(v.stat==='mana'||v.stat==='cap')return u.hero?this.players[u.i][v.stat]:0
+   if(v.stat==='hp')return u.hp
+   if(v.stat==='max')return u.max
+   if(v.stat==='atk')return u.hero?0:this.atk(u)
+   if(v.stat==='sh')return u.sh||0
+   if(v.stat==='burn')return u.burn||0
+   if(v.stat==='dot')return u.dot||0
+   if(v.stat==='shock')return u.shock||0
+   if(v.stat==='wind')return u.wind||0
+   if(v.stat==='crown')return u.crown||0
+   return 0
+  }
+  if(Object.hasOwn(v,'count'))return this.customCount(v.count,env)
+  if(Object.hasOwn(v,'var'))return env.scope[v.var]??0
+  if(Object.hasOwn(v,'if'))return this.customValue(v.if,env)?this.customValue(v.then,env):this.customValue(v.else,env)
+  if(Object.hasOwn(v,'not'))return !this.customValue(v.not,env)
+  if(Object.hasOwn(v,'exists'))return !!this.customTarget(env,v.exists)
+  if(Object.hasOwn(v,'alive'))return !!this.customTarget(env,v.alive)
+  if(Object.hasOwn(v,'and'))return v.and.every(x=>!!this.customValue(x,env))
+  if(Object.hasOwn(v,'or'))return v.or.some(x=>!!this.customValue(x,env))
+  const pair=k=>[this.customValue(v[k][0],env),this.customValue(v[k][1],env)]
+  if(Object.hasOwn(v,'add')){const [a,b]=pair('add');return Number(a)+Number(b)}
+  if(Object.hasOwn(v,'sub')){const [a,b]=pair('sub');return Number(a)-Number(b)}
+  if(Object.hasOwn(v,'mul')){const [a,b]=pair('mul');return Number(a)*Number(b)}
+  if(Object.hasOwn(v,'div')){const [a,b]=pair('div');return Number(b)?Number(a)/Number(b):0}
+  if(Object.hasOwn(v,'min')){const [a,b]=pair('min');return Math.min(Number(a),Number(b))}
+  if(Object.hasOwn(v,'max')){const [a,b]=pair('max');return Math.max(Number(a),Number(b))}
+  if(Object.hasOwn(v,'lt')){const [a,b]=pair('lt');return a<b}
+  if(Object.hasOwn(v,'lte')){const [a,b]=pair('lte');return a<=b}
+  if(Object.hasOwn(v,'gt')){const [a,b]=pair('gt');return a>b}
+  if(Object.hasOwn(v,'gte')){const [a,b]=pair('gte');return a>=b}
+  if(Object.hasOwn(v,'eq')){const [a,b]=pair('eq');return a===b}
+  if(Object.hasOwn(v,'ne')){const [a,b]=pair('ne');return a!==b}
+  return 0
+ }
+ takeStartTimers(owner){
+  const due=this.timers.filter(t=>t.at==='nextStart'&&t.owner===owner&&t.dueSeq<=this.turnSeq)
+  this.timers=this.timers.filter(t=>!due.includes(t))
+  return due
+ }
+ runEndTimers(){
+  for(let wave=0;wave<10;wave++){
+   const due=this.timers.filter(t=>t.at==='end')
+   if(!due.length)return
+   this.timers=this.timers.filter(t=>t.at!=='end')
+   for(const t of due)this.runCustomTimer(t)
+  }
+ }
+ runCustomTimer(t){
+  const p=this.players[t.owner]
+  this.log((C[t.source?.id]?.name||'自定义效果')+' · 延时触发')
+  const env={p,e:this.players[1-t.owner],source:t.source,self:t.self,target:t.target,scope:{...t.scope},steps:0,label:t.label}
+  this.customRun(env,t.ops,0)
  }
  pickTarget(p,source,row,ctx={}){
   const e=this.players[1-p.i]
@@ -714,6 +928,8 @@ class Duel {
  }
  start(){
   const p=this.me
+  this.turnSeq++
+  const startTimers=this.takeStartTimers(p.i)
   if(this.first===this.turn)this.round++
   this.log('第 '+this.round+' 回合 · '+this.label(p)+'的回合')
   this.event('turn',{i:p.i})
@@ -740,6 +956,7 @@ class Duel {
   if(native(p.field)===67&&p.hand.length)this.later(()=>{
    this.choice={i:p.i,kind:'discard',cards:p.hand.slice(),done:k=>{p.grave.push(...p.hand.splice(k,1));this.draw(p)}}
   })
+  if(startTimers.length)this.later(()=>startTimers.forEach(t=>this.runCustomTimer(t)))
  }
  end(){
   if(!this.active)return false
@@ -773,6 +990,7 @@ class Duel {
    else this.log('传送门未能召唤 · '+(ally?'场上七个位置已满':'没有可用随从'))
   }
   if(native(p.field)===8&&hurt(p.hero))this.heal(p.hero,val(p.field).治疗)
+  this.runEndTimers()
   this.clean()
   this.later(()=>{this.turn=1-this.turn;this.start()})
   this.finish()

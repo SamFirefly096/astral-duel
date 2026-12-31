@@ -83,6 +83,44 @@ Forge.install(require('../cards.json'))
     assert.equal(result.effects.length, 6)
     assert(result.warnings.some((text) => text.includes('超过 6 条')))
   }
+  // Custom paths preserve label/custom, validate against the DSL, and can infer a chosen target.
+  {
+    const example = {
+      label: '若目标敌方随从的攻击力不低于3，则将其消灭',
+      custom: [{ do: 'if', cond: { and: [{ exists: 'target' }, { gte: [{ stat: 'atk', of: 'target' }, 3] }] }, then: [{ do: 'destroy', to: 'target' }] }],
+    }
+    const result = normalizeParseResult(
+      { target: 'enemy', effects: [{ when: 'play', action: 'custom', n: 1, target: 'chosen', ...example }] },
+      context(minion),
+    )
+    assert.equal(result.target, 'enemy')
+    assert.deepEqual(result.effects, [{ when: 'play', action: 'custom', n: 1, target: 'chosen', ...example }])
+    const inferred = normalizeParseResult(
+      { target: '', effects: [{ when: 'play', action: 'custom', n: 1, label: '造成己方手牌数的伤害', custom: [{ do: 'strike', to: 'target', n: { count: 'ownHand' } }] }] },
+      context(minion),
+    )
+    assert.equal(inferred.effects[0].target, 'chosen')
+    assert.equal(inferred.target, 'character')
+    assert(inferred.warnings.some((text) => text.includes('target')))
+  }
+  // Invalid custom programs are dropped; the error reports why.
+  assert.throws(
+    () => normalizeParseResult(
+      { target: '', effects: [{ when: 'play', action: 'custom', n: 1, label: '坏路径', custom: [{ do: 'annihilate' }] }] },
+      context(minion),
+    ),
+    /未能通过校验.*自定义路径/,
+  )
+  // The custom DSL uses a sandboxed instruction whitelist, never arbitrary code.
+  assert.doesNotThrow(() => Forge.validateCustomRow({
+    label: '测试',
+    custom: [{ do: 'if', cond: { gte: [{ count: 'allyMinions' }, 2] }, then: [{ do: 'draw', n: 1 }] }],
+  }))
+  assert.throws(
+    () => Forge.validateCustomRow({ label: '测试', custom: [{ do: 'forEach', from: 'enemyMinions', as: 'u', body: [{ do: 'strike', to: 'nobody', n: 1 }] }] }),
+    /自定义路径/,
+  )
+
   // Markdown-fenced JSON from the model still parses.
   assert.deepEqual(extractJson('```json\n{"target":"","effects":[]}\n```'), { target: '', effects: [] })
   // The prompt advertises the current action list and summon tokens.
@@ -94,6 +132,8 @@ Forge.install(require('../cards.json'))
   })
   assert(prompt.includes('strike') && prompt.includes('draw') && prompt.includes('hsr-t-1204-75c4b320'))
   assert(prompt.includes(minion.name))
+  assert(prompt.includes('【自定义路径 custom】'))
+  assert(!prompt.includes('- custom：'))
 
   console.log('OK • AI parse normalization, whitelist, trigger aliases, and prompt catalog')
 })().catch((error) => {

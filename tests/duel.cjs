@@ -305,6 +305,117 @@ for(const path of paths){
  assert(card.effects.length===2&&card.target==='foe','applyEffects 不应改写原卡')
 }
 
+// Custom paths execute a whitelisted JSON program, including conditions, loops, counts and delays.
+{
+ const quiet={path:'毁灭',name:'安静测试',cards:Array(30).fill(108)}
+ const make=()=>{const g=new Duel([quiet,quiet],0);g.mulligan();g.me.cap=g.me.mana=10;return g}
+ const prev=cards[111],prevSpell=cards[137]
+ const use=row=>{cards[111]={...prev,target:row.target||'',effects:[row]}}
+ try{
+  // if + exists + stat condition + destroy
+  {
+   const g=make()
+   use({when:'play',action:'custom',n:1,target:'chosen',label:'消灭高攻随从',custom:[{do:'if',cond:{and:[{exists:'target'},{gte:[{stat:'atk',of:'target'},3]}]},then:[{do:'destroy',to:'target'}]}]})
+   const src=g.summon(g.me,{id:111}),high=g.summon(g.opp,{id:108}),low=g.summon(g.opp,{id:108})
+   high.atk=4;low.atk=2
+   g.trigger(g.me,src,'play',{target:high,unit:src})
+   g.finish()
+   assert.equal(high.hp,0)
+   assert(!g.opp.board.includes(high)&&g.opp.board.includes(low))
+   g.trigger(g.me,src,'play',{target:low,unit:src})
+   g.finish()
+   assert.equal(low.hp,low.max)
+  }
+  // forEach + per-item draw, then count-based damage
+  {
+   const g=make()
+   use({when:'play',action:'custom',n:1,label:'循环',custom:[{do:'forEach',from:'enemyMinions',as:'u',body:[{do:'draw',n:1},{do:'strike',to:'u',n:1}]}]})
+   const src=g.summon(g.me,{id:111}),a=g.summon(g.opp,{id:108}),b=g.summon(g.opp,{id:108})
+   a.hp=a.max=4;b.hp=b.max=4;g.me.hand=[]
+   g.trigger(g.me,src,'play',{target:null,unit:src})
+   g.finish()
+   assert.deepEqual([a.hp,b.hp,g.me.hand.length],[3,3,2])
+   use({when:'play',action:'custom',n:1,label:'计数伤害',custom:[{do:'damage',n:{count:'ownHand'}}]})
+   g.me.hand=[{id:108},{id:108},{id:108}]
+   const hp=g.opp.hero.hp
+   g.trigger(g.me,src,'play',{target:null,unit:src})
+   g.finish()
+   assert.equal(hp-g.opp.hero.hp,3)
+  }
+  // delay at end / next own start
+  {
+   const g=make(),enemy=g.players[1]
+   use({when:'play',action:'custom',n:1,label:'回合结束伤害',custom:[{do:'delay',at:'end',body:[{do:'damage',n:2}]}]})
+   const src=g.summon(g.me,{id:111}),hp=enemy.hero.hp
+   g.trigger(g.me,src,'play',{target:null,unit:src})
+   assert.equal(enemy.hero.hp,hp)
+   g.end()
+   assert.equal(hp-enemy.hero.hp,2)
+  }
+  {
+   const g=make(),enemy=g.players[1]
+   use({when:'play',action:'custom',n:1,label:'下回合伤害',custom:[{do:'delay',at:'nextStart',body:[{do:'damage',n:3}]}]})
+   const src=g.summon(g.me,{id:111}),hp=enemy.hero.hp
+   g.trigger(g.me,src,'play',{target:null,unit:src})
+   g.end()
+   assert.equal(hp-enemy.hero.hp,0)
+   g.end()
+   assert.equal(hp-enemy.hero.hp,3)
+  }
+  // let/add/repeat and count with a per-unit where filter.
+  {
+   const g=make()
+   use({when:'play',action:'custom',n:1,label:'计算后抽牌',custom:[
+    {do:'let',name:'cnt',value:0},
+    {do:'forEach',from:'allyMinions',as:'u',body:[{do:'add',name:'cnt',value:1}]},
+    {do:'repeat',n:{var:'cnt'},body:[{do:'draw',n:1}]}
+   ]})
+   const src=g.summon(g.me,{id:111});g.summon(g.me,{id:108});g.me.hand=[]
+   g.trigger(g.me,src,'play',{target:null,unit:src})
+   g.finish()
+   assert.equal(g.me.hand.length,2)
+  }
+  {
+   const g=make()
+   use({when:'play',action:'custom',n:1,label:'按受伤数量伤害',custom:[{do:'damage',n:{count:{from:'enemyMinions',where:{lt:[{stat:'hp',of:'it'},{stat:'max',of:'it'}]}}}}]})
+   const src=g.summon(g.me,{id:111}),a=g.summon(g.opp,{id:108}),b=g.summon(g.opp,{id:108})
+   a.max=5;a.hp=4;b.max=5;b.hp=5
+   const enemy=g.players[1],hp=enemy.hero.hp
+   g.trigger(g.me,src,'play',{target:null,unit:src})
+   g.finish()
+   assert.equal(hp-enemy.hero.hp,1)
+  }
+  // A spell can grant a custom triggered ability; self resolves to the recipient.
+  {
+   const g=make()
+   cards[137]={...prevSpell,target:'ally',effects:[{when:'start',action:'custom',n:1,label:'若自身受伤则抽1张牌',custom:[{do:'if',cond:{lt:[{stat:'hp',of:'self'},{stat:'max',of:'self'}]},then:[{do:'draw',n:1}]}]}]}
+   const u=g.summon(g.me,{id:108});u.grants.push(137);u.max=5;u.hp=4;g.me.hand=[]
+   g.trigger(g.me,u,'start',{unit:u})
+   assert.equal(g.me.hand.length,1)
+   u.hp=u.max;g.me.hand=[]
+   g.trigger(g.me,u,'start',{unit:u})
+   assert.equal(g.me.hand.length,0)
+  }
+  // A custom minion can be played with its chosen target through the normal card flow.
+  {
+   const g=make()
+   cards[111]={...prev,target:'enemy',effects:[{when:'play',action:'custom',n:1,target:'chosen',label:'消灭目标',custom:[{do:'destroy',to:'target'}]}]}
+   const enemy=g.summon(g.opp,{id:108});enemy.max=enemy.hp=5;g.me.hand.unshift({id:111})
+   assert.equal(Forge.playMode(cards[111]),'enemy')
+   assert(g.play(0,enemy))
+   assert(!g.opp.board.includes(enemy))
+  }
+  // Rendering uses the label, and validation rejects unsafe/invalid programs.
+  {
+   const card=DB.source.find(c=>c.id===121)
+   const next=Forge.applyEffects(card,{target:'enemy',effects:[{when:'play',action:'custom',n:1,target:'chosen',label:'登场：对一个敌方随从造成2点伤害',custom:[{do:'strike',to:'target',n:2}]}]})
+   assert.equal(next.text,'登场：对一个敌方随从造成2点伤害。')
+   assert.throws(()=>Forge.validateCustomRow({label:'x',custom:[{do:'annihilate'}]}))
+   assert.throws(()=>Forge.validateCustomRow({label:'x',custom:[{do:'forEach',from:'enemyMinions',as:'u',body:[{do:'strike',to:'nobody',n:1}]}]}))
+  }
+ }finally{cards[111]=prev;cards[137]=prevSpell}
+}
+
 // AI matches over the whole pool
 let wins=[0,0,0],max=0
 const runs=Number(process.argv[2]||4)

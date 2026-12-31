@@ -319,9 +319,12 @@ function openEditor(id,scroll=0){
  const targets={'':'未指定 · 按效果点选',character:'任一角色',any:'任一随从',allies:'友方角色（英雄或随从）',ally:'友方随从',ownHero:'友方英雄',foe:'敌方角色（英雄或随从）',enemy:'敌方随从',enemyHero:'敌方英雄',random:'随机角色',randomMinion:'随机随从',randomAlly:'随机友方角色',randomAllyMinion:'随机友方随从',randomEnemy:'随机敌方角色',randomEnemyMinion:'随机敌方随从',hurt:'受伤的敌方随从',broken:'受伤或有盾的敌方随从'}
  const rows=d.effects.map((r,i)=>{
   const actions=Object.fromEntries(Object.entries(Forge.actions).filter(([k])=>!(k in Forge.arrival)||d.type==='随'&&r.when==='play'))
+  const custom=r.action==='custom'
   const amount=Forge.actions[r.action].includes('{n}')?num('','row.'+i+'.n',r.n,r.action==='scry'?5:10,1):'<span></span>'
-  const aim=Forge.actions[r.action].includes('目标')?'<label>效果目标 '+choose('row.'+i+'.target',{'':'默认目标',chosen:'登场目标',self:'自身',enemyHero:'敌方英雄',ownHero:'己方英雄',randomEnemy:'随机敌方角色',randomEnemyMinion:'随机敌方随从',randomAlly:'随机友方角色',randomAllyMinion:'随机友方随从',random:'随机角色',randomMinion:'随机随从',attack:'交战目标'},r.target||'')+'</label>':''
-  return '<div class="effect-row">'+choose('row.'+i+'.when',times,r.when)+choose('row.'+i+'.action',actions,r.action)+amount+icon('dropEffect:'+i,'close','移除效果')+'</div>'+aim
+  const aim=(Forge.actions[r.action].includes('目标')||custom)?'<label>效果目标 '+choose('row.'+i+'.target',{'':'默认目标',chosen:'登场目标',self:'自身',enemyHero:'敌方英雄',ownHero:'己方英雄',randomEnemy:'随机敌方角色',randomEnemyMinion:'随机敌方随从',randomAlly:'随机友方角色',randomAllyMinion:'随机友方随从',random:'随机角色',randomMinion:'随机随从',attack:'交战目标'},r.target||'')+'</label>':''
+  const customText=typeof r.custom==='string'?r.custom:JSON.stringify(r.custom||[],null,2)
+  const customEditor=custom?'<div class="custom-effect"><label class="text-label">自定义效果描述<input data-key="row.'+i+'.label" maxlength="120" value="'+esc(r.label||'')+'" placeholder="牌面上显示的说明"></label><details class="custom-path"><summary>路径指令（'+(Array.isArray(r.custom)?r.custom.length:0)+' 条）</summary><label class="text-label">指令 JSON<textarea data-key="row.'+i+'.custom" rows="6" spellcheck="false">'+esc(customText)+'</textarea></label><p class="danger" data-custom-error="'+i+'"></p><p class="muted">支持 if / forEach / repeat / let / add / delay，以及下方动作表里的动作。条件可用 stat、count、变量与比较运算。</p></details></div>':''
+  return '<div class="effect-row">'+choose('row.'+i+'.when',times,r.when)+choose('row.'+i+'.action',actions,r.action)+amount+icon('dropEffect:'+i,'close','移除效果')+'</div>'+aim+customEditor
  }).join('')
  const aeon=d.type!=='随'?'':'<label class="native-toggle"><input type="checkbox" data-key="isAeon" '+(d.aeonSkills?'checked':'')+'>星神随从 · 四个主动技能</label>'+
  (d.aeonSkills||[]).map((s,i)=>'<div class="aeon-edit"><input data-key="aeon.'+i+'.name" maxlength="16" value="'+esc(s.name)+'">'+choose('aeon.'+i+'.action',Forge.aeonActions,s.action)+(Forge.aeonActions[s.action].includes('{n}')?num('','aeon.'+i+'.n',s.n,10,1):'')+'</div>').join('')
@@ -334,8 +337,8 @@ function openEditor(id,scroll=0){
  (d.id<=106?'<label class="native-toggle"><input type="checkbox" data-key="native" '+(d.native?'checked':'')+'>保留原有效果</label>':'')+
  (Object.keys(d.params).length?'<div class="numbers">'+Object.entries(d.params).map(([k,v])=>num(k,'params.'+k,v,Forge.limit(k),Forge.min(k))).join('')+'</div>':'<p class="muted">下方动作按顺序结算。选择「赋予己方英雄被动」可替换已有被动。选择友方随从的法术可赋予持续能力。</p>')+
  (!d.native?'<label>打出目标 '+choose('target',targets,d.target||'')+'</label>':'')+
- (!d.native?'<details><summary>用文字生成效果</summary><p class="muted">每行一条，支持冰冻、感电、风化、伤害、抽牌等。未指定目标时，指向效果会在登场后等待点选。解析会替换下方动作，请先核对预览。</p><label class="text-label">效果文字<textarea id="effectInput" rows="3" maxlength="600" placeholder="'+(d.type==='法'?'施放：对一个敌方随从造成1点伤害。':'登场：对一个敌方随从造成1点伤害。')+'">'+esc(unparsed)+'</textarea></label><div class="parse-actions">'+btn('parseEffects','解析并预览','plain')+btn('aiParseEffects','AI 解析','gold')+'</div><p class="muted">AI 解析：调用 DeepSeek API 把自然语言转换成动作，同样先替换下方动作并预览，不会自动保存。</p><p id="parseStatus" class="muted" role="status" aria-live="polite"></p><p id="parseError" class="danger" role="alert"></p></details>':'')+
- '<div class="effect-head"><h3>自定义效果</h3>'+btn('extraEffect',ic('add')+'添加','plain',d.effects.length>=6?'disabled':'')+'</div>'+rows+aeon+
+ (!d.native?'<details><summary>用文字生成效果</summary><p class="muted">每行一条，支持冰冻、感电、风化、伤害、抽牌等。未指定目标时，指向效果会在登场后等待点选。解析会替换下方动作，请先核对预览。</p><label class="text-label">效果文字<textarea id="effectInput" rows="3" maxlength="600" placeholder="'+(d.type==='法'?'施放：对一个敌方随从造成1点伤害。':'登场：对一个敌方随从造成1点伤害。')+'">'+esc(unparsed)+'</textarea></label><div class="parse-actions">'+btn('parseEffects','解析并预览','plain')+btn('aiParseEffects','AI 解析','gold')+'</div><p class="muted">AI 解析：调用 DeepSeek API 把自然语言转换成动作；现有动作无法表达的会生成「自定义路径」。同样先替换下方动作并预览，不会自动保存。</p><p id="parseStatus" class="muted" role="status" aria-live="polite"></p><p id="parseError" class="danger" role="alert"></p></details>':'')+
+ '<div class="effect-head"><h3>自定义效果</h3><div class="effect-tools">'+btn('extraEffect',ic('add')+'添加','plain',d.effects.length>=6?'disabled':'')+btn('extraCustom','自定义路径','plain',d.effects.length>=6?'disabled':'')+'</div></div>'+rows+aeon+
  '<p class="muted" id="previewText"></p>'+
  '<details><summary>关键词与牌面描述</summary><label class="text-label">关键词（用；分隔）<input data-key="kw" value="'+esc(d.kw)+'"></label><p class="muted">嘲讽、冲锋、突进等战斗关键词直接生效。复杂机制由上方参数与动作决定。</p>'+
  (d.native?field('牌面描述', 'text')+(d.boost?field('强化描述','boost'):'')+'<p class="muted">花括号引用实战参数。只改描述不会新增动作。</p>':'')+'</details></div></div>'+
@@ -373,9 +376,23 @@ function openEditor(id,scroll=0){
    openEditor(null,form.scrollTop);return
   }
   if(group==='row'){
-   d.effects[i][prop]=value
-   if(prop==='when'&&value!=='play'&&Object.hasOwn(Forge.arrival,d.effects[i].action))d.effects[i].action='draw'
-   if(prop==='action'&&['betray','swallow'].includes(value)){d.target='enemy';d.effects[i].target='chosen'}
+   const row=d.effects[i]
+   if(prop==='label'){row.label=value;showDraft();return}
+   if(prop==='custom'){
+    const err=$('[data-custom-error="'+i+'"]')
+    try{row.custom=JSON.parse(value);if(err)err.textContent=''}
+    catch(e){row.custom=value;if(err)err.textContent='JSON 格式错误：'+e.message}
+    showDraft();return
+   }
+   row[prop]=value
+   if(prop==='when'&&value!=='play'&&Object.hasOwn(Forge.arrival,row.action))row.action='draw'
+   if(prop==='action'){
+    if(value==='custom'){
+     if(!Array.isArray(row.custom))row.custom=[{do:'nop'}]
+     if(!row.label)row.label='自定义效果'
+    }else{delete row.custom;delete row.label}
+    if(['betray','swallow'].includes(value)){d.target='enemy';row.target='chosen'}
+   }
   }
   else if(group==='aeon'){
    d.aeonSkills[i][prop]=value
@@ -411,12 +428,13 @@ async function aiParseEffects(){
   if(!input.isConnected||draft!==card||input.value.trim()!==text)throw Error('编辑内容已变化，AI 解析结果已取消，请重新点击。')
   if(!Array.isArray(data.effects)||!data.effects.length)throw Error('AI 没有返回可用效果。')
   draft=Forge.applyEffects(draft,{target:data.target,effects:data.effects})
+  const customCount=draft.effects.filter(r=>r.action==='custom').length
   input.value=''
   openEditor(null,scroll)
   const details=$('#effectInput')?.closest('details');if(details)details.open=true
   const note=$('#parseStatus')
-  if(note)note.textContent=[data.summary,...(Array.isArray(data.warnings)?data.warnings:[])].filter(Boolean).join('；')
-  toast('AI 已生成 '+draft.effects.length+' 条效果，请核对预览')
+  if(note)note.textContent=[data.summary,...(Array.isArray(data.warnings)?data.warnings:[]),customCount?'含 '+customCount+' 条自定义路径':''].filter(Boolean).join('；')
+  toast('AI 已生成 '+draft.effects.length+' 条效果'+(customCount?'（含 '+customCount+' 条自定义路径）':'')+'，请核对预览')
  }catch(e){
   if(status&&$('#parseStatus')===status)status.textContent=''
   if(timedOut){
@@ -946,6 +964,13 @@ function act(v){
   case 'modify':openEditor(i);break
   case 'extraEffect':{
    draft.effects.push({when:'play',action:'draw',n:1})
+   openEditor(null,$('.edit-form').scrollTop)
+   const rows=document.querySelectorAll('.effect-row')
+   rows[rows.length-1].scrollIntoView({block:'nearest'})
+   break
+  }
+  case 'extraCustom':{
+   draft.effects.push({when:'play',action:'custom',n:1,target:'',label:'自定义效果',custom:[{do:'nop'}]})
    openEditor(null,$('.edit-form').scrollTop)
    const rows=document.querySelectorAll('.effect-row')
    rows[rows.length-1].scrollIntoView({block:'nearest'})

@@ -51,7 +51,7 @@
 
 ## 效果模型
 
-卡牌使用数据驱动的 `effects`，字段为 `when`、`action`、`n`，必要时带 `target` 或 `token`：
+卡牌使用数据驱动的 `effects`，字段为 `when`、`action`、`n`，必要时带 `target` 或 `token`。`action` 为 `custom` 时还带 `label`（牌面说明）与 `custom`（指令数组），见下文「自定义效果路径」：
 
 - 触发：`play`、`crown`、`start`、`end`、`attack`、`damaged`、`death`、`spell`。
 - 动作：原有的抽牌、直伤、群伤、护盾、治疗、燃烧、推演，以及新增的 `strike`、`splash`、`shieldT`、`healT`、`buffT`、`weakenT`、`burnT`、`erodeT`、`freezeT`、`attackUp`、`healthUp`、`mana`、`summon`、`buffAll`、`shieldAll`、`healAll`、`weakenAll` 等。
@@ -66,13 +66,40 @@
 
 卡牌引擎仍是 30 生命、7 随从位、10 手牌上限、逐回合增加战技点直至 10 点、每方 1 战场位的卡牌对战。卡组仍遵循 30 张、经典构筑 15 职业 + 15 开拓、同名最多 2、传说限 1。敌人是「开拓」牌，可补足经典构筑的中立位。
 
+## 自定义效果路径
+
+无法用现有动作表达的效果，可以在卡牌编辑器「自定义效果」里点「自定义路径」新增；「AI 解析」遇到这类描述也会自动生成。数据上是一行带 `custom` 的 effect：
+
+```json
+{
+  "when": "play",
+  "action": "custom",
+  "n": 1,
+  "target": "chosen",
+  "label": "若目标的生命值低于5，则抽2张牌",
+  "custom": [
+    {"do": "if", "cond": {"lt": [{"stat": "hp", "of": "target"}, 5]}, "then": [{"do": "draw", "n": 2}]}
+  ]
+}
+```
+
+- `label` 用于牌面显示，1–120 字；真正结算的是 `custom`。编辑器里展开「路径指令」可以直接查看和修改 JSON。
+- 自定义指令由引擎解释器执行，不执行 JavaScript。指令按白名单递归校验，只允许：
+  - 原语：动作表中的普通动作（不含仅随从登场的动作和 `custom` 自身），写成 `{"do":"strike","to":"target","n":2}`；需要目标时写 `to`；召唤写 `token`。
+  - 控制：`if`、`forEach`、`repeat`、`let`、`add`、`delay`（`end` 本回合结束 / `nextStart` 下个己方回合开始）、`destroy`（摧毁一个非英雄单位）、`nop`。
+  - 单位引用：`target`、`source`、`self`、`myHero`、`enemyHero`、`random*`，以及 `forEach` 的 `it`/`as`。
+  - 选择范围与计数：`enemyMinions`、`enemyCharacters`、`allyMinions`、`allyCharacters`、`minions`、`characters`；`count` 还支持 `ownHand`、`enemyHand`、`ownDeck`、`enemyDeck`、`ownGrave`、`enemyGrave`。
+  - 值表达式：`stat`（hp/max/atk/sh/burn/dot/shock/wind/crown/mana/cap）、`count`（可带 `where` 过滤）、`var`、`add`/`sub`/`mul`/`div`/`min`/`max`、比较运算、`and`/`or`/`not`、`exists`/`alive`，以及 `if` 值。
+- 解析 API 的提示词、校验和示例以 `model.js` 与 `server/lib/parse.js` 为准；新增机制若需要现有原语之外的引擎能力，仍要修改 `model.js` 和 `engine.js` 并部署。
+- 平衡估值会把自定义路径标记为「需人工复核」，不直接给出自动估价建议。
+
 ## 星穹数据库和删除卡牌
 
 点「卡牌图鉴 → 星穹数据库」，可组合筛选类别、版本、派系、命途、属性和敌人等级，也可以用空格分隔多个关键词。资料包括 101 个角色条目、174 个光锥、303 个敌人、16 个召唤物、4 张基础衍生牌和 9 张工坊传说牌。召唤物的版本与派系沿用来源单位，缺失的资料标为「未标注」。
 
 点卡牌详情的「星穹资料」查看来源，从资料页的「关联卡牌」回到卡牌。基于资料创建的新卡保存来源标识，即使改名仍可跳转。
 
-卡牌详情中可选择「删除卡牌」。仅本地删除可在「牌库 → 已删除」恢复。Pages 上有写权限的用户可以推送删除和恢复。删除以 `deleted: true` 记录，保留原始资料与卡牌编号，移出图鉴和对战可用牌池。预组和已保存卡组会临时选取相同命途、费用相近的可用牌补位，不改写保存的原始编号。编辑并重新保存卡组后按新配置生效。
+卡牌详情中可选择「删除卡牌」。删除和恢复都会先进入草稿，确认后在「修改草稿」中统一推送；已删除卡牌可在「牌库 → 已删除」恢复。删除以 `deleted: true` 记录，保留原始资料与卡牌编号，移出图鉴和对战可用牌池。预组和已保存卡组会临时选取相同命途、费用相近的可用牌补位，不改写保存的原始编号。编辑并重新保存卡组后按新配置生效。
 
 ## 创建新卡
 
@@ -86,7 +113,7 @@
 
 「用文字生成效果」按行解析固定句式。例如输入“登场：对一个敌方随从造成1点伤害。”，点击「解析并预览」。卡牌将以 `target=enemy` 选择敌方随从，动作是 `{"when":"play","action":"strike","n":1,"target":"chosen"}`。战斗读取动作，牌面由动作生成。直接手改 JSON 的 `text` 不会改变判定。若省略伤害目标，先用「打出目标」指定。复杂效果请使用动作列表。
 
-「用文字生成效果」里还有「AI 解析」：它把输入文字和当前卡牌上下文发送到 `/astral-duel/api/parse`，由部署服务器调用宿主 DeepSeek 模型编译成 `effects`。返回结果仍由浏览器里的 `Forge.validateCard` / `Forge.applyEffects` 校验并渲染，因此与手动添加的动作走同一套规则。AI 解析只替换下方动作和打出目标，不改卡名、费用、攻防、关键词等字段，也不会自动保存；无法准确表达的条件会在提示中列为 warnings，请核对预览后再保存。
+「用文字生成效果」里还有「AI 解析」：它把输入文字和当前卡牌上下文发送到 `/astral-duel/api/parse`，由部署服务器调用宿主 DeepSeek 模型编译成 `effects`。返回结果仍由浏览器里的 `Forge.validateCard` / `Forge.applyEffects` 校验并渲染，因此与手动添加的动作走同一套规则。AI 解析只替换下方动作和打出目标，不改卡名、费用、攻防、关键词等字段，也不会自动保存。现有动作无法表达的条件、计数、重复、延迟等会生成 `custom` 自定义路径；只有自定义指令也无法表达时才列为 warnings。请核对预览后再保存。
 
 在「卡牌图鉴」选择一张牌，点「编辑效果」。费用、攻防、原效果数值和自定义动作会参与后续对局。编辑时左侧显示牌面和预算参考。
 
@@ -124,7 +151,7 @@
 }
 ```
 
-- 服务端从 `model.js` 读取当前动作、触发时机与校验函数；模型返回的动作、触发、目标、数值和召唤物 token 都按白名单清洗；`card` 完整时再经过 `validateCard` 校验。无法表达的条件会写入 `warnings`。
+- 服务端从 `model.js` 读取当前动作、触发时机与校验函数；模型返回的动作、触发、目标、数值、召唤物 token 以及自定义路径指令都按白名单递归校验；`card` 完整时再经过 `validateCard` 校验。现有动作无法表达的效果会返回 `action:"custom"` 的行（含 `label` 与 `custom`）；只有自定义指令也表达不了时才写入 `warnings`。
 - 该接口公开、不需要令牌；按 IP 限流（当前 20 次 / 10 分钟，最多 2 个并发），避免消耗过多模型额度。错误响应为 `{ "ok": false, "error": "中文原因" }`。
 - 默认优先使用 DSH 当前默认模型，不可用时回退到 `deepseek-official` / `deepseek-flash`；需要宿主提供 `llm` 服务。
 - GitHub Pages 是静态站点，页面的「AI 解析」会跨域调用上面的公网接口；服务端对此接口返回 `Access-Control-Allow-Origin: *`。如果部署地址不同，可在页面里先设置 `window.__ASTRAL_DUEL_AI__ = "https://你的域名/astral-duel/api"` 覆盖默认接口根地址。
@@ -159,7 +186,7 @@
 - `ui.js`、`game.css`：桌面和触屏界面。
 - `tools/hsr/build.py`：从星穹铁道数据库生成卡牌；`tools/hsr/make_decks.cjs` 重建四副预组；`tools/hsr/enemy-index.json` 是敌人清单。生成需要外部 `hsr.sqlite`。
 - `tools/suggest.cjs`：平衡建议报告；`tools/validate.cjs`：提交前牌库校验；`tools/build-site.cjs`：构建 GitHub Pages 静态产物；`tools/check-site.cjs`：校验 Pages 产物；`server/`：服务器入口与提交 API 的 DSH 宿主插件；`.github/workflows/`：Pages 部署与卡牌校验。
-- `tests/duel.cjs`：快速回归，覆盖全部卡牌、命途回响与 AI 对局；`tests/parse.cjs`：AI 解析结果的白名单清洗、别名、目标推断与校验。
+- `tests/duel.cjs`：快速回归，覆盖全部卡牌、命途回响、自定义路径结算与 AI 对局；`tests/parse.cjs`：AI 解析结果的白名单清洗、别名、目标推断、自定义路径校验与提示词目录。
 
 ## GitHub Pages 模式
 

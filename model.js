@@ -20,7 +20,7 @@
   iceT:'冰冻目标',shockT:'对目标施加 {n} 层感电',windT:'对目标施加 {n} 层风化',
   burnAll:'给所有敌方角色附加 {n} 层燃烧',
   draw:'抽取 {n} 张牌',damage:'对敌方英雄造成 {n} 点伤害',area:'对所有敌方随从造成 {n} 点伤害',shield:'己方英雄获得 {n} 点护盾',heal:'为己方英雄恢复 {n} 点生命',self:'己方英雄受到 {n} 点伤害',buff:'己方随从获得 +{n}/+{n}',burn:'给敌方英雄附加燃烧 {n}',scry:'推演 {n}',
-  mana:'获得 {n} 点战技点',attackUp:'使目标获得 +{n} 攻击',healthUp:'使目标获得 +{n} 生命',strike:'对目标造成 {n} 点伤害',splash:'对目标以外的敌方随从造成 {n} 点伤害',sweep:'对所有敌方角色造成 {n} 点伤害',shieldT:'使目标获得 {n} 点护盾',healT:'恢复目标 {n} 点生命',buffT:'使目标获得 +{n}/+{n}',weakenT:'使目标失去 {n} 点攻击',burnT:'对目标施加 {n} 层燃烧',erodeT:'对目标施加 {n} 层侵蚀',freezeT:'禁锢目标',summon:'召唤 {n} 个召唤物',discard:'使对手随机弃掉 {n} 张牌',shieldAll:'使己方全体角色获得 {n} 点护盾',healAll:'使己方全体角色恢复 {n} 点生命',buffAll:'使己方所有随从获得 +{n}/+{n}',weakenAll:'使所有敌方随从失去 {n} 点攻击'
+  mana:'获得 {n} 点战技点',attackUp:'使目标获得 +{n} 攻击',healthUp:'使目标获得 +{n} 生命',strike:'对目标造成 {n} 点伤害',splash:'对目标以外的敌方随从造成 {n} 点伤害',sweep:'对所有敌方角色造成 {n} 点伤害',shieldT:'使目标获得 {n} 点护盾',healT:'恢复目标 {n} 点生命',buffT:'使目标获得 +{n}/+{n}',weakenT:'使目标失去 {n} 点攻击',burnT:'对目标施加 {n} 层燃烧',erodeT:'对目标施加 {n} 层侵蚀',freezeT:'禁锢目标',summon:'召唤 {n} 个召唤物',discard:'使对手随机弃掉 {n} 张牌',shieldAll:'使己方全体角色获得 {n} 点护盾',healAll:'使己方全体角色恢复 {n} 点生命',buffAll:'使己方所有随从获得 +{n}/+{n}',weakenAll:'使所有敌方随从失去 {n} 点攻击',custom:'自定义路径'
  }
  const passives={}
  for(const when of ['start','end','spell'])for(const action of ['draw','damage','shield','heal','area','buffAll']){
@@ -33,7 +33,7 @@
  const randomModes={random:'character',randomMinion:'any',randomAlly:'allies',randomAllyMinion:'ally',randomEnemy:'foe',randomEnemyMinion:'enemy'}
  const targetList=['','foe','enemy','ally','allies','any','hurt','broken','attack','character','ownHero','enemyHero',...Object.keys(randomModes)]
  const minionOnly=['iceT','freezeT','attackUp','healthUp','buffT','weakenT','rallySurvivor']
- const needsAim=r=>r.when==='play'&&(!r.target||r.target==='chosen')&&actions[r.action]?.includes('目标')
+ const needsAim=r=>r.when==='play'&&(r.action==='custom'?r.target==='chosen':(!r.target||r.target==='chosen')&&actions[r.action]?.includes('目标'))
  function playMode(c){
   const rows=c.effects.filter(needsAim)
   const mode=c.target||''
@@ -53,6 +53,161 @@
   if(c.type==='随')list.push('death','attack','damaged','wounded')
   if(c.type==='随'&&c.params?.里程)list.push('crown')
   return list
+ }
+ const CUSTOM_UNIT_REFS=new Set(['source','self','target','myHero','enemyHero','random','randomMinion','randomEnemy','randomEnemyMinion','randomAlly','randomAllyMinion'])
+ const CUSTOM_UNIT_SELECTORS=new Set(['enemyMinions','enemyCharacters','allyMinions','allyCharacters','minions','characters'])
+ const CUSTOM_COUNT_SELECTORS=new Set([...CUSTOM_UNIT_SELECTORS,'ownHand','enemyHand','ownDeck','enemyDeck','ownGrave','enemyGrave'])
+ const CUSTOM_STATS=new Set(['hp','max','atk','sh','burn','dot','shock','wind','crown','mana','cap'])
+ const CUSTOM_NAME=/^[a-zA-Z_][a-zA-Z0-9_]{0,15}$/
+ const CUSTOM_RESERVED=new Set([...CUSTOM_UNIT_REFS,'it','n'])
+ function customActionNeedsTarget(action){
+  return action==='rallySurvivor'||actions[action].includes('目标')
+ }
+ function isCustomRef(value,scope){
+  return typeof value==='string'&&(CUSTOM_UNIT_REFS.has(value)||scope.units.has(value))
+ }
+ function customValue(v,scope,fail,depth=0){
+  const bad=msg=>fail('自定义路径表达式无效：'+msg)
+  if(depth>8)bad('嵌套过深')
+  if(typeof v==='number'){if(!Number.isFinite(v))bad('数值不合法');return}
+  if(typeof v==='boolean')return
+  if(!v||typeof v!=='object'||Array.isArray(v))bad('无法识别的表达式')
+  const keys=Object.keys(v)
+  const one=key=>keys.length===1&&keys[0]===key
+  if(Object.hasOwn(v,'stat')){
+   if(keys.length!==2||!Object.hasOwn(v,'of'))bad('stat 需要 of')
+   if(!CUSTOM_STATS.has(v.stat))bad('未知 stat')
+   if(!isCustomRef(v.of,scope))bad('stat 的目标无效')
+   return
+  }
+  if(one('count')){customCount(v.count,scope,fail,depth);return}
+  if(one('var')){
+   if(typeof v.var!=='string'||!scope.locals.has(v.var))bad('未定义的变量 '+String(v.var))
+   return
+  }
+  if(Object.hasOwn(v,'if')){
+   if(keys.length!==3||!Object.hasOwn(v,'then')||!Object.hasOwn(v,'else'))bad('if 需要 if/then/else')
+   customValue(v.if,scope,fail,depth+1);customValue(v.then,scope,fail,depth+1);customValue(v.else,scope,fail,depth+1)
+   return
+  }
+  if(one('not')){customValue(v.not,scope,fail,depth+1);return}
+  for(const k of ['exists','alive']){
+   if(one(k)){if(!isCustomRef(v[k],scope))bad(k+' 的目标无效');return}
+  }
+  for(const k of ['and','or']){
+   if(one(k)){
+    if(!Array.isArray(v[k])||!v[k].length||v[k].length>8)bad(k+' 需要 1–8 个表达式')
+    v[k].forEach(x=>customValue(x,scope,fail,depth+1))
+    return
+   }
+  }
+  for(const k of ['add','sub','mul','div','min','max','lt','lte','gt','gte','eq','ne']){
+   if(one(k)){
+    if(!Array.isArray(v[k])||v[k].length!==2)bad(k+' 需要两个操作数')
+    customValue(v[k][0],scope,fail,depth+1);customValue(v[k][1],scope,fail,depth+1)
+    return
+   }
+  }
+  bad('未知表达式')
+ }
+ function customCount(sel,scope,fail,depth){
+  if(depth>8)fail('自定义路径表达式嵌套过深')
+  if(typeof sel==='string'){
+   if(!CUSTOM_COUNT_SELECTORS.has(sel))fail('自定义路径未知计数范围 '+sel)
+   return
+  }
+  if(!sel||typeof sel!=='object'||Array.isArray(sel))fail('自定义路径 count 参数无效')
+  const keys=Object.keys(sel)
+  if(keys.length<1||keys.length>2||!Object.hasOwn(sel,'from')||keys.some(k=>!['from','where'].includes(k)))fail('自定义路径 count 对象需要 from/where')
+  if(!CUSTOM_UNIT_SELECTORS.has(sel.from))fail('自定义路径 count where 只能用于单位范围')
+  if(sel.where!==undefined){
+   const next={locals:scope.locals,units:new Set(scope.units)}
+   next.units.add('it')
+   customValue(sel.where,next,fail,depth+1)
+  }
+ }
+ function customOp(op,scope,fail,state,depth){
+  if(state.ops++>60)fail('自定义路径指令超过 60 条')
+  if(depth>4)fail('自定义路径嵌套过深')
+  if(!op||typeof op!=='object'||Array.isArray(op)||typeof op.do!=='string')fail('自定义路径指令格式无效')
+  const keys=Object.keys(op),allow=(...ks)=>{for(const k of keys)if(!ks.includes(k))fail('自定义路径指令含未知字段 '+k)}
+  if(op.do==='nop'){allow('do');return}
+  if(op.do==='if'){
+   allow('do','cond','then','else')
+   if(!Object.hasOwn(op,'cond')||!Object.hasOwn(op,'then'))fail('自定义路径 if 缺少 cond 或 then')
+   customValue(op.cond,scope,fail)
+   if(!Array.isArray(op.then))fail('自定义路径 if.then 必须是数组')
+   op.then.forEach(x=>customOp(x,scope,fail,state,depth+1))
+   if(op.else!==undefined){
+    if(!Array.isArray(op.else))fail('自定义路径 if.else 必须是数组')
+    op.else.forEach(x=>customOp(x,scope,fail,state,depth+1))
+   }
+   return
+  }
+  if(op.do==='forEach'){
+   allow('do','from','as','where','body')
+   if(!CUSTOM_UNIT_SELECTORS.has(op.from))fail('自定义路径 forEach.from 必须是单位范围')
+   if(op.as!==undefined&&scope.locals.has(op.as))fail('自定义路径 forEach.as 不能与数字变量重名')
+   const units=new Set(scope.units);units.add('it')
+   if(op.as!==undefined){
+    if(typeof op.as!=='string'||!CUSTOM_NAME.test(op.as)||CUSTOM_RESERVED.has(op.as))fail('自定义路径 forEach.as 变量名无效')
+    units.add(op.as)
+   }
+   const next={locals:scope.locals,units}
+   if(op.where!==undefined)customValue(op.where,next,fail)
+   if(!Array.isArray(op.body))fail('自定义路径 forEach.body 必须是数组')
+   op.body.forEach(x=>customOp(x,next,fail,state,depth+1))
+   return
+  }
+  if(op.do==='repeat'){
+   allow('do','n','body')
+   if(!Object.hasOwn(op,'n'))fail('自定义路径 repeat 缺少 n')
+   customValue(op.n,scope,fail)
+   if(!Array.isArray(op.body))fail('自定义路径 repeat.body 必须是数组')
+   op.body.forEach(x=>customOp(x,scope,fail,state,depth+1))
+   return
+  }
+  if(op.do==='let'||op.do==='add'){
+   allow('do','name','value')
+   if(!Object.hasOwn(op,'name')||!Object.hasOwn(op,'value'))fail('自定义路径 '+op.do+' 缺少 name 或 value')
+   if(typeof op.name!=='string'||!CUSTOM_NAME.test(op.name)||CUSTOM_RESERVED.has(op.name))fail('自定义路径变量名无效')
+   if(scope.units.has(op.name))fail('自定义路径变量名不能与循环变量重名')
+   customValue(op.value,scope,fail)
+   scope.locals.add(op.name)
+   return
+  }
+  if(op.do==='delay'){
+   allow('do','at','body')
+   if(!['end','nextStart'].includes(op.at))fail('自定义路径 delay.at 只能是 end 或 nextStart')
+   if(!Array.isArray(op.body))fail('自定义路径 delay.body 必须是数组')
+   op.body.forEach(x=>customOp(x,scope,fail,state,depth+1))
+   return
+  }
+  if(op.do==='destroy'){
+   allow('do','to')
+   if(!isCustomRef(op.to,scope))fail('自定义路径 destroy 需要有效的 to 目标')
+   return
+  }
+  if(op.do==='custom'||Object.hasOwn(arrival,op.do)||!Object.hasOwn(actions,op.do))fail('自定义路径包含不可用的动作 '+op.do)
+  allow('do','n','to','token')
+  if(customActionNeedsTarget(op.do)&&!isCustomRef(op.to,scope))fail('自定义路径动作 '+op.do+' 需要有效的 to 目标')
+  if(String(actions[op.do]).includes('{n}')&&op.n!==undefined)customValue(op.n,scope,fail)
+  if(op.do==='summon'&&(typeof op.token!=='string'||!op.token||!DB.tokens?.some(t=>t.key===op.token)))fail('自定义路径 summon 需要有效的召唤物 token')
+ }
+ function checkCustomRow(row,fail){
+  if(typeof row.label!=='string'||!row.label.trim()||row.label.length>120||/[<>&"'\n\r{}]/.test(row.label))fail('自定义路径需要 1–120 字的有效效果描述')
+  if(!Array.isArray(row.custom)||!row.custom.length)fail('自定义路径需要至少一条指令')
+  const scope={locals:new Set(['n']),units:new Set()},state={ops:0}
+  row.custom.forEach(op=>customOp(op,scope,fail,state,0))
+  return row
+ }
+ function validateCustomRow(row){
+  return checkCustomRow(row,msg=>{throw Error('自定义路径 · '+msg)})
+ }
+ function customProgramUsesTarget(program){
+  if(typeof program==='string')return program==='target'
+  if(!program||typeof program!=='object')return false
+  return Array.isArray(program)?program.some(customProgramUsesTarget):Object.values(program).some(customProgramUsesTarget)
  }
  const limit=key=>['里程','生命','攻击','加冕攻击'].includes(key)?30:key==='推演'?5:10
  const min=key=>['里程','冷却','次数','推演','连携'].includes(key)?1:0
@@ -147,6 +302,7 @@
   if(!Array.isArray(c.effects)||c.effects.length>6)fail('最多添加 6 条效果')
   for(const row of c.effects){
    if(!row||!allowed(c).includes(row.when)||!Object.hasOwn(actions,row.action))fail('无法使用该触发时机或动作')
+   if(row.action==='custom')checkCustomRow(row,fail)
    if(Object.hasOwn(arrival,row.action)){
     if(row.when!=='play'||c.type!=='随')fail('此效果只能用于随从登场')
     if(['betray','swallow'].includes(row.action)&&(c.target!=='enemy'||row.target!=='chosen'))fail('这个登场效果需要指定一个敌方随从')
@@ -234,17 +390,24 @@
   const extra=[]
   let previous
   for(const row of c.effects){
-   let desc=actions[row.action].replaceAll('{n}',row.n)
-   const name={self:'自身',ownHero:'己方英雄',enemyHero:'敌方英雄',random:'一个随机角色',randomMinion:'一个随机随从',randomEnemy:'一个随机敌方角色',randomEnemyMinion:'一个随机敌方随从',randomAlly:'一个随机友方角色',randomAllyMinion:'一个随机友方随从',attack:'攻击目标'}[row.target]
+   const custom=row.action==='custom'
+   let desc=custom?(row.label||'自定义效果'):actions[row.action].replaceAll('{n}',row.n)
+   if(custom){
+    const own=row.when==='play'?(c.type==='随'?'登场':'施放'):triggers[row.when]
+    for(const prefix of [own,triggers[row.when],'登场','施放']){
+     if(prefix&&(desc.startsWith(prefix+'：')||desc.startsWith(prefix+':'))){desc=desc.slice(prefix.length+1);break}
+    }
+   }
+   const name=custom?null:{self:'自身',ownHero:'己方英雄',enemyHero:'敌方英雄',random:'一个随机角色',randomMinion:'一个随机随从',randomEnemy:'一个随机敌方角色',randomEnemyMinion:'一个随机敌方随从',randomAlly:'一个随机友方角色',randomAllyMinion:'一个随机友方随从',attack:'攻击目标'}[row.target]
    if(name)desc=desc.replace('目标',name)
-   else if(needsAim(row)&&targets[playMode(c)])desc=desc.replace('目标',targets[playMode(c)])
+   else if(!custom&&needsAim(row)&&targets[playMode(c)])desc=desc.replace('目标',targets[playMode(c)])
    if(c.type==='法'){
     const statPair=previous?.action==='attackUp'&&row.action==='healthUp'&&row.when==='play'&&previous.when==='play'&&row.target===previous.target&&c.target==='ally'
     if(statPair)extra[extra.length-1]='施放：使一个友方随从获得 +'+previous.n+'/+'+row.n+'。'
     else if(row.when==='play'){
      extra.push('施放：'+desc.replace('目标',targets[c.target]||'目标')+'。')
     }
-    else extra.push('施放：赋予该随从「'+triggers[row.when]+'：'+desc.replace('目标','自身')+'」。')
+    else extra.push('施放：赋予该随从「'+triggers[row.when]+'：'+(custom?desc:desc.replace('目标','自身'))+'」。')
    }else if(previous?.when===row.when){
     extra[extra.length-1]=extra.at(-1).slice(0,-1)+'，然后'+desc+'。'
    }else{
@@ -262,5 +425,5 @@
   DB.cards=[]
   for(const c of list)DB.cards[c.id]=render(c)
  }
- globalThis.Forge={passives,aeonActions,aeonText,randomModes,playMode,keywords,skills,createCard,parseEffects,applyEffects,clone,actions,arrival,triggers,allowed,limit,min,validate,validateCard,install,render,targetLabels:targets,targetList,rowTargetList,needsAim,minionOnly,rawURL,editURL:address+'/edit/main/cards.json'}
+ globalThis.Forge={passives,aeonActions,aeonText,randomModes,playMode,keywords,skills,createCard,parseEffects,applyEffects,clone,actions,arrival,triggers,allowed,limit,min,validate,validateCard,validateCustomRow,customProgramUsesTarget,install,render,targetLabels:targets,targetList,rowTargetList,needsAim,minionOnly,rawURL,editURL:address+'/edit/main/cards.json'}
 })();

@@ -237,6 +237,8 @@ async function loadForgeRuntime() {
     !forge ||
     typeof forge.allowed !== "function" ||
     typeof forge.validateCard !== "function" ||
+    typeof forge.validateCustomRow !== "function" ||
+    typeof forge.customProgramUsesTarget !== "function" ||
     !Array.isArray(forge.targetList) ||
     !Array.isArray(forge.minionOnly) ||
     typeof forge.playMode !== "function"
