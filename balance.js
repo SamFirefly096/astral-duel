@@ -63,7 +63,7 @@
   const rows=(c.effects||[]).map((e,i)=>({e,i,value:effectValue(e)})).filter(x=>x.value>0).sort((a,b)=>b.value-a.value)
   if(rows.length){
    const {e,i}=rows[0]
-   const label=Forge.triggers[e.when]+'·'+Forge.actions[e.action].replaceAll('{n}',e.n)
+   const label=(e.when==='play'&&c.type==='法'?'施放':Forge.triggers[e.when])+'·'+Forge.actions[e.action].replaceAll('{n}',e.n)
    if(strong){
     if(e.n>1)tips.push('或效果 #'+(i+1)+'（'+label+'）：'+e.n+' → '+(e.n-1))
     else tips.push('或移除效果 #'+(i+1)+'（'+label+'）')

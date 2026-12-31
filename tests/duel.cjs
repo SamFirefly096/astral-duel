@@ -3,6 +3,7 @@ require('../rules.js')
 require('../model.js')
 Forge.install(require('../cards.json'))
 require('../engine.js')
+require('../balance.js')
 const {Duel,validate,pool,mode,fillDeck,pick}=Rail
 const {cards,decks,powers,tokens}=DB
 let seed=4729
@@ -434,6 +435,9 @@ for(const path of paths){
    assert(g.logs.some(line=>line.includes('锋镝 · 施放 · 抽取 1 张牌')))
    assert(!g.logs.some(line=>line.includes('锋镝 · 登场')))
    assert.throws(()=>Forge.parseEffects(cards[137],'缺少冒号'),/例如「施放：/)
+   const tips=balanceSuggestions([cards[137]])[0].tips.join('；')
+   assert(tips.includes('施放·'))
+   assert(!tips.includes('登场·'))
   }
   // Rendering uses the label, and validation rejects unsafe/invalid programs.
   {
