@@ -4,7 +4,7 @@ const {cards:C,powers} = DB
 const pool = C.slice(1).filter(c=>c&&!c.deleted)
 const native = x=>C[x?.id]?.native===false?0:x?.id
 const val = x=>C[x.id].params
-const token = (id,name,type,text,kw='') => C[id]={id,name,type,text,kw,cost:0,atk:1,hp:1,path:'开拓',rarity:'普通',set:'衍生牌',extra:0}
+const token = (id,name,type,text,kw='') => C[id]={id,name,type,text,kw,cost:0,atk:1,hp:1,path:'中立',rarity:'普通',set:'衍生牌',extra:0}
 for(const t of DB.tokens||[])C[t.id]={...t,field:t.field||'无',uses:0,extra:0,boost:'',params:t.params||{},native:false,effects:t.effects||[]}
 token(107,'后手补给','法','仅在本回合获得 1 点战技点。')
 token(108,'虫群','随','虫群。','虫群')
@@ -26,7 +26,7 @@ const sortDeck = arr=>arr.sort((a,b)=>C[a].cost-C[b].cost||a-b)
 const classCount = d=>d.cards.filter(id=>C[id].path===d.path).length
 function validate(d) {
  if(!d || !powers[d.path] || !Array.isArray(d.cards) || d.cards.length!==30) return '请组满 30 张牌'
- if(d.cards.some(id=>!pool.includes(C[id])||![d.path,'开拓'].includes(C[id].path)))return '只能加入本命途和开拓牌'
+ if(d.cards.some(id=>!pool.includes(C[id])||![d.path,'中立'].includes(C[id].path)))return '只能加入本命途和中立牌'
  if(d.cards.some(id=>count(d.cards,id)>maxCopies(id)))return '同名牌超出上限'
  if(!d.free && classCount(d)!==15)return '经典构筑需要 15 张职业牌和 15 张中立牌'
  return ''
@@ -46,7 +46,7 @@ function playableDeck(d){
 function fillDeck(d) {
  const list=d.cards
  const available = path=>shuffle(pool.filter(c=>c.path===path).flatMap(c=>Array(Math.max(0,maxCopies(c.id)-count(list,c.id))).fill(c.id)))
- const own=available(d.path),basic=available('开拓')
+ const own=available(d.path),basic=available('中立')
  const n=Math.min(30-list.length,Math.max(0,15-classCount(d)))
  list.push(...own.splice(0,n))
  list.push(...basic.slice(0,30-list.length))

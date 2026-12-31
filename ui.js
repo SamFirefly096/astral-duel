@@ -69,6 +69,7 @@ const classicReady=p=>pool.filter(c=>c.path===p).reduce((n,c)=>n+maxCopies(c.id)
 let selected=Math.min(read('selected',0),decks().length-1),enemy=-1,settings=read('settings',{audio:true,fast:false,motion:true})
 let screen='home',timer,g,opponent,off=[],intent=null,sorting=null,answer=null,finished=false
 let edit=null,filters={},popupReturn=null
+const allTraits=()=>[...new Set(pool.flatMap(c=>Forge.traits(c.traits)))].sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}))
 let ac,toastTimer,aiBusy=false,aiAbort=null
 function toast(s){
  clearTimeout(toastTimer);$('#toast').textContent=s;$('#toast').classList.add('show')
@@ -125,7 +126,7 @@ function history(){
  dialog('对战记录','<p class="muted">最近 '+records.length+' 局　·　胜利 '+wins+' 局</p><div class="list">'+(records.map(r=>'<div class="item"><b class="'+(r.result?'':'yellow')+'">'+['胜利','战败','平局'][r.result]+'</b><span>'+esc(r.d)+'　vs　'+esc(r.e)+'</span><small>'+r.round+' 回合</small></div>').join('')||'<p>还没有记录，开启你的第一局吧。</p>')+'</div>')
 }
 function help(){
- dialog('对战规则','<div class="article"><h3>赢得对决</h3><p>双方英雄各有 30 点生命。先将对方英雄生命降至 0 即可获胜。先手抓 3 张，后手抓 4 张并在换牌后获得「后手补给」。每回合抽 1 张，战技点上限增加 1 并回满，最多 10 点。空牌库继续抽牌会受到从 1 递增的疲劳伤害。</p><h3>出牌与攻击</h3><p>点手牌查看完整效果并打出，也可以直接将牌拖上场。点亮边随从，再点高亮目标攻击。普通随从登场时不能攻击，双方随从交战会同时对彼此造成伤害。点击英雄查看回响，点回响按钮发动。长按随从查看详情。</p><p>手牌上限 10 张，每方的随从、普通战场和特殊战场共用 7 个位置。普通战场可放多个，特殊战场不可摧毁，每方限一个，新特殊战场可以替换旧的。英雄左侧的被动技能不占位置，每方限一个，新被动替换旧被动。光锥按法术结算。对同一随从施放的增益可以叠加，离场时移除。没有有效目标仍可打出随从，跳过需要目标的登场效果。</p><h3>卡组与命途</h3><p>经典模式需要 15 张职业牌与 15 张开拓牌。自由模式保留单命途与 30 张限制，允许自选比例。同名最多 2 张，传说限 1 张。各命途仅通过回响提供技能。</p><h3>关键词</h3>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'</b>　'+esc(v)+'</p>').join('')+'</div>','wide')
+ dialog('对战规则','<div class="article"><h3>赢得对决</h3><p>双方英雄各有 30 点生命。先将对方英雄生命降至 0 即可获胜。先手抓 3 张，后手抓 4 张并在换牌后获得「后手补给」。每回合抽 1 张，战技点上限增加 1 并回满，最多 10 点。空牌库继续抽牌会受到从 1 递增的疲劳伤害。</p><h3>出牌与攻击</h3><p>点手牌查看完整效果并打出，也可以直接将牌拖上场。点亮边随从，再点高亮目标攻击。普通随从登场时不能攻击，双方随从交战会同时对彼此造成伤害。点击英雄查看回响，点回响按钮发动。长按随从查看详情。</p><p>手牌上限 10 张，每方的随从、普通战场和特殊战场共用 7 个位置。普通战场可放多个，特殊战场不可摧毁，每方限一个，新特殊战场可以替换旧的。英雄左侧的被动技能不占位置，每方限一个，新被动替换旧被动。光锥按法术结算。对同一随从施放的增益可以叠加，离场时移除。没有有效目标仍可打出随从，跳过需要目标的登场效果。</p><h3>卡组与命途</h3><p>经典模式需要 15 张职业牌与 15 张中立牌。自由模式保留单命途与 30 张限制，允许自选比例。同名最多 2 张，传说限 1 张。各命途仅通过回响提供技能。</p><h3>关键词</h3>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'</b>　'+esc(v)+'</p>').join('')+'</div>','wide')
 }
 
 
@@ -141,6 +142,7 @@ function applyCard(raw){
  validateCard(raw,baseOf(raw.id))
  const value=clone(raw)
  value.kw=Forge.keywords(value.kw).join('；')
+ if(value.traits!=null)value.traits=[...new Set(Forge.traits(value.traits))].join('；')
  if(!value.native)value.text=render(value).text
  if(idx<0){
   DB.source.push(value)
@@ -152,6 +154,7 @@ function applyCard(raw){
  const card=C[value.id],at=pool.indexOf(card)
  if(value.deleted&&at>=0)pool.splice(at,1)
  if(!value.deleted&&at<0)pool.push(card)
+ if(value.id<10001){const record=catalog.find(d=>d.id===value.id);if(record)record.traits=value.traits}
 }
 function persistPool(){
  try{localStorage.setItem('astral.edits.v1',JSON.stringify(getVersions()));return true}
@@ -159,11 +162,13 @@ function persistPool(){
 }
 function restoreDrafts(){
  try{
-  const changes=read('edits.v1',[])
+  const raw=read('edits.v1',[])
+  const changes=raw.map(Forge.migrateCard),migrated=JSON.stringify(changes)!==JSON.stringify(raw)
   const staged=clone(original)
   for(const item of changes){const idx=staged.findIndex(c=>c.id===item.id);if(idx<0)staged.push(item);else staged[idx]=item}
   Forge.validate(staged,original)
   changes.forEach(applyCard)
+  if(migrated)persistPool()
  }catch{toast('本地卡牌与当前版本不兼容，已使用原牌库')}
 }
 function draftBadgeText(){
@@ -193,6 +198,7 @@ function draftSummary(card){
  if(JSON.stringify(base.aeonSkills)!==JSON.stringify(card.aeonSkills))tags.push('星神技能')
  if(JSON.stringify(base.params)!==JSON.stringify(card.params))tags.push('参数')
  if(JSON.stringify(base.kw)!==JSON.stringify(card.kw))tags.push('关键词')
+ if((base.traits||'')!==(card.traits||''))tags.push('特性')
  if((base.target||'')!==(card.target||''))tags.push('打出目标')
  if(base.native!==card.native)tags.push('原有效果开关')
  return tags.join('；')||(JSON.stringify(base)===JSON.stringify(card)?'已修改':'其他字段')
@@ -273,18 +279,18 @@ for(const id of [107,108,109,110]){
 const sourceOf=c=>catalog.find(d=>d.key===(c.sourceKey||c.key))||
  (c.id>=10001&&c.tags?catalog.find(d=>d.kind==='角色'&&c.tags.split('、')[0]===d.name):null)
 const cardLinks=d=>DB.source.filter(c=>sourceOf(c)?.id===d.id||c.effects.some(r=>r.token===d.key))
-const starFilters={kind:'',version:'',group:'',path:'',element:'',rank:'',q:''}
-const starValues=(c,k)=>k==='element'?(c.element||'').split(/[,，、]\s*/).filter(Boolean):[c[k]].filter(Boolean)
+const starFilters={kind:'',version:'',group:'',path:'',trait:'',element:'',rank:'',q:''}
+const starValues=(c,k)=>k==='element'?(c.element||'').split(/[,，、]\s*/).filter(Boolean):k==='trait'?Forge.traits(c.traits):[c[k]].filter(Boolean)
 function starDatabase(){
- const selects=Object.entries({kind:'分类',version:'版本',group:'派系',path:'命途',element:'属性',rank:'敌人等级'}).map(([k,label])=>{
+ const selects=Object.entries({kind:'分类',version:'版本',group:'派系',path:'命途',trait:'特性',element:'属性',rank:'敌人等级'}).map(([k,label])=>{
   const options=[...new Set(catalog.flatMap(c=>starValues(c,k)))].sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}))
   return '<select aria-label="'+label+'" data-star="'+k+'"><option value="">'+label+'</option>'+options.map(v=>'<option '+(starFilters[k]===v?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select>'
  }).join('')
- dialog('星穹数据库','<div class="star-tools"><input type="search" id="starSearch" placeholder="名称、技能、弱点、编号" value="'+esc(starFilters.q)+'">'+selects+btn('resetStars','重置','plain')+'<small id="starCount"></small></div><div class="article list" id="starsList"></div>','wide star-browser')
+ dialog('星穹数据库','<div class="star-tools"><input type="search" id="starSearch" placeholder="名称、特性、技能、弱点、编号" value="'+esc(starFilters.q)+'">'+selects+btn('resetStars','重置','plain')+'<small id="starCount"></small></div><div class="article list" id="starsList"></div>','wide star-browser')
  const input=$('#starSearch')
  const redraw=()=>{
   const terms=starFilters.q.trim().toLowerCase().split(/\s+/)
-  const matches=catalog.filter(c=>Object.entries(starFilters).every(([k,v])=>!v||k==='q'||starValues(c,k).includes(v))&&terms.every(q=>[c.name,c.id,c.key,c.path,c.group,c.version,c.kind,c.element,c.weak,c.rank,c.owner?.name,c.lore,c.tags,DB.profiles?.[c.key]].join(' ').toLowerCase().includes(q)))
+  const matches=catalog.filter(c=>Object.entries(starFilters).every(([k,v])=>!v||k==='q'||starValues(c,k).includes(v))&&terms.every(q=>[c.name,c.id,c.key,c.path,c.group,c.version,c.kind,c.element,c.weak,c.rank,c.owner?.name,c.lore,c.tags,c.traits,DB.profiles?.[c.key]].join(' ').toLowerCase().includes(q)))
   $('#starCount').textContent=matches.length+' 条'
   $('#starsList').innerHTML=matches.map(c=>'<div class="item"><b>'+esc(c.name)+'<small>'+esc([c.kind,c.version,c.group,c.path,c.owner?.name].filter(Boolean).join(' · '))+'</small></b>'+btn('skills:'+c.id,c.kind==='角色'?'查看技能':'查看资料','plain')+btn('newCard:'+c.id,'据此创建新卡','plain')+'</div>').join('')||'没有匹配的资料'
  }
@@ -299,7 +305,7 @@ function skillList(id){
  const intro=DB.profiles?.[c.key]
  const links=cardLinks(c).map(v=>btn((v.deleted?'restorePrompt:':'view:')+v.id,esc(v.name)+(v.deleted?' · 已删除':' · #'+v.id),'plain')).join('')
  const related=catalog.filter(d=>d.owner?.id===id||c.owner?.id===d.id).map(d=>btn('skills:'+d.id,esc(d.name)+' · '+d.kind,'plain')).join('')
- const meta=[c.kind,c.version,c.path,c.group,c.element,c.rank,c.weak&&'弱点 '+c.weak,c.kind==='衍生物'&&c.type==='随'&&c.atk+'/'+c.hp].filter(Boolean).join(' · ')
+ const meta=[c.kind,c.version,c.path,c.group,c.element,c.rank,c.weak&&'弱点 '+c.weak,c.traits&&'特性 '+c.traits,c.kind==='衍生物'&&c.type==='随'&&c.atk+'/'+c.hp].filter(Boolean).join(' · ')
  dialog(esc(c.name),'<div class="article"><p>'+esc(meta)+'</p>'+(intro?'<h3>角色介绍</h3><p class="profile">'+esc(intro)+'</p>':'')+'<h3>关联卡牌</h3><div class="db-ops">'+(links||'尚未制卡')+'</div>'+(related?'<h3>相关资料</h3><div class="db-ops">'+related+'</div>':'')+(list||'<p>'+esc(c.lore||c.text||'暂无技能说明')+'</p>')+'</div><div class="actions">'+btn('returnStars','返回检索','plain')+gold('newCard:'+id,'据此创建新卡')+'</div>','wide')
 }
 function sourceButtons(c){
@@ -329,7 +335,7 @@ function openEditor(id,scroll=0){
  const aeon=d.type!=='随'?'':'<label class="native-toggle"><input type="checkbox" data-key="isAeon" '+(d.aeonSkills?'checked':'')+'>星神随从 · 四个主动技能</label>'+
  (d.aeonSkills||[]).map((s,i)=>'<div class="aeon-edit"><input data-key="aeon.'+i+'.name" maxlength="16" value="'+esc(s.name)+'">'+choose('aeon.'+i+'.action',Forge.aeonActions,s.action)+(Forge.aeonActions[s.action].includes('{n}')?num('','aeon.'+i+'.n',s.n,10,1):'')+'</div>').join('')
  const identity=creating?'<div class="numbers"><label>卡名<input data-key="name" maxlength="60" value="'+esc(d.name)+'"></label><label>版本<input data-key="version" maxlength="24" value="'+esc(d.version)+'"></label>'+
-  [['path','命途',[...paths,'开拓']],['type','类型',['随','法','战']],['rarity','稀有度',['普通','精良','稀有','传说']]].map(([k,title,ls])=>'<label>'+title+choose(k,Object.fromEntries(ls.map(v=>[v,k==='type'?types[v]:v])),d[k])+'</label>').join('')+'</div><p class="muted">初始效果仅作参考，请核对左侧估值和目标后再提交。'+esc(d.tags)+'</p>'+(d.lore?'<details><summary>原始资料</summary><p>'+esc(d.lore)+'</p></details>':''):''
+  [['path','命途',[...paths,'中立']],['type','类型',['随','法','战']],['rarity','稀有度',['普通','精良','稀有','传说']]].map(([k,title,ls])=>'<label>'+title+choose(k,Object.fromEntries(ls.map(v=>[v,k==='type'?types[v]:v])),d[k])+'</label>').join('')+'</div><p class="muted">初始效果仅作参考，请核对左侧估值和目标后再提交。'+esc(d.tags)+'</p>'+(d.lore?'<details><summary>原始资料</summary><p>'+esc(d.lore)+'</p></details>':''):''
  const body='<div class="editor-body"><div id="editorPreview"></div><div class="edit-form"><h3>'+esc(d.name)+'　<small>'+d.key+'</small></h3>'+identity+'<div class="numbers">'+
  num('费用','cost',d.cost)+(d.type==='随'?num('攻击','atk',d.atk,30)+num('生命','hp',d.hp,30,1):'')+
  (d.type==='战'?'<label>战场类型 '+choose('field',{普通:'普通 · 可同时存在多个',特殊:'特殊 · 每方限一个，不可摧毁'},d.field)+'</label>':'')+
@@ -337,6 +343,7 @@ function openEditor(id,scroll=0){
  (d.id<=106?'<label class="native-toggle"><input type="checkbox" data-key="native" '+(d.native?'checked':'')+'>保留原有效果</label>':'')+
  (Object.keys(d.params).length?'<div class="numbers">'+Object.entries(d.params).map(([k,v])=>num(k,'params.'+k,v,Forge.limit(k),Forge.min(k))).join('')+'</div>':'<p class="muted">下方动作按顺序结算。选择「赋予己方英雄被动」可替换已有被动。选择友方随从的法术可赋予持续能力。</p>')+
  (!d.native?'<label>打出目标 '+choose('target',targets,d.target||'')+'</label>':'')+
+ '<label class="text-label">特性（自定义，用；分隔）<input data-key="traits" maxlength="600" value="'+esc(d.traits||'')+'" placeholder="例如：巡海游侠；星核猎手"></label>'+
  (!d.native?'<details><summary>用文字生成效果</summary><p class="muted">每行一条，支持冰冻、感电、风化、伤害、抽牌等。未指定目标时，指向效果会在登场后等待点选。解析会替换下方动作，请先核对预览。</p><label class="text-label">效果文字<textarea id="effectInput" rows="3" maxlength="600" placeholder="'+(d.type==='法'?'施放：对一个敌方随从造成1点伤害。':'登场：对一个敌方随从造成1点伤害。')+'">'+esc(unparsed)+'</textarea></label><div class="parse-actions">'+btn('parseEffects','解析并预览','plain')+btn('aiParseEffects','AI 解析','gold')+'</div><p class="muted">AI 解析：调用 DeepSeek API 把自然语言转换成动作；现有动作无法表达的会生成「自定义路径」。同样先替换下方动作并预览，不会自动保存。</p><p id="parseStatus" class="muted" role="status" aria-live="polite"></p><p id="parseError" class="danger" role="alert"></p></details>':'')+
  '<div class="effect-head"><h3>自定义效果</h3><div class="effect-tools">'+btn('extraEffect',ic('add')+'添加','plain',d.effects.length>=6?'disabled':'')+btn('extraCustom','自定义路径','plain',d.effects.length>=6?'disabled':'')+'</div></div>'+rows+aeon+
  '<p class="muted" id="previewText"></p>'+
@@ -496,7 +503,8 @@ function databaseDialog(){
  }
 }
 function stageFile(text,source){
- const next=Forge.validate(JSON.parse(text.replace(/^\uFEFF/,'')),original)
+ const parsed=JSON.parse(text.replace(/^\uFEFF/,''))
+ const next=Forge.validate(Array.isArray(parsed)?parsed.map(Forge.migrateCard):parsed,original)
  const n=next.filter((c,i)=>JSON.stringify(c)!==JSON.stringify(DB.source[i])).length+Math.max(0,DB.source.length-next.length)
  if(!n){toast('已是相同版本');return}
  stagedCards=next
@@ -669,7 +677,7 @@ function card(id,cost=C[id].cost,d=C[id]){
 function detail(id,actions='',more='',cost){
  const d=C[id]
  const keys=Object.keys(keywords).filter(k=>d.kw?.includes(k)||['冰冻','感电','风化'].includes(k)&&d.text.includes(k))
- const meta=[d.path,types[d.type]+'牌',d.rarity,d.version?'星铁 '+d.version:'',d.set].filter(Boolean).join('　·　')
+ const meta=[d.path,types[d.type]+'牌',d.rarity,d.version?'星铁 '+d.version:'',d.set,d.traits?'特性 '+d.traits:''].filter(Boolean).join('　·　')
  const lore=d.lore?'<details class="lore"><summary>星穹铁道原技能</summary><p>'+esc(d.lore).replaceAll('\n','<br>')+'</p></details>':''
  dialog('', '<div class="detail"><div class="large-card">'+card(id,cost)+'</div><div class="info"><h2>'+d.name+'</h2><small>'+meta+'</small><p>'+esc(d.text).replaceAll('\n','<br>')+'</p>'+(d.aeonSkills||[]).map(s=>'<p><b class="yellow">'+esc(s.name)+'</b>　'+Forge.aeonText(s)+'</p>').join('')+lore+(d.extra?'<p class="yellow">爆能强化（+'+d.extra+'）　'+esc(d.boost)+'</p>':'')+more+(keys.length?'<div class="definitions">'+keys.map(k=>'<p><b>'+k+'</b>　'+keywords[k]+'</p>').join('')+'</div>':'')+'</div></div>'+(actions?'<div class="actions">'+actions+'</div>':''),'wide inspect')
 }
@@ -682,17 +690,23 @@ function newDeck(){
 }
 function library(d=null,idx=-1){
  screen='library';modal.innerHTML='';app.className='library'
- edit=d?{...d,cards:[...d.cards],idx}:null;filters={q:'',path:'',type:'',cost:'',rarity:''}
+ edit=d?{...d,cards:[...d.cards],idx}:null;filters={q:'',path:'',type:'',cost:'',rarity:'',trait:''}
  const dropdown=(key,title,ls)=>'<select aria-label="'+title+'" data-f="'+key+'"><option value="">'+title+'</option>'+ls.map(v=>'<option>'+v+'</option>').join('')+'</select>'
  const versions=[...new Set(pool.map(c=>c.version).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))
- app.innerHTML='<header>'+icon('back','back','返回大厅')+(edit?'<h2>构筑卡组</h2>':btn('stars','星穹数据库','plain db-button')+btn('newCard','＋新卡','plain db-button'))+(edit?'':btn('data',ic('deck')+'牌库','plain db-button')+btn('draftBox',draftBadgeText(),'plain db-button','id="draftButton"'))+'<span id="amount"></span><div class="filters"><input id="search" placeholder="搜索卡名 / 关键词" maxlength="30" type="search">'+dropdown('version','版本',versions)+dropdown('path','命途',edit?[edit.path,'开拓']:[...paths,'开拓'])+dropdown('type','类型',Object.values(types))+dropdown('cost','费用',['0','1','2','3','4','5','6+'])+dropdown('rarity','稀有度',['普通','精良','稀有','传说'])+'</div></header><div class="shelves"><div id="grid"></div>'+(edit?'<aside><div class="edit-top"><input id="deckName" value="'+esc(edit.name)+'" placeholder="输入卡组名" maxlength="12">'+btn('format',edit.free?'自由':'经典','plain','id="format"')+'</div><div id="summary"></div><div id="deckList"></div><div class="edit-bottom">'+btn('clear','清空','plain')+btn('fill','补齐','plain')+gold('save','保存')+'</div></aside>':'')+'</div>'
+ app.innerHTML='<header>'+icon('back','back','返回大厅')+(edit?'<h2>构筑卡组</h2>':btn('stars','星穹数据库','plain db-button')+btn('newCard','＋新卡','plain db-button'))+(edit?'':btn('data',ic('deck')+'牌库','plain db-button')+btn('draftBox',draftBadgeText(),'plain db-button','id="draftButton"'))+'<span id="amount"></span><div class="filters"><input id="search" placeholder="搜索卡名 / 特性 / 关键词" maxlength="30" type="search">'+dropdown('version','版本',versions)+dropdown('path','命途',edit?[edit.path,'中立']:[...paths,'中立'])+dropdown('trait','特性',allTraits())+dropdown('type','类型',Object.values(types))+dropdown('cost','费用',['0','1','2','3','4','5','6+'])+dropdown('rarity','稀有度',['普通','精良','稀有','传说'])+'</div></header><div class="shelves"><div id="grid"></div>'+(edit?'<aside><div class="edit-top"><input id="deckName" value="'+esc(edit.name)+'" placeholder="输入卡组名" maxlength="12">'+btn('format',edit.free?'自由':'经典','plain','id="format"')+'</div><div id="summary"></div><div id="deckList"></div><div class="edit-bottom">'+btn('clear','清空','plain')+btn('fill','补齐','plain')+gold('save','保存')+'</div></aside>':'')+'</div>'
  $('#search').oninput=e=>{filters.q=e.target.value.trim().toLowerCase();refresh(true)}
  if(edit)$('#deckName').oninput=e=>edit.name=e.target.value
  document.querySelectorAll('[data-f]').forEach(el=>el.onchange=()=>{filters[el.dataset.f]=el.value;refresh(true)})
  refresh(true)
 }
 function refresh(reset=false){
- const matches=pool.filter(c=>(!edit||[edit.path,'开拓'].includes(c.path))&&(!filters.version||c.version===filters.version)&&(!filters.path||c.path===filters.path)&&(!filters.type||types[c.type]===filters.type)&&(!filters.cost||(filters.cost==='6+'?c.cost>=6:c.cost===+filters.cost))&&(!filters.rarity||filters.rarity===c.rarity)&&[c.name,c.kw,c.text,c.group,c.tags,c.set,c.source,c.version,c.lore].join(' ').toLowerCase().includes(filters.q))
+ const traitSelect=$('[data-f="trait"]')
+ if(traitSelect){
+  const list=allTraits()
+  if(filters.trait&&!list.includes(filters.trait))filters.trait=''
+  traitSelect.innerHTML='<option value="">特性</option>'+list.map(t=>'<option value="'+esc(t)+'"'+(filters.trait===t?' selected':'')+'>'+esc(t)+'</option>').join('')
+ }
+ const matches=pool.filter(c=>(!edit||[edit.path,'中立'].includes(c.path))&&(!filters.version||c.version===filters.version)&&(!filters.path||c.path===filters.path)&&(!filters.trait||Forge.traits(c.traits).includes(filters.trait))&&(!filters.type||types[c.type]===filters.type)&&(!filters.cost||(filters.cost==='6+'?c.cost>=6:c.cost===+filters.cost))&&(!filters.rarity||filters.rarity===c.rarity)&&[c.name,c.kw,c.traits,c.text,c.group,c.tags,c.set,c.source,c.version,c.lore].join(' ').toLowerCase().includes(filters.q))
  $('#amount').textContent=matches.length+' 张'
  const grid=$('#grid')
  grid.innerHTML=sortDeck(matches.map(c=>c.id)).map(id=>'<div class="tile">'+btn('view:'+id,card(id),'tile-face','aria-label="'+C[id].name+'"')+(edit?btn('add:'+id,ic('add')+count(edit.cards,id)+' / '+maxCopies(id),'insert',canAdd(id)?'disabled':''):'')+'</div>').join('')||'<p class="muted">没有符合条件的卡牌</p>'
@@ -701,7 +715,7 @@ function refresh(reset=false){
  if(!edit)return
  const n=classCount(edit),ls=sortDeck(edit.cards)
  $('#format').textContent=edit.free?'自由':'经典'
- $('#summary').innerHTML='<b>'+edit.path+' '+n+'　开拓 '+(ls.length-n)+'</b><strong>'+ls.length+' / 30</strong>'
+ $('#summary').innerHTML='<b>'+edit.path+' '+n+'　中立 '+(ls.length-n)+'</b><strong>'+ls.length+' / 30</strong>'
  $('#deckList').innerHTML=Array.from(new Set(ls)).map(id=>btn('remove:'+id,'<i>'+C[id].cost+'</i>'+art(id)+'<span>'+C[id].name+'</span><b>×'+count(ls,id)+'</b> −','row')).join('')||'<p class="muted">点击左侧卡牌下方的 + 加入卡组，点击这里的牌可移除。</p>'
 }
 function canAdd(id){
@@ -954,7 +968,7 @@ function act(v){
   case 'format':
    if(!classicReady(edit.path))return toast('当前命途的职业牌不足 15 张，只能自由构筑')
    if(edit.free&&Math.max(classCount(edit),edit.cards.length-classCount(edit))>15)return toast('请先将两类牌各减至 15 张以内')
-   edit.free=!edit.free;refresh();toast(edit.free?'自由构筑 · 职业和开拓比例不限':'经典构筑 · 职业与开拓各 15 张');break
+   edit.free=!edit.free;refresh();toast(edit.free?'自由构筑 · 职业和中立比例不限':'经典构筑 · 职业与中立各 15 张');break
   case 'add':if(canAdd(i))return toast(canAdd(i));edit.cards.push(i);close();refresh();break
   case 'remove':edit.cards.splice(edit.cards.indexOf(i),1);refresh();break
   case 'fill':fillDeck(edit);refresh();break

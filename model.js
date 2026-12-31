@@ -46,6 +46,8 @@
   return mode||'character'
  }
  const keywords=s=>s.split(/[；;、]/).map(k=>k.trim()).filter(Boolean)
+ const traitList=s=>String(s??'').split(/[；;、,，\r\n]/).map(k=>k.trim()).filter(Boolean)
+ const migrateCard=card=>card&&card.path==='开拓'?{...card,path:'中立'}:card
  const rowTargetList=[...targetList,'chosen','self','enemyHero','ownHero','randomEnemy','randomEnemyMinion','randomAlly','randomAllyMinion']
  function allowed(c){
   if(c.type==='法')return c.target==='ally'?['play','start','end','attack','damaged','death']:['play']
@@ -221,7 +223,7 @@
    type:skill?'法':'随',path:hero?.path||'毁灭',rarity:hero?.rarity||'普通',cost:skill?2:3,
    atk:skill?0:3,hp:skill?0:3,group:hero?.group||'自制',set:'自制卡牌',source:'命途工坊',
    tags:hero?[hero.name,skill?.kind].filter(Boolean).join('、'):'',lore:skill?'【'+skill.kind+'】'+skill.name+'：'+source:hero?.lore||'',
-   kw:'',text:'',extra:0,boost:'',field:'无',uses:0,params:{},native:false,target:'',effects:[{when:'play',action:'draw',n:1}]}
+   kw:'',traits:'',text:'',extra:0,boost:'',field:'无',uses:0,params:{},native:false,target:'',effects:[{when:'play',action:'draw',n:1}]}
   if(hero){
    card.sourceKey=hero.key
    if(skill)card.sourceSkill=skill.name
@@ -255,15 +257,20 @@
   const fail=s=>{throw Error('第 '+(c?.id||'?')+' 张牌 · '+s)}
   const int=(n,a,b,label)=>{if(!Number.isInteger(n)||n<a||n>b)fail(label+' 应为 '+a+' 至 '+b+' 的整数')}
   if(!c||!Number.isInteger(c.id)||!['随','法','战'].includes(c.type)||typeof c.native!=='boolean')fail('卡牌格式不正确')
-  for(const k of ['name','key','path','type','kw','text','boost','set','rarity','field','source','group','tags']){
+  for(const k of ['name','key','path','type','kw','traits','text','boost','set','rarity','field','source','group','tags']){
    const v=c[k]
-   if(v==null&&['source','group','tags'].includes(k))continue
+   if(v==null&&['source','group','tags','traits'].includes(k))continue
    if(typeof v!=='string'||v.length>600||/[<>&"']/.test(v))fail(k+' 内容无效')
   }
   for(const k of ['lore','version','element','weak','rank']){
    const v=c[k]
    if(v==null)continue
    if(typeof v!=='string'||v.length>2000||/[<>&"']/.test(v))fail(k+' 内容无效')
+  }
+  if(c.traits){
+   const list=traitList(c.traits)
+   if(list.length>16)fail('特性不能超过 16 个')
+   if(list.some(t=>t.length>24))fail('单个特性不能超过 24 字')
   }
   if(c.aeonSkills!==undefined){
    const list=c.aeonSkills
@@ -281,7 +288,7 @@
   if(c.id>=10001){
    if(c.id>99999||c.key!=='custom-'+c.id||c.native||!['随','法','战'].includes(c.type))fail('自制牌编号或类型不合法')
    if(!c.name.trim()||c.name.length>60||!c.version?.trim()||c.version.length>24)fail('请填写名称和版本')
-   if(![...Object.keys(DB.powers),'开拓'].includes(c.path)||!['普通','精良','稀有','传说'].includes(c.rarity))fail('命途或稀有度不合法')
+   if(![...Object.keys(DB.powers),'中立'].includes(c.path)||!['普通','精良','稀有','传说'].includes(c.rarity))fail('命途或稀有度不合法')
   }
   if(base&&['id','key','type','path','name','rarity'].some(k=>c[k]!==base[k]))fail('卡牌身份与版本不匹配')
   if(!c.params||Array.isArray(c.params)||typeof c.params!=='object')fail('缺少参数')
@@ -420,10 +427,11 @@
   return {...c,kw,text:[c.native?fmt(c.text):kw,c.type==="战"&&c.field==="特殊"?"特殊战场：不可摧毁，每方限一个。":"",c.aeonSkills?"星神：每回合可用两项技能，四项各用一次，从下个己方回合起可攻击。":"",...extra.map(compact)].filter(Boolean).join('\n'),uses:c.native?(c.params.次数||0):0,extra:c.native?c.extra:0,boost:c.native?fmt(c.boost):''}
  }
  function install(list){
+  if(Array.isArray(list))list=list.map(migrateCard)
   validate(list)
   DB.source=clone(list)
   DB.cards=[]
   for(const c of list)DB.cards[c.id]=render(c)
  }
- globalThis.Forge={passives,aeonActions,aeonText,randomModes,playMode,keywords,skills,createCard,parseEffects,applyEffects,clone,actions,arrival,triggers,allowed,limit,min,validate,validateCard,validateCustomRow,customProgramUsesTarget,install,render,targetLabels:targets,targetList,rowTargetList,needsAim,minionOnly,rawURL,editURL:address+'/edit/main/cards.json'}
+ globalThis.Forge={passives,aeonActions,aeonText,randomModes,playMode,keywords,traits:traitList,migrateCard,skills,createCard,parseEffects,applyEffects,clone,actions,arrival,triggers,allowed,limit,min,validate,validateCard,validateCustomRow,customProgramUsesTarget,install,render,targetLabels:targets,targetList,rowTargetList,needsAim,minionOnly,rawURL,editURL:address+'/edit/main/cards.json'}
 })();

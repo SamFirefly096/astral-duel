@@ -23,6 +23,26 @@ const newCards=pool.filter(c=>c.key.startsWith('hsr-'))
 assert(newCards.length>0,'需要星穹铁道新卡')
 assert(newCards.every(c=>c.native===false&&c.version&&c.lore&&c.source==='星铁 '+c.version))
 
+// Neutral enemies are all buildable under the renamed path, and legacy drafts can be migrated.
+assert.equal(DB.source.filter(c=>c.path==='中立').length,303)
+assert.equal(DB.source.filter(c=>c.path==='开拓').length,0)
+assert.equal(Forge.migrateCard({path:'开拓',name:'旧牌'}).path,'中立')
+assert.equal(Forge.migrateCard({path:'毁灭',name:'旧牌'}).path,'毁灭')
+// Custom traits: split, validate and create with a neutral path.
+assert.deepEqual(Forge.traits('巡海游侠； 星核猎手, 巡海游侠'),['巡海游侠','星核猎手','巡海游侠'])
+{
+ const sample=cards[121]
+ assert.doesNotThrow(()=>Forge.validateCard({...sample,traits:'巡海游侠；星核猎手'}))
+ assert.throws(()=>Forge.validateCard({...sample,traits:'<script>'}),/traits 内容无效/)
+ assert.throws(()=>Forge.validateCard({...sample,traits:Array(17).fill('x').join('；')}),/特性不能超过 16 个/)
+ assert.throws(()=>Forge.validateCard({...sample,traits:'长'.repeat(25)}),/单个特性不能超过 24 字/)
+ const fresh=Forge.createCard(DB.source,sample)
+ assert.equal(fresh.traits,'')
+ fresh.traits='巡海游侠'
+ fresh.path='中立'
+ assert.doesNotThrow(()=>Forge.validateCard(fresh))
+}
+
 // New cards share the same rule validation and can be appended without changing the base schema.
 {
  const hero=cards[111],skill=Forge.skills(hero)[1]
@@ -57,7 +77,7 @@ assert(pool.every(c=>!('energy' in c)&&c.type!=='装'&&c.effects.every(r=>r.acti
 assert(pool.filter(c=>c.key.startsWith('hsr-lc-')).every(c=>c.type==='法'))
 // Every card can be cast once in an ordinary game.
 for(const c of pool.filter(c=>c.id<10001)){
- const g=fixture(c.path==='开拓'?'智识':c.path)
+ const g=fixture(c.path==='中立'?'智识':c.path)
  const a=unit(g,dummy.id)
  if(!g.opp.board.length)unit(g,dummy.id,g.opp)
  const m=mode(c.id,0)

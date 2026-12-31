@@ -41,7 +41,7 @@ RANK_STATS = {
 }
 RANK_DAMAGE = {"周本BOSS": 5, "剧情BOSS": 4, "模拟宇宙首领": 4, "末日幻影首领": 4, "末日幻影周本": 5,
                "活动首领": 4, "强敌": 3, "模拟宇宙精英": 3, "普通": 2, "模拟宇宙普通": 2, "召唤物": 1}
-PATH_ALL = ["毁灭", "巡猎", "智识", "同谐", "虚无", "存护", "丰饶", "记忆", "欢愉", "开拓"]
+PATH_ALL = ["毁灭", "巡猎", "智识", "同谐", "虚无", "存护", "丰饶", "记忆", "欢愉", "中立"]
 
 
 def clamp(n, a, b):
@@ -199,7 +199,7 @@ def enemy_token(owner_id, name, path, rarity, tokens):
     key = "hsr-t-%s-%s" % (owner_id, hashlib.md5(str(name).encode("utf-8")).hexdigest()[:8])
     if key not in tokens:
         tokens[key] = {
-            "key": key, "name": clean_name(name) or "召唤物", "type": "随", "path": "开拓",
+            "key": key, "name": clean_name(name) or "召唤物", "type": "随", "path": "中立",
             "rarity": "普通", "cost": 0, "atk": 3 if rarity == 5 else 2, "hp": 3 if rarity == 5 else 2,
             "group": "召唤物", "tags": "召唤物", "kw": "", "text": "召唤物。", "extra": 0, "boost": "",
             "field": "无", "uses": 0, "set": "衍生牌", "source": "", "params": {}, "native": False,
@@ -212,7 +212,7 @@ def ensure_token(owner_id, name, path, rarity, tokens):
     key = "hsr-t-%s-%s" % (owner_id, hashlib.md5(str(name).encode("utf-8")).hexdigest()[:8])
     if key not in tokens:
         tokens[key] = {
-            "key": key, "name": clean_name(name) or "召唤物", "type": "随", "path": path if path in PATH_ALL else "开拓",
+            "key": key, "name": clean_name(name) or "召唤物", "type": "随", "path": path if path in PATH_ALL else "中立",
             "rarity": "普通", "cost": 0, "atk": 3 if rarity == 5 else 2, "hp": 3 if rarity == 5 else 2,
             "group": "召唤物", "tags": "召唤物", "kw": "", "text": "召唤物。", "extra": 0, "boost": "",
             "field": "无", "uses": 0, "set": "衍生牌", "source": "", "params": {}, "native": False,
@@ -700,7 +700,7 @@ def build_enemies(conn, wiki_rows, tokens):
         card_name = name
         if name_count[w["name"]] > 1:
             card_name = name + "（" + version + "）"
-        c = base_fields(card_name, "随", "开拓", rarity, cost, atk, hp, w.get("p1") or "无",
+        c = base_fields(card_name, "随", "中立", rarity, cost, atk, hp, w.get("p1") or "无",
                         "、".join(x for x in (w.get("p3"), w.get("p2")) if x))
         c.update({
             "_kind": "enemy", "_version": version, "_sid": str(chosen["id"]), "_order": idx,
@@ -709,7 +709,7 @@ def build_enemies(conn, wiki_rows, tokens):
             "target": "",
             "lore": enemy_lore(skills) or clean_text(chosen.get("description", ""), 1900) or "敌方单位。",
         })
-        rows, target, _ = parse_skill(skill, 5 if rarity == "传说" else 4, "enemy", tokens, "e" + str(chosen["id"]), "开拓", rank)
+        rows, target, _ = parse_skill(skill, 5 if rarity == "传说" else 4, "enemy", tokens, "e" + str(chosen["id"]), "中立", rank)
         c["effects"] = rows[:6]
         c["target"] = target or ""
         if not c["effects"]:
