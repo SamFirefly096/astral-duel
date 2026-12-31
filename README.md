@@ -4,7 +4,7 @@
 
 ## 公网入口
 
-- GitHub Pages（推荐，GitHub 云托管）：<https://samfirefly096.github.io/astral-duel/>。首次使用需在仓库 Settings → Pages → Build and deployment → Source 选择「GitHub Actions」；之后每次 push 到 `main` 由 `.github/workflows/pages.yml` 校验并部署。
+- GitHub Pages（推荐，GitHub 云托管，已启用）：<https://samfirefly096.github.io/astral-duel/>。仓库是公开仓库，公开 Pages 站点免费，不需要 GitHub Enterprise；Settings → Pages 里的「Visibility / GitHub Enterprise 30 天试用」只用于私有 Pages 可见性，可以忽略。当前 Source 为「GitHub Actions」，每次 push 到 `main` 由 `.github/workflows/pages.yml` 校验并部署。
 - 当前服务器回退入口：<https://123.56.96.19:8080/astral-duel/>（免 DSH 登录）。
 
 两个入口都可以对局和本地编辑卡牌；写回 `main` 的方式不同：
@@ -100,7 +100,8 @@
 
 ## GitHub Pages 模式
 
-- 启用：仓库 Settings → Pages → Build and deployment → Source 选择「GitHub Actions」。启用后重新运行 `Deploy GitHub Pages` 工作流；此后 `main` 每次 push 都会触发部署。
+- 当前已启用（Source = GitHub Actions）。若在新仓库/新环境重现：仓库 Settings → Pages → Build and deployment → Source 选择「GitHub Actions」，然后运行 `Deploy GitHub Pages`；此后 `main` 每次 push 都会触发部署。
+- Settings 里的「GitHub Pages Jekyll」「Static HTML」只是建议工作流模板；本项目使用自己的 `.github/workflows/pages.yml`，不需要再选模板。
 - 本地构建 Pages 产物：`node tools/build-site.cjs`，结果在 `_site/`（只含游戏静态文件，已加入 `.gitignore`）。
 - 构建后可用 `node tools/check-site.cjs` 检查入口文件、脚本、资源、牌库一致性，以及 `_site/` 是否只含站点文件。
 - 直接提交：GitHub Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token；Repository access 只选 `SamFirefly096/astral-duel`，Repository permissions 只需 `Contents: Read and write`。把令牌填进页面的「提交到 GitHub」，令牌只存在当前浏览器（可选本标签页记住）。
