@@ -16,15 +16,19 @@ let seed = 20261230
 Math.random = () => ((seed = seed * 16807 % 2147483647) - 1) / 2147483646
 
 const specs = [
-  { name: '裂界压制', path: '毁灭', desc: '低费随从铺场，用战技与终结技压制；毁灭回响每回合补一次伤害。' },
+  { name: '燃血终途', path: '毁灭', desc: '天倾配合刃清场，流萤反复加冕，纳努克终结对局。' },
   { name: '推演阵列', path: '智识', desc: '以回响推演和抽牌调整牌序，逐步建立高阶随从优势。' },
-  { name: '星轨合奏', path: '同谐', desc: '增益与资源循环，把终结技更快推上台面。' },
+  { name: '星轨合奏', path: '同谐', desc: '用法术强化随从，保留手牌应对解场。' },
   { name: '壁垒回响', path: '存护', desc: '护盾与嘲讽稳住场面，靠后期首领反打。' },
 ]
 
 function build(spec) {
   const deck = { name: spec.name, path: spec.path, desc: spec.desc, cards: [], free: false }
-  fillDeck(deck)
+  if (spec.path === '毁灭') {
+    const selected = DB.decks.find(d => d.path === spec.path && d.name === spec.name)
+    if (selected) deck.cards = [...selected.cards]
+  }
+  if (!deck.cards.length) fillDeck(deck)
   const problem = validate(deck)
   if (problem) throw Error(spec.name + ': ' + problem)
   return deck

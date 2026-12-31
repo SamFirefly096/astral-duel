@@ -18,10 +18,10 @@ try{
  for(const r of rows.slice(0,30))console.log((r.delta>0?'+':'' )+r.delta+'  '+r.name+'（'+r.cost+' 费，'+r.label+'）: '+r.tips.join('；'));
  if(rows.length>30)console.log('… 其余 '+(rows.length-30)+' 张'+(write?'已包含在 balance-suggestions.md':'可用 --write 写入 balance-suggestions.md'));
  if(write){
-  const lines=['# 卡牌平衡建议','','由 `tools/suggest.cjs` 按当前估值模型生成。2×战技点+1 为预算；终结技与持续效果按两次触发估算，随机、条件与分支仍需实战复核。','','当前选择 '+chosen.length+' 张；偏强 '+strong+' 张，偏弱 '+weak+' 张，其余 '+Math.max(0,chosen.length-rows.length)+' 张接近预算。','','| 名称 | 类型 | 命途 | 版本 | 费用 | 估值 | 差额 | 参考 | 建议 |','| --- | --- | --- | --- | ---: | ---: | ---: | --- | --- |'];
+  const lines=['# 卡牌平衡建议','','由 `tools/suggest.cjs` 按当前估值模型生成。2×战技点+1 为预算；持续效果按两次触发估算，随机、条件与分支仍需实战复核。','','当前选择 '+chosen.length+' 张；偏强 '+strong+' 张，偏弱 '+weak+' 张，其余 '+Math.max(0,chosen.length-rows.length)+' 张接近预算。','','| 名称 | 类型 | 命途 | 版本 | 费用 | 估值 | 差额 | 参考 | 建议 |','| --- | --- | --- | --- | ---: | ---: | ---: | --- | --- |'];
   for(const r of rows){
    const c=chosen.find(x=>x.id===r.id);
-   lines.push('| '+r.name+' | '+({随:'随从',装:'装备',战:'战场',法:'法术'}[c.type]||c.type)+' | '+(c.path||'')+' | '+(c.version||'')+' | '+r.cost+' | '+r.value+' | '+(r.delta>0?'+':'')+r.delta+' | '+r.label+' | '+r.tips.join('；')+' |');
+   lines.push('| '+r.name+' | '+({随:'随从',战:'战场',法:'法术'}[c.type]||c.type)+' | '+(c.path||'')+' | '+(c.version||'')+' | '+r.cost+' | '+r.value+' | '+(r.delta>0?'+':'')+r.delta+' | '+r.label+' | '+r.tips.join('；')+' |');
   }
   fs.writeFileSync(path.join(root,'balance-suggestions.md'),lines.join('\n')+'\n');
   console.log('已写入 balance-suggestions.md');

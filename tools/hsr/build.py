@@ -11,7 +11,7 @@ legacy cards keep 1..106 until the final rebuild removes them.
 import argparse, collections, hashlib, html, json, os, re, sqlite3, sys, unicodedata
 
 TRIGGERS = {
-    "play": "打出时", "ult": "终结技", "death": "谢幕时", "start": "己方回合开始",
+    "play": "打出时", "death": "谢幕时", "start": "己方回合开始",
     "end": "己方回合结束", "spell": "己方施法后", "attack": "攻击后", "damaged": "受到攻击后",
     "crown": "每次加冕",
 }
@@ -19,7 +19,7 @@ ACTIONS = {
     "draw": "抽取 {n} 张牌", "damage": "对敌方英雄造成 {n} 点伤害", "area": "对所有敌方随从造成 {n} 点伤害",
     "shield": "己方英雄获得 {n} 点护盾", "heal": "为己方英雄恢复 {n} 点生命", "self": "己方英雄受到 {n} 点伤害",
     "buff": "己方随从获得 +{n}/+{n}", "burn": "给敌方英雄附加燃烧 {n}", "scry": "推演 {n}",
-    "mana": "获得 {n} 点战技点", "energy": "获得 {n} 点能量", "strike": "对目标造成 {n} 点伤害",
+    "mana": "获得 {n} 点战技点", "attackUp": "使目标获得 +{n} 攻击", "healthUp": "使目标获得 +{n} 生命", "strike": "对目标造成 {n} 点伤害",
     "splash": "对目标以外的敌方随从造成 {n} 点伤害", "sweep": "对所有敌方角色造成 {n} 点伤害",
     "shieldT": "使目标获得 {n} 点护盾", "healT": "恢复目标 {n} 点生命", "buffT": "使目标获得 +{n}/+{n}",
     "weakenT": "使目标失去 {n} 点攻击", "burnT": "对目标施加 {n} 层燃烧", "erodeT": "对目标施加 {n} 层侵蚀",
@@ -85,11 +85,18 @@ def render_text(card):
     kw = card.get("kw") or ""
     if kw:
         lines.append(kw)
-    if card.get("equipAtk") or card.get("equipHp"):
-        lines.append("装备随从获得 +%d 攻击 / +%d 生命。" % (card.get("equipAtk", 0), card.get("equipHp", 0)))
     for row in card.get("effects") or []:
-        label = "终结技（%d 能量）" % card["energy"] if row["when"] == "ult" and card.get("energy") else TRIGGERS[row["when"]]
-        lines.append(label + "：" + ACTIONS[row["action"]].replace("{n}", str(row["n"])) + "。")
+        label = TRIGGERS[row["when"]]
+        effect = ACTIONS[row["action"]].replace("{n}", str(row["n"]))
+        if row.get("target") == "randomEnemy":
+            effect = effect.replace("目标", "一个随机敌方角色")
+        if card["type"] == "法":
+            if row["when"] == "play":
+                lines.append(effect.replace("目标", "一个友方随从") + "。")
+            else:
+                lines.append("赋予该随从「" + label + "，" + effect.replace("目标", "自身") + "」。")
+        else:
+            lines.append(("登场" if row["when"] == "play" else label) + "，" + effect + "。")
     return "\n".join(lines)
 
 
@@ -118,36 +125,28 @@ def atk_pct(text):
     return max(vals) if vals else None
 
 
-def extra_mult(text, is_ult):
-    if is_ult:
-        return 1
+def extra_mult(text):
     m = re.search(r"额外造成\s*(\d+)\s*次", text)
     if m:
         return clamp(1 + int(m.group(1)), 1, 4)
     return 1
 
 
-def damage_value(text, tag, is_ult, rarity, rank=None, kind="character"):
+def damage_value(text, tag, rarity, rank=None, kind="character"):
     if kind == "enemy":
         n = RANK_DAMAGE.get(rank, 2)
-        if is_ult:
-            n += 1
         if tag in ALL_TAGS:
             n = max(1, n)
         return clamp(n, 1, 8)
     pct = atk_pct(text)
     if pct is None:
-        pct = 220.0 if is_ult else 120.0
-    mult = extra_mult(text, is_ult)
-    v = 1 + (pct / 100.0) * mult * (0.7 if is_ult else 0.8)
+        pct = 120.0
+    mult = extra_mult(text)
+    v = 1 + (pct / 100.0) * mult * 0.8
     n = int(round(v))
-    if is_ult:
-        n = clamp(n, 2, 5)
-    else:
-        if tag == "群攻":
-            n -= 1
-        n = clamp(n, 1, 3)
-    return n
+    if tag == "群攻":
+        n -= 1
+    return clamp(n, 1, 3)
 
 
 def is_all_text(text):
@@ -180,7 +179,7 @@ def self_scope(text, words):
 
 
 def restore_amount(text, word):
-    """Return the amount of 能量/战技点 restored, 0 if negated or absent."""
+    """Return the amount of 战技点 restored, 0 if negated or absent."""
     for part in sentences(text):
         if word not in part:
             continue
@@ -239,21 +238,19 @@ def summon_names(text):
     return clean
 
 
-def target_for_side(action, side, is_ult, card_target):
+def target_for_side(action, side, card_target):
     """Return a row target for a rider."""
-    if action in ("area", "sweep", "shieldAll", "healAll", "buffAll", "weakenAll", "mana", "energy", "draw", "scry"):
+    if action in ("area", "sweep", "shieldAll", "healAll", "buffAll", "weakenAll", "mana", "draw", "scry"):
         return None
-    if action in ("energy", "mana", "summon"):
+    if action in ("mana", "summon"):
         return None
     if side == "enemy":
-        if not is_ult and card_target == "foe":
+        if card_target == "foe":
             return "chosen"
-        if is_ult and action in ("weakenT", "burnT", "erodeT", "freezeT"):
-            return "randomEnemyMinion"
         return "randomEnemy"
     if side == "ally":
         if action in ("shieldT", "healT", "buffT"):
-            if not is_ult and card_target == "allies":
+            if card_target == "allies":
                 return "chosen"
             return "randomAlly" if action in ("shieldT", "healT") else "randomAllyMinion"
     if side == "self":
@@ -269,9 +266,9 @@ def side_of(action):
     return "self"
 
 
-def add_rider(rows, action, n, side, is_ult, card_target, token=None):
-    row = {"when": "ult" if is_ult else "play", "action": action, "n": int(n)}
-    tgt = target_for_side(action, side, is_ult, card_target)
+def add_rider(rows, action, n, side, card_target, token=None):
+    row = {"when": "play", "action": action, "n": int(n)}
+    tgt = target_for_side(action, side, card_target)
     if tgt:
         row["target"] = tgt
     if token:
@@ -279,7 +276,7 @@ def add_rider(rows, action, n, side, is_ult, card_target, token=None):
     rows.append(row)
 
 
-def make_riders(text, is_ult, rarity, kind, card_target, primary_actions, tokens, owner, path, energy_available):
+def make_riders(text, rarity, kind, card_target, primary_actions, tokens, owner, path):
     rows = []
     found = set(primary_actions)
 
@@ -289,7 +286,7 @@ def make_riders(text, is_ult, rarity, kind, card_target, primary_actions, tokens
     def push(action, n, side, token=None):
         if action in found:
             return False
-        add_rider(rows, action, n, side, is_ult, card_target, token)
+        add_rider(rows, action, n, side, card_target, token)
         found.add(action)
         return True
 
@@ -321,8 +318,6 @@ def make_riders(text, is_ult, rarity, kind, card_target, primary_actions, tokens
             push("healAll", 1, "self")
         else:
             push("healT", 1, "ally")
-    if energy_available and restore_amount(text, "能量") > 0:
-        push("energy", clamp(restore_amount(text, "能量"), 1, 3), "self")
     if restore_amount(text, "战技点") > 0:
         push("mana", clamp(restore_amount(text, "战技点"), 1, 4), "self")
     if any(w in text for w in ("攻击力提高", "速度提高", "暴击率提高", "暴击伤害提高", "防御力提高")):
@@ -339,7 +334,7 @@ def make_riders(text, is_ult, rarity, kind, card_target, primary_actions, tokens
 
 # ---------------------------------------------------------------- skill parsing
 
-def parse_skill(skill, is_ult, rarity, kind, tokens, owner, path, energy_available, rank=None):
+def parse_skill(skill, rarity, kind, tokens, owner, path, rank=None):
     """Return (rows, card_target, primary_actions)."""
     text = clean_text(skill.get("description", ""))
     tag = skill.get("tag", "") or ""
@@ -354,30 +349,30 @@ def parse_skill(skill, is_ult, rarity, kind, tokens, owner, path, energy_availab
         damage = True
 
     if damage:
-        n = damage_value(text, tag, is_ult, rarity, rank, kind)
+        n = damage_value(text, tag, rarity, rank, kind)
         random = is_random_text(text)
         if tag in ALL_TAGS:
             act = "area"
-            add_rider(rows, act, n, "self", is_ult, "", None)
+            add_rider(rows, act, n, "self", "", None)
             card_target = ""
         else:
             act = "strike"
-            tgt = "randomEnemy" if random else ("randomEnemy" if is_ult else "chosen")
-            row = {"when": "ult" if is_ult else "play", "action": act, "n": n}
+            tgt = "randomEnemy" if random else "chosen"
+            row = {"when": "play", "action": act, "n": n}
             if tgt:
                 row["target"] = tgt
             rows.append(row)
             primary.append(act)
             if tag == "扩散":
-                row2 = {"when": "ult" if is_ult else "play", "action": "splash", "n": max(1, n - 1),
-                        "target": "randomEnemy" if (is_ult or random) else "chosen"}
+                row2 = {"when": "play", "action": "splash", "n": max(1, n - 1),
+                        "target": "randomEnemy" if (random) else "chosen"}
                 rows.append(row2)
                 primary.append("splash")
             card_target = "" if random else "foe"
         if act == "area":
             primary.append("area")
         # riders after damage
-        rows += make_riders(text, is_ult, rarity, kind, card_target, primary, tokens, owner, path, energy_available)
+        rows += make_riders(text, rarity, kind, card_target, primary, tokens, owner, path)
         return rows, card_target, primary
 
     # ---- impair (妨害) primary
@@ -391,50 +386,50 @@ def parse_skill(skill, is_ult, rarity, kind, tokens, owner, path, energy_availab
         else:
             act = "weakenT"
         if act == "weakenT" and all_scope(text, ("防御力降低", "攻击力降低", "受到的伤害提高", "易伤", "受到的伤害增加", "速度降低")):
-            rows.append({"when": "ult" if is_ult else "play", "action": "weakenAll", "n": 1})
+            rows.append({"when": "play", "action": "weakenAll", "n": 1})
             primary.append("weakenAll")
             card_target = ""
         else:
-            rows.append({"when": "ult" if is_ult else "play", "action": act, "n": 1,
-                         "target": "randomEnemyMinion" if is_ult else "chosen"})
+            rows.append({"when": "play", "action": act, "n": 1,
+                         "target": "chosen"})
             primary.append(act)
-            card_target = "" if is_ult else "foe"
-        rows += make_riders(text, is_ult, rarity, kind, card_target, primary, tokens, owner, path, energy_available)
+            card_target = "foe"
+        rows += make_riders(text, rarity, kind, card_target, primary, tokens, owner, path)
         return rows, card_target, primary
 
     # ---- shield / heal
     if tag == "防御" or "护盾" in text:
         if all_scope(text, ("护盾", "屏障")):
-            rows.append({"when": "ult" if is_ult else "play", "action": "shieldAll", "n": 2 if is_ult else 1})
+            rows.append({"when": "play", "action": "shieldAll", "n": 1})
             primary.append("shieldAll")
             card_target = ""
         elif self_scope(text, ("护盾", "屏障")) and "自身以外" not in text:
-            rows.append({"when": "ult" if is_ult else "play", "action": "shieldT", "n": 2 if is_ult else 1, "target": "self"})
+            rows.append({"when": "play", "action": "shieldT", "n": 1, "target": "self"})
             primary.append("shieldT")
             card_target = ""
         else:
-            rows.append({"when": "ult" if is_ult else "play", "action": "shieldT", "n": 2 if is_ult else 1,
-                         "target": "randomAlly" if is_ult else "chosen"})
+            rows.append({"when": "play", "action": "shieldT", "n": 1,
+                         "target": "chosen"})
             primary.append("shieldT")
-            card_target = "" if is_ult else "allies"
-        rows += make_riders(text, is_ult, rarity, kind, card_target, primary, tokens, owner, path, energy_available)
+            card_target = "allies"
+        rows += make_riders(text, rarity, kind, card_target, primary, tokens, owner, path)
         return rows, card_target, primary
 
     if tag == "回复" or "治疗" in text or re.search(r"(?:恢复|回复)[^。]{0,18}生命", text):
         if all_scope(text, ("治疗", "生命")):
-            rows.append({"when": "ult" if is_ult else "play", "action": "healAll", "n": 2 if is_ult else 1})
+            rows.append({"when": "play", "action": "healAll", "n": 1})
             primary.append("healAll")
             card_target = ""
         elif self_scope(text, ("治疗", "生命")) and "自身以外" not in text:
-            rows.append({"when": "ult" if is_ult else "play", "action": "healT", "n": 2 if is_ult else 1, "target": "self"})
+            rows.append({"when": "play", "action": "healT", "n": 1, "target": "self"})
             primary.append("healT")
             card_target = ""
         else:
-            rows.append({"when": "ult" if is_ult else "play", "action": "healT", "n": 2 if is_ult else 1,
-                         "target": "randomAlly" if is_ult else "chosen"})
+            rows.append({"when": "play", "action": "healT", "n": 1,
+                         "target": "chosen"})
             primary.append("healT")
-            card_target = "" if is_ult else "allies"
-        rows += make_riders(text, is_ult, rarity, kind, card_target, primary, tokens, owner, path, energy_available)
+            card_target = "allies"
+        rows += make_riders(text, rarity, kind, card_target, primary, tokens, owner, path)
         return rows, card_target, primary
 
     # ---- summon primary
@@ -442,45 +437,39 @@ def parse_skill(skill, is_ult, rarity, kind, tokens, owner, path, energy_availab
         names = summon_names(text)
         if names:
             tok = ensure_token(owner, names[0], path, rarity, tokens)
-            rows.append({"when": "ult" if is_ult else "play", "action": "summon", "n": 1, "token": tok})
+            rows.append({"when": "play", "action": "summon", "n": 1, "token": tok})
             primary.append("summon")
             card_target = ""
-            rows += make_riders(text, is_ult, rarity, kind, card_target, primary, tokens, owner, path, energy_available)
+            rows += make_riders(text, rarity, kind, card_target, primary, tokens, owner, path)
             return rows, card_target, primary
 
     # ---- buff
     if any(w in text for w in ("攻击力提高", "速度提高", "暴击率提高", "暴击伤害提高", "造成的伤害提高", "伤害提高", "防御力提高", "攻击力提升", "全体获得")):
         if all_scope(text, ("攻击力提高", "速度提高", "暴击率提高", "暴击伤害提高", "伤害提高", "防御力提高", "攻击力提升", "全体获得")):
-            rows.append({"when": "ult" if is_ult else "play", "action": "buffAll", "n": 1})
+            rows.append({"when": "play", "action": "buffAll", "n": 1})
             primary.append("buffAll")
             card_target = ""
         elif self_scope(text, ("攻击力提高", "速度提高", "暴击率提高", "暴击伤害提高", "伤害提高", "防御力提高", "攻击力提升", "全体获得")):
-            rows.append({"when": "ult" if is_ult else "play", "action": "buffT", "n": 1, "target": "self"})
+            rows.append({"when": "play", "action": "buffT", "n": 1, "target": "self"})
             primary.append("buffT")
             card_target = ""
         elif kind == "character" and "我方" not in sentence_with(text, ("攻击力提高", "速度提高", "暴击率提高", "暴击伤害提高", "伤害提高", "防御力提高", "攻击力提升", "全体获得")):
-            rows.append({"when": "ult" if is_ult else "play", "action": "buffT", "n": 1, "target": "self"})
+            rows.append({"when": "play", "action": "buffT", "n": 1, "target": "self"})
             primary.append("buffT")
             card_target = ""
         else:
-            rows.append({"when": "ult" if is_ult else "play", "action": "buffT", "n": 1,
-                         "target": "randomAllyMinion" if is_ult else "chosen"})
+            rows.append({"when": "play", "action": "buffT", "n": 1,
+                         "target": "chosen"})
             primary.append("buffT")
-            card_target = "" if is_ult else "allies"
-        rows += make_riders(text, is_ult, rarity, kind, card_target, primary, tokens, owner, path, energy_available)
+            card_target = "allies"
+        rows += make_riders(text, rarity, kind, card_target, primary, tokens, owner, path)
         return rows, card_target, primary
 
-    # ---- energy / mana
-    if restore_amount(text, "能量") > 0:
-        rows.append({"when": "ult" if is_ult else "play", "action": "energy", "n": clamp(restore_amount(text, "能量"), 1, 3)})
-        primary.append("energy")
-        rows += make_riders(text, is_ult, rarity, kind, "", primary, tokens, owner, path, energy_available)
-        return rows, "", primary
-
+    # ---- mana
     if restore_amount(text, "战技点") > 0:
-        rows.append({"when": "ult" if is_ult else "play", "action": "mana", "n": clamp(restore_amount(text, "战技点"), 1, 4)})
+        rows.append({"when": "play", "action": "mana", "n": clamp(restore_amount(text, "战技点"), 1, 4)})
         primary.append("mana")
-        rows += make_riders(text, is_ult, rarity, kind, "", primary, tokens, owner, path, energy_available)
+        rows += make_riders(text, rarity, kind, "", primary, tokens, owner, path)
         return rows, "", primary
 
     # ---- debuff without damage
@@ -496,34 +485,34 @@ def parse_skill(skill, is_ult, rarity, kind, tokens, owner, path, energy_availab
             act = "weakenT"
         if act:
             if "全体" in text:
-                rows.append({"when": "ult" if is_ult else "play", "action": "weakenAll", "n": 1})
+                rows.append({"when": "play", "action": "weakenAll", "n": 1})
                 primary.append("weakenAll")
                 card_target = ""
             else:
-                rows.append({"when": "ult" if is_ult else "play", "action": act, "n": 1,
-                             "target": "randomEnemyMinion" if is_ult else "chosen"})
+                rows.append({"when": "play", "action": act, "n": 1,
+                             "target": "chosen"})
                 primary.append(act)
-                card_target = "" if is_ult else "foe"
-            rows += make_riders(text, is_ult, rarity, kind, card_target, primary, tokens, owner, path, energy_available)
+                card_target = "foe"
+            rows += make_riders(text, rarity, kind, card_target, primary, tokens, owner, path)
             return rows, card_target, primary
 
     # ---- fallback
     if kind == "enemy":
-        rows.append({"when": "play", "action": "strike", "n": RANK_DAMAGE.get(rank, 2), "target": "randomEnemy" if is_ult else "chosen"})
+        rows.append({"when": "play", "action": "strike", "n": RANK_DAMAGE.get(rank, 2), "target": "chosen"})
         primary.append("strike")
-        card_target = "" if is_ult else "foe"
+        card_target = "foe"
     elif tag == "辅助" or tag == "强化":
         use_all = all_scope(text, ("攻击力提高", "速度提高", "暴击率提高", "暴击伤害提高", "伤害提高", "防御力提高", "攻击力提升"))
         use_self = self_scope(text, ("攻击力提高", "速度提高", "暴击率提高", "暴击伤害提高", "伤害提高", "防御力提高", "攻击力提升"))
-        rows.append({"when": "ult" if is_ult else "play", "action": "buffAll" if use_all else "buffT", "n": 1,
-                     "target": None if use_all else ("self" if use_self else ("randomAllyMinion" if is_ult else "chosen"))})
+        rows.append({"when": "play", "action": "buffAll" if use_all else "buffT", "n": 1,
+                     "target": None if use_all else ("self" if use_self else "chosen")})
         primary.append(rows[-1]["action"])
-        card_target = "" if (use_all or is_ult or use_self) else "allies"
+        card_target = "" if (use_all or use_self) else "allies"
     else:
-        rows.append({"when": "ult" if is_ult else "play", "action": "strike", "n": 2 if is_ult else 1,
-                     "target": "randomEnemy" if is_ult else "chosen"})
+        rows.append({"when": "play", "action": "strike", "n": 1,
+                     "target": "chosen"})
         primary.append("strike")
-        card_target = "" if is_ult else "foe"
+        card_target = "foe"
     # remove None target fields
     for r in rows:
         if r.get("target") is None:
@@ -562,21 +551,18 @@ def build_characters(conn, tokens):
                     slots["ultimate"] = s
                     break
         skill = slots.get("skill") or slots.get("basic") or slots.get("elation") or {}
-        ult = slots.get("ultimate") or {}
         talent = slots.get("talent") or {}
         rarity = 5 if r["rarity"] == 5 else 4
-        energy = 5 if rarity == 5 else 4
 
-        play_rows, target, play_primary = parse_skill(skill, False, rarity, "character", tokens, r["id"], r["path"], True)
-        ult_rows, _, ult_primary = parse_skill(ult, True, rarity, "character", tokens, r["id"], r["path"], True)
+        play_rows, target, play_primary = parse_skill(skill, rarity, "character", tokens, r["id"], r["path"])
 
-        # any named summon not already handled by a skill/ultimate becomes an on-play summon
+        # any named summon not already handled by a skill becomes an on-play summon
         all_summon_names = []
         for sk in skills:
             for n in summon_names(clean_text(sk.get("description", ""))):
                 if n not in all_summon_names:
                     all_summon_names.append(n)
-        if all_summon_names and not any(x["action"] == "summon" for x in play_rows + ult_rows):
+        if all_summon_names and not any(x["action"] == "summon" for x in play_rows):
             tok = ensure_token(r["id"], all_summon_names[0], r["path"], rarity, tokens)
             play_rows.append({"when": "play", "action": "summon", "n": 1, "token": tok})
 
@@ -602,8 +588,8 @@ def build_characters(conn, tokens):
             "_kind": "character", "_version": r["version"], "_sid": str(r["id"]),
             "_order": int(r["id"]) if str(r["id"]).isdigit() else 10 ** 9,
             "key": "hsr-c-%s" % r["id"], "source": "星铁 " + r["version"], "version": r["version"],
-            "element": r["element"], "energy": energy, "target": target or "",
-            "effects": (play_rows + ult_rows)[:6], "lore": character_lore(slots, traces, skills),
+            "element": r["element"], "target": target or "",
+            "effects": (play_rows)[:6], "lore": character_lore(slots, traces, skills),
         })
         if not c["effects"]:
             c["effects"] = [{"when": "play", "action": "strike", "n": 1, "target": "chosen"}]
@@ -655,20 +641,21 @@ def build_light_cones(conn):
         else:
             eq_a, eq_h = (1, 1)
             cost = 1
-        c = base_fields(r["name"], "装", r["path"], {5: "稀有", 4: "精良", 3: "普通"}.get(rarity, "普通"), cost, 0, 0,
+        c = base_fields(r["name"], "法", r["path"], {5: "稀有", 4: "精良", 3: "普通"}.get(rarity, "普通"), cost, 0, 0,
                         "星穹铁道", "光锥")
         c.update({
             "_kind": "lc", "_version": r["version"], "_sid": str(r["id"]),
             "_order": int(r["id"]) if str(r["id"]).isdigit() else 10 ** 9,
             "key": "hsr-lc-%s" % r["id"], "source": "星铁 " + r["version"], "version": r["version"],
-            "equipAtk": eq_a, "equipHp": eq_h, "target": "ally", "effects": [], "kw": "",
+            "target": "ally", "effects": [
+                {"when": "play", "action": action, "n": n, "target": "chosen"}
+                for action, n in ([("buffT", eq_a)] if eq_a == eq_h else [("attackUp", eq_a), ("healthUp", eq_h)])
+            ], "kw": "",
             "lore": clean_text(("叠影1阶：%s\n%s" % (text, r["lore"] or "")), 1900),
         })
         # one simple passive
         if restore_amount(text, "战技点") > 0:
             c["effects"].append({"when": "start" if rarity == 5 else "play", "action": "mana", "n": clamp(restore_amount(text, "战技点"), 1, 4)})
-        elif restore_amount(text, "能量") > 0:
-            c["effects"].append({"when": "attack", "action": "energy", "n": clamp(restore_amount(text, "能量"), 1, 3)})
         elif "追加攻击" in text:
             c["effects"].append({"when": "attack", "action": "strike", "n": 1, "target": "randomEnemy"})
         elif "受到攻击" in text and ("屏障" in text or "护盾" in text):
@@ -719,10 +706,10 @@ def build_enemies(conn, wiki_rows, tokens):
             "_kind": "enemy", "_version": version, "_sid": str(chosen["id"]), "_order": idx,
             "key": "hsr-e-%s" % chosen["id"], "source": "星铁 " + version, "version": version,
             "element": w.get("p4") or "", "weak": w.get("p3") or "", "rank": rank,
-            "target": "", "energy": 0,
+            "target": "",
             "lore": enemy_lore(skills) or clean_text(chosen.get("description", ""), 1900) or "敌方单位。",
         })
-        rows, target, _ = parse_skill(skill, False, 5 if rarity == "传说" else 4, "enemy", tokens, "e" + str(chosen["id"]), "开拓", False, rank)
+        rows, target, _ = parse_skill(skill, 5 if rarity == "传说" else 4, "enemy", tokens, "e" + str(chosen["id"]), "开拓", rank)
         c["effects"] = rows[:6]
         c["target"] = target or ""
         if not c["effects"]:
@@ -821,6 +808,13 @@ def main():
     # strip private markers and sort
     final_cards = [clean_card(c) for c in final_cards]
     final_cards.sort(key=lambda c: c["id"])
+    # Hand-authored cards and redesigns take precedence over the raw import.
+    manual = {c["key"]: c for c in existing if c.get("source") == "命途工坊" or c.get("designed")}
+    final_cards = [manual.pop(c["key"], c) for c in final_cards]
+    final_cards.extend(c for c in manual.values() if c.get("source") == "命途工坊")
+    final_cards.sort(key=lambda c: c["id"])
+    if len({c["id"] for c in final_cards}) != len(final_cards):
+        raise ValueError("手工牌与导入牌编号冲突，请先为新牌分配独立编号")
     # tokens actually referenced
     used_tokens = set()
     for c in final_cards:

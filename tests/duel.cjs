@@ -19,7 +19,7 @@ const all=[...decks,...paths.map(path=>{
  assert.equal(validate(d),'')
  return d
 })]
-const newCards=pool.filter(c=>c.id>110)
+const newCards=pool.filter(c=>c.key.startsWith('hsr-'))
 assert(newCards.length>0,'需要星穹铁道新卡')
 assert(newCards.every(c=>c.native===false&&c.version&&c.lore&&c.source==='星铁 '+c.version))
 
@@ -41,25 +41,19 @@ function put(g,id,t=null,b=0,boost=false){
 }
 const dummy=pool.find(c=>c.id>110&&c.type==='随'&&c.cost<=2)||newCards.find(c=>c.type==='随')
 
-// every new card is playable and its ultimate (if any) resolves
-for(const c of newCards){
+assert(pool.every(c=>!('energy' in c)&&c.type!=='装'&&c.effects.every(r=>r.action!=='energy'&&r.when!=='ult')))
+assert(pool.filter(c=>c.key.startsWith('hsr-lc-')).every(c=>c.type==='法'))
+// Every card can be cast once in an ordinary game.
+for(const c of pool){
  const g=fixture(c.path==='开拓'?'智识':c.path)
  const a=unit(g,dummy.id)
  if(!g.opp.board.length)unit(g,dummy.id,g.opp)
  const m=mode(c.id,0)
  const t=g.targets(m)[0]
- if(c.type==='装')assert(a&&g.targets('ally').includes(a),'装备需要目标随从')
  g.me.hand.unshift({id:c.id})
  assert(g.play(0,t,0,false),'无法打出 '+c.name+' · '+JSON.stringify(c.effects))
  settle(g)
- if(c.type==='装')assert.equal(a.gear.id,c.id,'装备未生效 '+c.name)
- if(c.energy){
-  const u=g.me.board.find(v=>v.id===c.id)
-  assert(u,'随从未登场 '+c.name)
-  g.charge(g.me,u,c.energy)
-  settle(g)
-  assert(u.energy<=c.energy,'能量超出上限 '+c.name)
- }
+ if(c.type==='法')assert(g.me.grave.some(v=>v.id===c.id)&&g.me.spells===1)
  if(g.result===null){
   assert(g.end());settle(g)
   assert(g.end());settle(g)
@@ -78,22 +72,28 @@ for(const path of paths){
  assert(g.skillError(),path+' 回响应已用过')
 }
 
-// energy and ultimate: 三月七 uses a single-target shield then an AoE ultimate
+// Identically named originals survive. Generated copies and fields do not.
 {
  const g=fixture()
- const zy=pool.find(c=>c.name.startsWith('三月七')&&c.id>110&&c.energy)
- assert(zy,'需要三月七')
- g.me.hand.unshift({id:zy.id})
- const t=g.targets(mode(zy.id,0))[0]
- assert(g.play(0,t,0,false))
- const u=g.me.board.find(v=>v.id===zy.id)
- const v=unit(g,dummy.id,g.opp)
- g.charge(g.me,u,zy.energy)
- settle(g)
- assert.equal(u.energy,0)
- assert(v.hp<=C(v.id).hp,'终结技应造成伤害')
+ for(const p of g.players){
+  unit(g,111,p);g.summon(p,{id:111,gen:true})
+  for(const k of ['deck','hand','grave'])p[k]=[{id:111},{id:111,gen:true}]
+  p.field={id:111,gen:p===g.opp}
+ }
+ put(g,690)
+ for(const p of g.players){
+  assert.equal(p.board.filter(u=>u.id===111).length,1)
+  for(const k of ['deck','hand','grave'])assert.deepEqual(p[k],[{id:111}])
+ }
+ assert(g.me.field&&!g.opp.field)
 }
-function C(id){return cards[id]}
+{
+ const g=fixture()
+ for(const p of g.players){unit(g,111,p).barrier=true;p.field={id:111}}
+ put(g,689)
+ assert.deepEqual(g.me.board.map(v=>v.id),[689])
+ assert(!g.opp.board.length&&g.players.every(p=>!p.field))
+}
 
 // summon token (景元 · 神君)
 {
@@ -108,19 +108,42 @@ function C(id){return cards[id]}
  }
 }
 
-// light cone stat bonus
+// Two spells on one minion give two independent bonuses and triggers.
 {
- const lc=pool.find(c=>c.id>110&&c.type==='装'&&(c.equipAtk||c.equipHp))
- if(lc){
-  const g=fixture()
-  const a=unit(g,dummy.id)
-  const before=a.atk,hp=a.max
-  g.me.hand.unshift({id:lc.id})
-  assert(g.play(0,a,0,false))
-  settle(g)
-  assert.equal(a.atk,before+(lc.equipAtk||0))
-  assert.equal(a.max,hp+(lc.equipHp||0))
- }
+ const g=fixture(),a=unit(g,111)
+ const atk=a.atk,max=a.max
+ put(g,164,a);put(g,164,a)
+ assert.deepEqual([a.atk,a.max,g.me.spells],[atk+4,max+2,2])
+ g.trigger(g.me,a,'attack',{unit:a})
+ assert.equal(g.opp.hero.hp,28)
+}
+
+// Health loss can trigger Blade once a turn. Crown damage never charges itself.
+{
+ const g=fixture(),blade=unit(g,296),victim=unit(g,296,g.opp)
+ victim.freeze=true
+ blade.sh=1
+ g.hit(blade,1);g.finish()
+ assert.equal(victim.hp,5)
+ g.hit(blade,1);g.finish()
+ g.hit(blade,1);g.finish()
+ assert.deepEqual([blade.hp,victim.hp],[4,4])
+ const ff=unit(g,411)
+ g.hit(g.opp.hero,17,ff);g.finish()
+ assert.deepEqual([ff.crown,ff.progress,g.opp.hero.burn,g.opp.hero.hp],[2,1,2,11])
+}
+
+// Burn-blood starter. The same Blade only retaliates once during the turn.
+{
+ const g=fixture(),a=unit(g,296),b=unit(g,111,g.opp)
+ b.max=b.hp=6
+ put(g,139,a)
+ assert.deepEqual([a.atk,a.hp,b.hp],[5,5,5])
+ put(g,298,a)
+ assert.deepEqual([a.hp,b.hp],[3,3])
+ const before=g.me.hand.length
+ put(g,170)
+ assert.deepEqual([g.me.hero.hp,g.me.hand.length,g.me.spells],[28,before+2,3])
 }
 
 // attack targeting and combat
