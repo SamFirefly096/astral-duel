@@ -4,10 +4,14 @@
 
 ## 公网入口
 
-- 试玩：<https://123.56.96.19:8080/astral-duel/>（免 DSH 登录）。
-- 在公网页面打开「卡牌图鉴 → 牌库」，编辑卡牌后可用「提交到 GitHub」直接推送到 `main`。
-- 提交需要管理员令牌，令牌在服务器 `~/.dsh/astral-duel-admin-token.txt`。没有令牌的人仍可试玩和在本地编辑，但不能改仓库。
-- 提交会先校验完整牌库、页面版本与仓库同步状态，再 `git commit` + `git push`；推送失败时回滚本地牌库。
+- GitHub Pages（推荐，GitHub 云托管）：<https://samfirefly096.github.io/astral-duel/>。首次使用需在仓库 Settings → Pages → Build and deployment → Source 选择「GitHub Actions」；之后每次 push 到 `main` 由 `.github/workflows/pages.yml` 校验并部署。
+- 当前服务器回退入口：<https://123.56.96.19:8080/astral-duel/>（免 DSH 登录）。
+
+两个入口都可以对局和本地编辑卡牌；写回 `main` 的方式不同：
+
+- GitHub Pages 入口：在图鉴「牌库」点「提交到 GitHub」，填写只允许本仓库 `Contents: Read and write` 的细粒度 GitHub PAT。页面先比对远端 `cards.json`，再用 GitHub API 直接写入 `main`，最后触发 GitHub Actions 重新部署。
+- 当前服务器入口：同一按钮调用服务器 `/api/submit`，需要服务器管理员令牌 `~/.dsh/astral-duel-admin-token.txt`；服务端校验、提交并推送。
+- GitHub Pages 的首次开启和 PAT 的创建必须由仓库所有者操作：只有 SSH 推送权限不能改 Pages 设置，也不能调用需要 GitHub 身份的 API。GitHub 默认 `GITHUB_TOKEN` 不能自动开启 Pages。
 
 ## 当前卡牌
 
@@ -57,7 +61,8 @@
 
 - 当前卡牌没有原生特殊机制（`native:false`），效果由 `effects` 驱动；修改效果后牌面文字会随之更新。
 - 通过「牌庫」导入、拉取公开版或导出备份。单张修改保存在当前浏览器；要全部恢复，进入「牌库」清除本地变更。
-- 公网服务端模式下，「牌库」还会显示「提交到 GitHub」；提交前可填管理员令牌和提交说明，成功后刷新页面加载新牌库。
+- 服务器或 GitHub Pages 入口的「牌库」都会显示「提交到 GitHub」；提交前可填令牌和提交说明。服务器入口使用服务器管理员令牌，GitHub Pages 入口使用 GitHub fine-grained PAT。
+- GitHub Pages 入口的浏览器提交会先做本地校验与远端 `cards.json` 比对；推送后由 GitHub Actions 再校验，校验失败时不会部署新页面。
 - `cards.json` 是卡牌数据源；`rules.js` 存放预组、技能、关键词、衍生牌与结构索引；`model.js` 负责校验与渲染；`engine.js` 负责结算与 AI；`ui.js` 和 `game.css` 提供界面。
 - 只有仓库写入者可以直接更新主分支。多人编辑时请先比对最新版本。
 
@@ -71,7 +76,7 @@
 - 图鉴「牌库」里的「平衡建议」按偏离预算程度列出前 60 张，点击可编辑。
 - 命令行：`node tools/balance.cjs`（带建议列）、`node tools/suggest.cjs`（摘要）、`node tools/suggest.cjs --write`（写入 `balance-suggestions.md`）。
 - 当前全量报告：`balance-suggestions.md`（由脚本生成，牌库变化后可重跑）。
-- 服务端提交前会调用 `node tools/validate.cjs` 兜底；平衡建议本身不阻断提交。
+- 服务器入口提交前会调用 `node tools/validate.cjs` 兜底；GitHub Pages 入口由浏览器校验并由 GitHub Actions 在推送后复核。平衡建议本身不阻断提交。
 
 ## 玩法
 
@@ -90,8 +95,16 @@
 - `engine.js`：结算、能量与终结技、AI。
 - `ui.js`、`game.css`：桌面和触屏界面。
 - `tools/hsr/build.py`：从星穹铁道数据库生成卡牌；`tools/hsr/make_decks.cjs` 重建四副预组；`tools/hsr/enemy-index.json` 是敌人清单。生成需要外部 `hsr.sqlite`。
-- `tools/suggest.cjs`：平衡建议报告；`tools/validate.cjs`：提交前牌库校验；`server/`：公网试玩与提交 API 的 DSH 宿主插件。
+- `tools/suggest.cjs`：平衡建议报告；`tools/validate.cjs`：提交前牌库校验；`server/`：服务器入口与提交 API 的 DSH 宿主插件；`.github/workflows/`：Pages 部署与卡牌校验。
 - `tests/duel.cjs`：快速回归，覆盖全部卡牌、命途回响与 AI 对局。
+
+## GitHub Pages 模式
+
+- 启用：仓库 Settings → Pages → Build and deployment → Source 选择「GitHub Actions」。启用后重新运行 `Deploy GitHub Pages` 工作流；此后 `main` 每次 push 都会触发部署。
+- 直接提交：GitHub Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token；Repository access 只选 `SamFirefly096/astral-duel`，Repository permissions 只需 `Contents: Read and write`。把令牌填进页面的「提交到 GitHub」，令牌只存在当前浏览器（可选本标签页记住）。
+- 提交路径：GitHub API（ref → blob → tree → commit → 更新 `main`），不经过本服务器；因此 `cards.json` 超过 Contents API 大小限制时仍可提交。
+- 校验：`.github/workflows/pages.yml` 和 `validate.yml` 会在 push/PR 上运行 `node tools/validate.cjs cards.json` 与 `node tests/duel.cjs 4`。
+- 页面数据：GitHub Pages 入口从 `./cards.json` 载入；提交前会与 GitHub `main` 上的远端文件比对，页面过期会拒绝提交。
 
 ## 数据来源与许可
 

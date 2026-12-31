@@ -4,6 +4,16 @@ const $=s=>document.querySelector(s), app=$('#app'),modal=$('#modal'),fx=$('#fx'
 const {cards:C,decks:defaults,powers,keywords}=DB
 const {Duel,mode,pool,kw,validate,fillDeck,classCount,sortDeck,count,maxCopies,pick}=Rail
 const SERVER_API=window.__ASTRAL_DUEL_API__||'',SERVER_REV=window.__ASTRAL_DUEL_REV__||''
+const GH=(()=>{
+ if(SERVER_API)return null
+ const configured=window.__ASTRAL_DUEL_GH__
+ if(configured&&/^[A-Za-z0-9_.-]+$/.test(configured.owner||'')&&/^[A-Za-z0-9_.-]+$/.test(configured.repo||'')&&/^[A-Za-z0-9_./-]+$/.test(configured.branch||'main'))return {owner:configured.owner,repo:configured.repo,branch:configured.branch||'main'}
+ const host=/^([^.]+)\.github\.io$/i.exec(location.hostname)
+ const repo=/^\/([^/]+)\//.exec(location.pathname)
+ return host&&repo?{owner:host[1],repo:repo[1],branch:'main'}:null
+})()
+const GH_MODE=!!GH,SUBMIT_MODE=SERVER_API?'server':GH_MODE?'github':'',TOKEN_KEY=GH_MODE?'astral.gh-token':'astral.token'
+const GH_API=GH?'https://api.github.com/repos/'+GH.owner+'/'+GH.repo:'',GH_HEADERS={accept:'application/vnd.github+json','x-github-api-version':'2022-11-28'}
 const rawSrc=SERVER_API?'./cards.json':Forge.rawURL
 const types={随:'随从',装:'装备',战:'战场',法:'法术'}
 const heroes=[68,70,81,82],paths=Object.keys(powers)
@@ -207,12 +217,12 @@ function openEditor(id,scroll=0){
 function databaseDialog(){
  const n=getVersions().length
  const links='<a target="_blank" rel="noopener noreferrer" class="plain" href="'+rawSrc+'">查看原始 JSON</a><a target="_blank" rel="noopener noreferrer" class="plain" href="'+Forge.editURL+'">在 GitHub 编辑 ↗</a>'
- const share=SERVER_API?'<p class="muted">当前是公网服务端模式：编辑后可直接提交到 GitHub main。</p>':''
- const text=SERVER_API?'在服务端模式下，「提交到 GitHub」会校验当前完整牌库、写入 cards.json 并推送到 main；也可以复制 JSON 在 GitHub 编辑页修改。只有仓库写入者可以提交。多人编辑时请先刷新比对最新版本。':'复制完整 JSON，在 GitHub 编辑页全选替换，检查差异后提交。只有仓库写入者可以直接更新主分支。多人编辑时请先比对最新版本。'
+ const share=SERVER_API?'<p class="muted">当前是公网服务端模式：编辑后可直接提交到 GitHub main。</p>':GH_MODE?'<p class="muted">当前是 GitHub Pages 模式：编辑后可用 GitHub 令牌直接提交到 main，不需要本服务器。</p>':''
+ const text=SERVER_API?'在服务端模式下，「提交到 GitHub」会校验当前完整牌库、写入 cards.json 并推送到 main；也可以复制 JSON 在 GitHub 编辑页修改。只有仓库写入者可以提交。多人编辑时请先刷新比对最新版本。':GH_MODE?'在 GitHub Pages 模式下，「提交到 GitHub」会先比对远端 cards.json，再用你的 fine-grained PAT 通过 GitHub API 写入 main；提交后由 GitHub Actions 重新部署 Pages。':'复制完整 JSON，在 GitHub 编辑页全选替换，检查差异后提交。只有仓库写入者可以直接更新主分支。多人编辑时请先比对最新版本。'
  dialog('卡牌数据库','<div class="article database"><p>当前牌池共 '+DB.source.length+' 张，本地变更 <b>'+n+'</b> 张。保存后可在新对局试用。</p>'+share+
  '<div class="db-ops">'+btn('exportDB','导出 JSON','plain')+btn('importDB','导入 JSON','plain')+btn('syncDB','拉取公开版','plain')+btn('balanceTips','平衡建议','plain')+'</div>'+
  '<input type="file" id="dbFile" accept=".json,application/json" hidden><h3>更新共享牌池</h3><p>'+text+'</p>'+
- '<div class="db-ops">'+btn('copyDB','复制完整 JSON',SERVER_API?'plain':'gold')+(SERVER_API?gold('submitDialog','提交到 GitHub'):'')+links+'</div><div id="copyFallback"></div>'+
+ '<div class="db-ops">'+btn('copyDB','复制完整 JSON',SUBMIT_MODE?'plain':'gold')+(SUBMIT_MODE?gold('submitDialog','提交到 GitHub'):'')+links+'</div><div id="copyFallback"></div>'+
  (n?btn('resetDB','清除本地变更','plain danger'):'')+'</div>','wide')
  $('#dbFile').onchange=async ev=>{
   const file=ev.target.files[0]
@@ -242,47 +252,125 @@ async function syncDB(){
  const el=$('[data-a="syncDB"]')
  el.disabled=true;el.textContent='读取中…'
  try{
-  const res=await fetch(rawSrc+'?v='+Date.now(),{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(20000)})
-  if(!res.ok)throw Error('读取失败 · HTTP '+res.status)
-  const text=await res.text()
+  let text
+  if(GH_MODE){text=(await fetchGitHubBase()).text}
+  else{
+   const res=await fetch(rawSrc+'?v='+Date.now(),{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(20000)})
+   if(!res.ok)throw Error('读取失败 · HTTP '+res.status)
+   text=await res.text()
+  }
   if(el.isConnected)stageFile(text,'拉取公开版')
  }catch(e){if(el.isConnected)toast('拉取失败，可改用导入 JSON')}
  finally{el.disabled=false;el.textContent='拉取公开版'}
 }
 
+function ghBranchPath(){return GH.branch.split('/').map(encodeURIComponent).join('/')}
+async function ghError(res,action){
+ const data=await res.json().catch(()=>({}))
+ if(res.status===401||res.status===403)return Error('GitHub 令牌无效，或缺少 Contents: Read and write 权限。')
+ if(res.status===404)return Error('找不到仓库、分支或文件（'+action+'）。')
+ if(res.status===409||res.status===422)return Error('main 在此期间已更新，请刷新后再提交。')
+ return Error(action+'失败 · HTTP '+res.status+(data.message?' · '+data.message:''))
+}
+function base64Utf8(text){
+ const bytes=new TextEncoder().encode(text)
+ let binary=''
+ for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000))
+ return btoa(binary)
+}
+function base64DecodeUtf8(text){
+ const binary=atob(String(text||'').replace(/\s/g,''))
+ return new TextDecoder().decode(Uint8Array.from(binary,c=>c.charCodeAt(0)))
+}
+async function fetchGitHubBase(){
+ const refRes=await fetch(GH_API+'/git/ref/heads/'+ghBranchPath(),{headers:GH_HEADERS,cache:'no-store'})
+ if(!refRes.ok)throw await ghError(refRes,'读取 '+GH.branch)
+ const ref=await refRes.json()
+ const head=ref.object&&ref.object.sha
+ if(!head)throw Error('GitHub 返回的 '+GH.branch+' 引用为空。')
+ const commitRes=await fetch(GH_API+'/git/commits/'+head,{headers:GH_HEADERS,cache:'no-store'})
+ if(!commitRes.ok)throw await ghError(commitRes,'读取父提交')
+ const parent=await commitRes.json()
+ const treeRes=await fetch(GH_API+'/git/trees/'+parent.tree.sha,{headers:GH_HEADERS,cache:'no-store'})
+ if(!treeRes.ok)throw await ghError(treeRes,'读取树')
+ const tree=await treeRes.json()
+ const entry=(tree.tree||[]).find(e=>e.path==='cards.json'&&e.type==='blob')
+ if(!entry)throw Error('远端 '+GH.branch+' 上找不到 cards.json。')
+ const blobRes=await fetch(GH_API+'/git/blobs/'+entry.sha,{headers:GH_HEADERS,cache:'no-store'})
+ if(!blobRes.ok)throw await ghError(blobRes,'读取 cards.json')
+ const blob=await blobRes.json()
+ const text=base64DecodeUtf8(blob.content||'')
+ return {head,parent,text,cards:JSON.parse(text)}
+}
+async function commitViaServer(token,message){
+ const res=await fetch(SERVER_API+'/submit',{method:'POST',credentials:'omit',headers:{'content-type':'application/json','x-astral-token':token},body:JSON.stringify({cards:DB.source,message,baseRevision:SERVER_REV})})
+ const data=await res.json().catch(()=>({}))
+ if(!res.ok)throw Error(data.error||('提交失败 · HTTP '+res.status))
+ return data
+}
+async function commitViaGitHub(token,message){
+ const changed=getVersions().length
+ if(DB.source.length!==original.length||DB.source.some((c,i)=>c.id!==original[i].id))throw Error('牌库数量或编号发生变化，无法提交。')
+ Forge.validate(DB.source,original)
+ const api=GH_API,branch=ghBranchPath()
+ const base=await fetchGitHubBase()
+ if(JSON.stringify(base.cards)!==JSON.stringify(original))throw Error('页面已过期：远端 cards.json 已更新，请刷新后再提交。')
+ const head=base.head,parent=base.parent
+ const writeHeaders={...GH_HEADERS,'content-type':'application/json',authorization:'Bearer '+token}
+ const content=JSON.stringify(DB.source,null,2)+'\n'
+ const blobRes=await fetch(api+'/git/blobs',{method:'POST',headers:writeHeaders,body:JSON.stringify({content:base64Utf8(content),encoding:'base64'})})
+ if(!blobRes.ok)throw await ghError(blobRes,'创建 blob')
+ const blob=await blobRes.json()
+ const treeRes=await fetch(api+'/git/trees',{method:'POST',headers:writeHeaders,body:JSON.stringify({base_tree:parent.tree.sha,tree:[{path:'cards.json',mode:'100644',type:'blob',sha:blob.sha}]})})
+ if(!treeRes.ok)throw await ghError(treeRes,'创建 tree')
+ const tree=await treeRes.json()
+ const msg=message||('编辑卡牌：'+changed+' 张')
+ const newCommitRes=await fetch(api+'/git/commits',{method:'POST',headers:writeHeaders,body:JSON.stringify({message:msg,tree:tree.sha,parents:[head]})})
+ if(!newCommitRes.ok)throw await ghError(newCommitRes,'创建提交')
+ const newCommit=await newCommitRes.json()
+ const updateRes=await fetch(api+'/git/refs/heads/'+branch,{method:'PATCH',headers:writeHeaders,body:JSON.stringify({sha:newCommit.sha,force:false})})
+ if(!updateRes.ok)throw await ghError(updateRes,'更新 '+GH.branch)
+ return {commit:newCommit.sha,changed}
+}
 function submitDialog(){
  const n=getVersions().length
- if(!SERVER_API)return toast('当前页面未连接提交服务')
+ if(!SUBMIT_MODE)return toast('当前页面未连接提交服务')
  if(!n)return toast('没有本地修改')
- const token=sessionStorage.getItem('astral.token')||''
+ const token=sessionStorage.getItem(TOKEN_KEY)||''
+ const github=GH_MODE
+ const lead=github?'本地修改 <b>'+n+'</b> 张。提交后会用 GitHub 令牌直接写入 main 的 cards.json，再由 GitHub Actions 重新部署 Pages。':'本地修改 <b>'+n+'</b> 张。提交后服务端会校验完整牌库，写入 cards.json，并直接推送到 GitHub main。'
+ const label=github?'GitHub 令牌':'管理员令牌'
+ const placeholder=github?'fine-grained PAT · Contents: Read and write':'服务器 ~/.dsh/astral-duel-admin-token.txt'
+ const note=github?'令牌只在当前浏览器使用，不经过本服务器。请使用仅限本仓库、Contents: Read and write 的 fine-grained PAT；提交前会先比对远端 cards.json，页面过期会拒绝。':'令牌等同仓库写入权限，请勿公开。服务端会校验卡牌数量、编号、顺序与基础字段；本页当前牌库之外的内容不会提交。'
  dialog('提交到 GitHub',
-  '<div class="article"><p>本地修改 <b>'+n+'</b> 张。提交后服务端会校验完整牌库，写入 cards.json，并直接推送到 GitHub main。</p>'+
+  '<div class="article"><p>'+lead+'</p>'+
   '<label class="text-label">提交说明<textarea id="submitMsg" rows="2" maxlength="120">'+esc('编辑卡牌：'+n+' 张')+'</textarea></label>'+
-  '<label class="text-label">管理员令牌<input id="submitToken" type="password" autocomplete="off" spellcheck="false" value="'+esc(token)+'" placeholder="服务器 ~/.dsh/astral-duel-admin-token.txt"></label>'+
+  '<label class="text-label">'+label+'<input id="submitToken" type="password" autocomplete="off" spellcheck="false" value="'+esc(token)+'" placeholder="'+esc(placeholder)+'"></label>'+
   '<label class="native-toggle"><input id="submitRemember" type="checkbox" '+(token?'checked':'')+'> 本标签页记住令牌</label>'+
-  '<p class="muted">令牌等同仓库写入权限，请勿公开。服务端会校验卡牌数量、编号、顺序与基础字段；本页当前牌库之外的内容不会提交。</p>'+
+  '<p class="muted">'+note+'</p>'+
   '<div class="actions">'+btn('data','取消','plain')+gold('doSubmit','确认提交')+'</div></div>','wide')
 }
 async function doSubmit(){
  const tokenEl=$('#submitToken'),msgEl=$('#submitMsg'),button=$('[data-a="doSubmit"]')
- if(!SERVER_API)return toast('当前页面未连接提交服务')
+ if(!SUBMIT_MODE)return toast('当前页面未连接提交服务')
  const token=tokenEl?tokenEl.value.trim():''
- if(!token)return toast('请输入管理员令牌')
+ if(!token)return toast(GH_MODE?'请输入 GitHub 令牌':'请输入管理员令牌')
  const message=msgEl?msgEl.value.trim():''
  const remember=$('#submitRemember')?.checked
  if(button){button.disabled=true;button.textContent='提交中…'}
  try{
-  const res=await fetch(SERVER_API+'/submit',{method:'POST',credentials:'omit',headers:{'content-type':'application/json','x-astral-token':token},body:JSON.stringify({cards:DB.source,message,baseRevision:SERVER_REV})})
-  const data=await res.json().catch(()=>({}))
-  if(!res.ok)throw Error(data.error||('提交失败 · HTTP '+res.status))
-  if(remember)sessionStorage.setItem('astral.token',token)
-  else sessionStorage.removeItem('astral.token')
+  const result=GH_MODE?await commitViaGitHub(token,message):await commitViaServer(token,message)
+  if(remember)sessionStorage.setItem(TOKEN_KEY,token)
+  else sessionStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem('astral.edits.v1')
   const repo=Forge.editURL.replace(/\/edit\/.*$/,'')
-  dialog('提交成功','<div class="article"><p>已推送到 GitHub main，提交 <code>'+esc((data.commit||'').slice(0,10))+'</code>。</p><p>本次更新 '+Number(data.changed||0)+' 张牌。刷新页面后加载最新牌库。</p>'+(data.commit?'<p><a class="plain" target="_blank" rel="noopener noreferrer" href="'+esc(repo+'/commit/'+data.commit)+'">查看这次提交 ↗</a></p>':'')+'<div class="actions">'+gold('commitDone','刷新页面')+'</div></div>')
+  const actions=GH_MODE?'<p><a class="plain" target="_blank" rel="noopener noreferrer" href="'+esc('https://github.com/'+GH.owner+'/'+GH.repo+'/actions')+'">查看 GitHub Actions 部署 ↗</a></p>':''
+  const lead=GH_MODE?'已通过 GitHub API 提交到 main':'已推送到 GitHub main'
+  const follow='本次更新 '+Number(result.changed||0)+' 张牌。'+(GH_MODE?'GitHub Actions 会运行校验并重新部署 Pages；部署完成后刷新页面加载新牌库。':'刷新页面后加载最新牌库。')
+  dialog('提交成功','<div class="article"><p>'+lead+'，提交 <code>'+esc((result.commit||'').slice(0,10))+'</code>。</p><p>'+follow+'</p>'+(result.commit?'<p><a class="plain" target="_blank" rel="noopener noreferrer" href="'+esc(repo+'/commit/'+result.commit)+'">查看这次提交 ↗</a></p>':'')+actions+'<div class="actions">'+gold('commitDone','刷新页面')+'</div></div>')
  }catch(e){
   if(button){button.disabled=false;button.textContent='确认提交'}
-  const stale=/页面已过期|刷新/.test(e.message)
+  const stale=/页面已过期|刷新|在此期间/.test(e.message)
   dialog('提交失败','<div class="article"><p class="danger">'+esc(e.message)+'</p>'+(stale?'<p class="muted">请先导出备份，再刷新页面后重新提交。</p>':'')+'<div class="actions">'+btn('submitDialog','返回修改','plain')+'</div></div>')
  }
 }
