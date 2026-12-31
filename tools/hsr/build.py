@@ -11,7 +11,7 @@ legacy cards keep 1..106 until the final rebuild removes them.
 import argparse, collections, hashlib, html, json, os, re, sqlite3, sys, unicodedata
 
 TRIGGERS = {
-    "play": "打出时", "death": "谢幕时", "start": "己方回合开始",
+    "play": "打出时", "death": "谢幕", "start": "己方回合开始",
     "end": "己方回合结束", "spell": "己方施法后", "attack": "攻击后", "damaged": "受到攻击后",
     "crown": "每次加冕",
 }
@@ -92,11 +92,11 @@ def render_text(card):
             effect = effect.replace("目标", "一个随机敌方角色")
         if card["type"] == "法":
             if row["when"] == "play":
-                lines.append(effect.replace("目标", "一个友方随从") + "。")
+                lines.append("施放：" + effect.replace("目标", "一个友方随从") + "。")
             else:
-                lines.append("赋予该随从「" + label + "，" + effect.replace("目标", "自身") + "」。")
+                lines.append("施放：赋予该随从「" + label + "：" + effect.replace("目标", "自身") + "」。")
         else:
-            lines.append(("登场" if row["when"] == "play" else label) + "，" + effect + "。")
+            lines.append(("登场" if row["when"] == "play" else label) + "：" + effect + "。")
     return "\n".join(lines)
 
 
@@ -830,7 +830,7 @@ def main():
     open(args.cards, "a", encoding="utf-8").write("\n")
     # rules
     db = load_rules(args.rules)
-    db["schema"] = [card_schema(c) for c in final_cards]
+    db["schema"] = [card_schema(c) for c in final_cards if c["id"] < 10001]
     db["tokens"] = token_list
     write_rules(args.rules, db)
     print("cards", len(final_cards), "chars", len(chars), "lcs", len(lcs), "enemies", len(enemies), "tokens", len(token_list))

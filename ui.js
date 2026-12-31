@@ -91,6 +91,7 @@ function dialog(title,body,cls='',lock=false){
  modal.innerHTML='<div class="veil" '+(lock?'':'data-a="close"')+'><section class="window '+cls+'" role="dialog" aria-label="'+title+'" data-a="noop">'+(lock?'':icon('close','close','关闭'))+(title?head(title):'')+body+'</section></div>'
 }
 function close(){
+ if(writing)return
  modal.innerHTML=''
  if(popupReturn){const fn=popupReturn;popupReturn=null;fn();return}
  if(screen==='duel')schedule()
@@ -130,15 +131,22 @@ function help(){
 const {clone,validateCard,render}=Forge
 const original=clone(DB.source)
 const baseOf=id=>original.find(c=>c.id===id)
-const getVersions=()=>DB.source.filter((c,i)=>JSON.stringify(c)!==JSON.stringify(original[i]))
-let draft,stagedCards
+const getVersions=()=>DB.source.filter(c=>JSON.stringify(c)!==JSON.stringify(baseOf(c.id)))
+let draft,creationBase,stagedCards,pendingId=0,writing=false
 function applyCard(raw){
  const idx=DB.source.findIndex(c=>c.id===raw.id)
- if(idx<0)throw Error('找不到原牌 '+raw.id)
+ if(idx<0&&raw.id<10001)throw Error('找不到原牌 '+raw.id)
  validateCard(raw,baseOf(raw.id))
  const value=clone(raw)
- DB.source[idx]=value
- Object.assign(C[value.id],render(value))
+ if(!value.native)value.text=render(value).text
+ if(idx<0){
+  DB.source.push(value)
+  C[value.id]=render(value)
+  pool.push(C[value.id])
+ }else{
+  DB.source[idx]=value
+  Object.assign(C[value.id],render(value))
+ }
 }
 function persistPool(){
  try{localStorage.setItem('astral.edits.v1',JSON.stringify(getVersions()));return true}
@@ -164,21 +172,40 @@ function estimateHTML(raw){
  return report(false)+(raw.native&&raw.extra?report(true):'')+'<p class="muted">身材 '+r.body+'　关键词 '+r.keys+'　效果 '+r.effects+'</p>'+tips+'<small>'+esc(r.notes.join('。')||'仅供参考，请结合实战调整。')+'</small>'
 }
 function showDraft(){
- const box=$('#editorPreview'),submit=$('[data-a="keepCard"]')
+ const box=$('#editorPreview'),submit=document.querySelectorAll('[data-a="keepCard"],[data-a="pushCard"]')
  try{
   validateCard(draft,baseOf(draft.id))
   const d=render(draft)
   box.innerHTML='<div class="sample">'+card(d.id,d.cost,d)+'</div><div class="estimate">'+estimateHTML(draft)+'</div>'
   $('#previewText').textContent=d.text+(d.extra?'\n爆能强化（+'+d.extra+'）'+d.boost:'')
-  submit.disabled=false
+  submit.forEach(b=>b.disabled=!!$('#effectInput')?.value.trim())
  }catch(e){
   box.innerHTML='<p class="danger">'+esc(e.message)+'</p>'
-  submit.disabled=true
+  submit.forEach(b=>b.disabled=true)
  }
 }
+function starDatabase(query=''){
+ const heroes=original.filter(c=>c.key.startsWith('hsr-c-'))
+ dialog('星穹数据库','<div class="db-ops"><input type="search" id="starSearch" placeholder="搜索角色、命途或技能">'+gold('newCard','新建空白卡')+'</div><div class="article list" id="starsList"></div>','wide')
+ const input=$('#starSearch')
+ input.value=query
+ input.oninput=()=>{
+  const q=input.value.trim().toLowerCase()
+  $('#starsList').innerHTML=heroes.filter(c=>[c.name,c.path,c.version,c.lore].join(' ').toLowerCase().includes(q)).map(c=>'<div class="item"><b>'+esc(c.name)+'</b><small>'+esc(c.path)+' · '+esc(c.version)+'</small>'+btn('skills:'+c.id,'查看技能','plain')+btn('newCard:'+c.id,'据此创建新卡','plain')+'</div>').join('')||'没有找到匹配的角色'
+ }
+ input.oninput()
+}
+let starQuery=''
+function skillList(id){
+ starQuery=$('#starSearch')?.value||''
+ const c=baseOf(id)
+ const list=Forge.skills(c).map((sk,k)=>'<details open><summary>'+esc(sk.kind+' · '+sk.name)+'</summary><p>'+esc(sk.body)+'</p>'+btn('newCard:'+id+':'+k,'据此创建新卡','plain')+'</details>').join('')
+ dialog(esc(c.name)+' · '+esc(c.path)+' · '+esc(c.version),'<div class="article">'+list+'</div><div class="actions">'+btn('returnStars','返回角色','plain')+gold('newCard:'+id,'以角色创建新卡')+'</div>','wide')
+}
 function openEditor(id,scroll=0){
- if(id)draft=clone(DB.source.find(c=>c.id===id))
- const d=draft
+ if(id){draft=clone(DB.source.find(c=>c.id===id));creationBase=clone(draft)}
+ const d=draft,creating=!baseOf(d.id)
+ const unparsed=id?'':$('#effectInput')?.value||''
  const num=(label,key,value,max=10,min=0)=>'<label>'+label+'<input type="number" inputmode="numeric" data-key="'+key+'" min="'+min+'" max="'+max+'" step="1" value="'+value+'"></label>'
  const choose=(key,dict,v)=>'<select data-key="'+key+'">'+Object.entries(dict).map(([k,label])=>'<option value="'+k+'" '+(v===k?'selected':'')+'>'+label.replaceAll('{n}','X')+'</option>').join('')+'</select>'
  const times=Object.fromEntries(Forge.allowed(d).map(k=>[k,Forge.triggers[k]]))
@@ -190,25 +217,40 @@ function openEditor(id,scroll=0){
   const aim=Forge.actions[r.action].includes('目标')?'<label>效果目标 '+choose('row.'+i+'.target',{'':'默认目标',chosen:'打出时选择的目标',self:'自身',enemyHero:'敌方英雄',ownHero:'己方英雄',randomEnemy:'随机敌方角色',randomEnemyMinion:'随机敌方随从',randomAlly:'随机友方角色',randomAllyMinion:'随机友方随从',attack:'交战目标'},r.target||'')+'</label>':''
   return '<div class="effect-row">'+choose('row.'+i+'.when',times,r.when)+choose('row.'+i+'.action',actions,r.action)+amount+icon('dropEffect:'+i,'close','移除效果')+'</div>'+aim
  }).join('')
- const body='<div class="editor-body"><div id="editorPreview"></div><div class="edit-form"><h3>'+esc(d.name)+'　<small>'+d.key+'</small></h3><div class="numbers">'+
+ const identity=creating?'<div class="numbers"><label>卡名<input data-key="name" maxlength="60" value="'+esc(d.name)+'"></label><label>版本<input data-key="version" maxlength="24" value="'+esc(d.version)+'"></label>'+
+  [['path','命途',[...paths,'开拓']],['type','类型',['随','法']],['rarity','稀有度',['普通','精良','稀有','传说']]].map(([k,title,ls])=>'<label>'+title+choose(k,Object.fromEntries(ls.map(v=>[v,k==='type'?types[v]:v])),d[k])+'</label>').join('')+'</div><p class="muted">初始效果仅作参考，请核对左侧估值和目标后再提交。'+esc(d.tags)+'</p>'+(d.lore?'<details><summary>原始资料</summary><p>'+esc(d.lore)+'</p></details>':''):''
+ const body='<div class="editor-body"><div id="editorPreview"></div><div class="edit-form"><h3>'+esc(d.name)+'　<small>'+d.key+'</small></h3>'+identity+'<div class="numbers">'+
  num('费用','cost',d.cost)+(d.type==='随'?num('攻击','atk',d.atk,30)+num('生命','hp',d.hp,30,1):'')+
  (d.boost&&d.native?num('爆能','extra',d.extra):'')+'</div>'+
  (d.id<=106?'<label class="native-toggle"><input type="checkbox" data-key="native" '+(d.native?'checked':'')+'>保留原有效果</label>':'')+
  (Object.keys(d.params).length?'<div class="numbers">'+Object.entries(d.params).map(([k,v])=>num(k,'params.'+k,v,Forge.limit(k),Forge.min(k))).join('')+'</div>':'<p class="muted">下方动作按顺序结算。选择友方随从的法术可赋予持续能力。</p>')+
  (!d.native?'<label>打出目标 '+choose('target',targets,d.target||'')+'</label>':'')+
+ (!d.native?'<details><summary>用文字生成效果</summary><p class="muted">每行一条，支持伤害、抽牌、回血、护盾、推演等固定句式。省略伤害对象时使用上方打出目标。解析会替换下方动作，请先核对预览。</p><label class="text-label">效果文字<textarea id="effectInput" rows="3" maxlength="600" placeholder="'+(d.type==='法'?'施放：对一个敌方随从造成1点伤害。':'登场：对一个敌方随从造成1点伤害。')+'">'+esc(unparsed)+'</textarea></label>'+btn('parseEffects','解析并预览','plain')+'<p id="parseError" class="danger" role="alert"></p></details>':'')+
  '<div class="effect-head"><h3>自定义效果</h3>'+btn('extraEffect',ic('add')+'添加','plain',d.effects.length>=6?'disabled':'')+'</div>'+rows+
  '<p class="muted" id="previewText"></p>'+
  '<details><summary>关键词与牌面描述</summary><label class="text-label">关键词（顿号分隔）<input data-key="kw" value="'+esc(d.kw)+'"></label><p class="muted">嘲讽、冲锋、突进等战斗关键词直接生效。复杂机制由上方参数与动作决定。</p>'+
  (d.native?field('牌面描述', 'text')+(d.boost?field('强化描述','boost'):'')+'<p class="muted">花括号引用实战参数。只改描述不会新增动作。</p>':'')+'</details></div></div>'+
- '<div class="actions">'+btn('close','取消','plain')+btn('resetCard','恢复原牌','plain')+gold('keepCard','本地保存')+'</div>'
- dialog('编辑卡牌',body,'editor')
+ '<div class="actions">'+btn('close','取消','plain')+btn('resetCard','恢复原牌','plain')+(GH_MODE?btn('keepCard','存草稿','plain')+gold('pushCard','推送到 GitHub'):gold('keepCard','本地保存'))+'</div>'
+ dialog(creating?'创建新卡':'编辑卡牌',body,'editor')
  const form=$('.edit-form')
+ if(unparsed)$('#effectInput').closest('details').open=true
  form.scrollTop=scroll
  form.oninput=e=>{
   const el=e.target,k=el.dataset.key
+  if(el.id==='effectInput'){
+   if(el.value.trim()){
+    document.querySelectorAll('[data-a="keepCard"],[data-a="pushCard"]').forEach(b=>b.disabled=true)
+    $('#parseError').textContent='请先解析文字，或清空输入框继续使用原动作。'
+   }else{$('#parseError').textContent='';showDraft()}
+   return
+  }
   if(!k)return
   const value=el.type==='number'?el.valueAsNumber:el.value
   const [group,i,prop]=k.split('.')
+  if(k==='type'){
+   Object.assign(d,{type:value,atk:value==='随'?3:0,hp:value==='随'?3:0,kw:'',params:{},target:'',effects:[{when:'play',action:'draw',n:1}]})
+   openEditor(null,form.scrollTop);return
+  }
   if(k==='native'){
    if(!el.checked&&draft.effects.some(r=>r.when==='crown')){el.checked=true;toast('请先移除加冕触发的附加效果');return}
    d.native=el.checked
@@ -245,7 +287,7 @@ function databaseDialog(){
 }
 function stageFile(text,source){
  const next=Forge.validate(JSON.parse(text.replace(/^\uFEFF/,'')),original)
- const n=next.filter((c,i)=>JSON.stringify(c)!==JSON.stringify(DB.source[i])).length
+ const n=next.filter((c,i)=>JSON.stringify(c)!==JSON.stringify(DB.source[i])).length+Math.max(0,DB.source.length-next.length)
  if(!n){toast('已是相同版本');return}
  stagedCards=next
  dialog(source,'<p>将更改 '+n+' 张牌并覆盖对应的本地编辑。可以先导出备份。</p><div class="actions">'+btn('data','取消','plain')+btn('exportDB','备份','plain')+gold('acceptDB','确认应用')+'</div>')
@@ -294,21 +336,22 @@ function base64DecodeUtf8(text){
  const binary=atob(String(text||'').replace(/\s/g,''))
  return new TextDecoder().decode(Uint8Array.from(binary,c=>c.charCodeAt(0)))
 }
-async function fetchGitHubBase(){
- const refRes=await fetch(GH_API+'/git/ref/heads/'+ghBranchPath(),{headers:GH_HEADERS,cache:'no-store'})
+async function fetchGitHubBase(token){
+ const headers=token?{...GH_HEADERS,authorization:'Bearer '+token}:GH_HEADERS
+ const refRes=await fetch(GH_API+'/git/ref/heads/'+ghBranchPath(),{headers,cache:'no-store'})
  if(!refRes.ok)throw await ghError(refRes,'读取 '+GH.branch)
  const ref=await refRes.json()
  const head=ref.object&&ref.object.sha
  if(!head)throw Error('GitHub 返回的 '+GH.branch+' 引用为空。')
- const commitRes=await fetch(GH_API+'/git/commits/'+head,{headers:GH_HEADERS,cache:'no-store'})
+ const commitRes=await fetch(GH_API+'/git/commits/'+head,{headers,cache:'no-store'})
  if(!commitRes.ok)throw await ghError(commitRes,'读取父提交')
  const parent=await commitRes.json()
- const treeRes=await fetch(GH_API+'/git/trees/'+parent.tree.sha,{headers:GH_HEADERS,cache:'no-store'})
+ const treeRes=await fetch(GH_API+'/git/trees/'+parent.tree.sha,{headers,cache:'no-store'})
  if(!treeRes.ok)throw await ghError(treeRes,'读取树')
  const tree=await treeRes.json()
  const entry=(tree.tree||[]).find(e=>e.path==='cards.json'&&e.type==='blob')
  if(!entry)throw Error('远端 '+GH.branch+' 上找不到 cards.json。')
- const blobRes=await fetch(GH_API+'/git/blobs/'+entry.sha,{headers:GH_HEADERS,cache:'no-store'})
+ const blobRes=await fetch(GH_API+'/git/blobs/'+entry.sha,{headers,cache:'no-store'})
  if(!blobRes.ok)throw await ghError(blobRes,'读取 cards.json')
  const blob=await blobRes.json()
  const text=base64DecodeUtf8(blob.content||'')
@@ -320,16 +363,18 @@ async function commitViaServer(token,message){
  if(!res.ok)throw Error(data.error||('提交失败 · HTTP '+res.status))
  return data
 }
-async function commitViaGitHub(token,message){
- const changed=getVersions().length
- if(DB.source.length!==original.length||DB.source.some((c,i)=>c.id!==original[i].id))throw Error('牌库数量或编号发生变化，无法提交。')
- Forge.validate(DB.source,original)
+async function commitViaGitHub(token,message,ids){
+ const selected=new Set(ids)
+ const next=original.map(c=>selected.has(c.id)?clone(DB.source.find(v=>v.id===c.id)):c)
+ for(const c of DB.source)if(selected.has(c.id)&&!baseOf(c.id))next.push(clone(c))
+ Forge.validate(next,original)
+ const changed=ids.length
  const api=GH_API,branch=ghBranchPath()
- const base=await fetchGitHubBase()
+ const base=await fetchGitHubBase(token)
  if(JSON.stringify(base.cards)!==JSON.stringify(original))throw Error('页面已过期：远端 cards.json 已更新，请刷新后再提交。')
  const head=base.head,parent=base.parent
  const writeHeaders={...GH_HEADERS,'content-type':'application/json',authorization:'Bearer '+token}
- const content=JSON.stringify(DB.source,null,2)+'\n'
+ const content=JSON.stringify(next,null,2)+'\n'
  const blobRes=await fetch(api+'/git/blobs',{method:'POST',headers:writeHeaders,body:JSON.stringify({content:base64Utf8(content),encoding:'base64'})})
  if(!blobRes.ok)throw await ghError(blobRes,'创建 blob')
  const blob=await blobRes.json()
@@ -344,37 +389,50 @@ async function commitViaGitHub(token,message){
  if(!updateRes.ok)throw await ghError(updateRes,'更新 '+GH.branch)
  return {commit:newCommit.sha,changed}
 }
-function submitDialog(){
- const n=getVersions().length
+function submitDialog(id=0){
+ pendingId=id
+ const n=getVersions().filter(c=>!id||c.id===id).length
  if(!SUBMIT_MODE)return toast('当前页面未连接提交服务')
  if(!n)return toast('没有本地修改')
- const token=sessionStorage.getItem(TOKEN_KEY)||''
+ let token=''
+ try{token=sessionStorage.getItem(TOKEN_KEY)||''}catch{}
  const github=GH_MODE
- const lead=github?'本地修改 <b>'+n+'</b> 张。提交后会用 GitHub 令牌直接写入 main 的 cards.json，再由 GitHub Actions 重新部署 Pages。':'本地修改 <b>'+n+'</b> 张。提交后服务端会校验完整牌库，写入 cards.json，并直接推送到 GitHub main。'
+ const lead=id?'仅推送「<b>'+esc(C[id].name)+'</b>」至 '+esc(GH.owner+'/'+GH.repo)+' 的 main 分支，其他草稿保留在本地。<br>'+esc(C[id].text).replaceAll('\n','<br>'):github?'本地修改 <b>'+n+'</b> 张。提交后会用 GitHub 令牌直接写入 main 的 cards.json，再由 GitHub Actions 重新部署 Pages。':'本地修改 <b>'+n+'</b> 张。提交后服务端会校验完整牌库，写入 cards.json，并直接推送到 GitHub main。'
  const label=github?'GitHub 令牌':'管理员令牌'
  const placeholder=github?'fine-grained PAT · Contents: Read and write':'服务器 ~/.dsh/astral-duel-admin-token.txt'
  const note=github?'令牌只在当前浏览器使用，不经过本服务器。请使用仅限本仓库、Contents: Read and write 的 fine-grained PAT；提交前会先比对远端 cards.json，页面过期会拒绝。':'令牌等同仓库写入权限，请勿公开。服务端会校验卡牌数量、编号、顺序与基础字段；本页当前牌库之外的内容不会提交。'
  dialog('提交到 GitHub',
   '<div class="article"><p>'+lead+'</p>'+
-  '<label class="text-label">提交说明<textarea id="submitMsg" rows="2" maxlength="120">'+esc('编辑卡牌：'+n+' 张')+'</textarea></label>'+
+  '<label class="text-label">提交说明<textarea id="submitMsg" rows="2" maxlength="120">'+esc('编辑卡牌：'+(id?C[id].name:n+' 张'))+'</textarea></label>'+
   '<label class="text-label">'+label+'<input id="submitToken" type="password" autocomplete="off" spellcheck="false" value="'+esc(token)+'" placeholder="'+esc(placeholder)+'"></label>'+
   '<label class="native-toggle"><input id="submitRemember" type="checkbox" '+(token?'checked':'')+'> 本标签页记住令牌</label>'+
   '<p class="muted">'+note+'</p>'+
-  '<div class="actions">'+btn('data','取消','plain')+gold('doSubmit','确认提交')+'</div></div>','wide')
+  '<div class="actions">'+btn(id?'resumeCard':'data',id?'返回编辑':'取消','plain')+gold('doSubmit','确认提交')+'</div></div>','wide')
 }
 async function doSubmit(){
+ if(writing)return
+ const id=pendingId
+ const ids=getVersions().filter(c=>!id||c.id===id).map(c=>c.id)
+ if(!ids.length)return toast('没有待推送的修改')
  const tokenEl=$('#submitToken'),msgEl=$('#submitMsg'),button=$('[data-a="doSubmit"]')
  if(!SUBMIT_MODE)return toast('当前页面未连接提交服务')
  const token=tokenEl?tokenEl.value.trim():''
  if(!token)return toast(GH_MODE?'请输入 GitHub 令牌':'请输入管理员令牌')
  const message=msgEl?msgEl.value.trim():''
  const remember=$('#submitRemember')?.checked
+ writing=true
  if(button){button.disabled=true;button.textContent='提交中…'}
  try{
-  const result=GH_MODE?await commitViaGitHub(token,message):await commitViaServer(token,message)
-  if(remember)sessionStorage.setItem(TOKEN_KEY,token)
-  else sessionStorage.removeItem(TOKEN_KEY)
-  localStorage.removeItem('astral.edits.v1')
+  const result=GH_MODE?await commitViaGitHub(token,message,ids):await commitViaServer(token,message)
+  for(const i of ids){
+   const idx=original.findIndex(c=>c.id===i)
+   original[idx<0?original.length:idx]=clone(DB.source.find(c=>c.id===i))
+  }
+  persistPool()
+  try{
+   if(remember)sessionStorage.setItem(TOKEN_KEY,token)
+   else sessionStorage.removeItem(TOKEN_KEY)
+  }catch{}
   const repo=Forge.editURL.replace(/\/edit\/.*$/,'')
   const actions=GH_MODE?'<p><a class="plain" target="_blank" rel="noopener noreferrer" href="'+esc('https://github.com/'+GH.owner+'/'+GH.repo+'/actions')+'">查看 GitHub Actions 部署 ↗</a></p>':''
   const lead=GH_MODE?'已通过 GitHub API 提交到 main':'已推送到 GitHub main'
@@ -383,8 +441,8 @@ async function doSubmit(){
  }catch(e){
   if(button){button.disabled=false;button.textContent='确认提交'}
   const stale=/页面已过期|刷新|在此期间/.test(e.message)
-  dialog('提交失败','<div class="article"><p class="danger">'+esc(e.message)+'</p>'+(stale?'<p class="muted">请先导出备份，再刷新页面后重新提交。</p>':'')+'<div class="actions">'+btn('submitDialog','返回修改','plain')+'</div></div>')
- }
+  dialog('提交失败','<div class="article"><p class="danger">'+esc(e.message)+'</p>'+(stale?'<p class="muted">请先导出备份，再刷新页面后重新提交。</p>':'')+'<div class="actions">'+btn(id?'resumeCard':'submitDialog','返回修改','plain')+'</div></div>')
+ }finally{writing=false}
 }
 function balanceTips(){
  const all=balanceSuggestions(pool)
@@ -416,7 +474,7 @@ function library(d=null,idx=-1){
  edit=d?{...d,cards:[...d.cards],idx}:null;filters={q:'',path:'',type:'',cost:'',rarity:''}
  const dropdown=(key,title,ls)=>'<select aria-label="'+title+'" data-f="'+key+'"><option value="">'+title+'</option>'+ls.map(v=>'<option>'+v+'</option>').join('')+'</select>'
  const versions=[...new Set(pool.map(c=>c.version).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))
- app.innerHTML='<header>'+icon('back','back','返回大厅')+'<h2>'+(edit?'构筑卡组':'卡牌图鉴')+'</h2>'+(edit?'':btn('data',ic('deck')+'牌库','plain db-button'))+'<span id="amount"></span><div class="filters"><input id="search" placeholder="搜索卡名 / 关键词" maxlength="30" type="search">'+dropdown('version','版本',versions)+dropdown('path','命途',edit?[edit.path,'开拓']:[...paths,'开拓'])+dropdown('type','类型',Object.values(types))+dropdown('cost','费用',['0','1','2','3','4','5','6+'])+dropdown('rarity','稀有度',['普通','精良','稀有','传说'])+'</div></header><div class="shelves"><div id="grid"></div>'+(edit?'<aside><div class="edit-top"><input id="deckName" value="'+esc(edit.name)+'" placeholder="输入卡组名" maxlength="12">'+btn('format',edit.free?'自由':'经典','plain','id="format"')+'</div><div id="summary"></div><div id="deckList"></div><div class="edit-bottom">'+btn('clear','清空','plain')+btn('fill','补齐','plain')+gold('save','保存')+'</div></aside>':'')+'</div>'
+ app.innerHTML='<header>'+icon('back','back','返回大厅')+(edit?'<h2>构筑卡组</h2>':btn('stars','星穹数据库','plain db-button')+btn('newCard','＋新卡','plain db-button'))+(edit?'':btn('data',ic('deck')+'牌库','plain db-button'))+'<span id="amount"></span><div class="filters"><input id="search" placeholder="搜索卡名 / 关键词" maxlength="30" type="search">'+dropdown('version','版本',versions)+dropdown('path','命途',edit?[edit.path,'开拓']:[...paths,'开拓'])+dropdown('type','类型',Object.values(types))+dropdown('cost','费用',['0','1','2','3','4','5','6+'])+dropdown('rarity','稀有度',['普通','精良','稀有','传说'])+'</div></header><div class="shelves"><div id="grid"></div>'+(edit?'<aside><div class="edit-top"><input id="deckName" value="'+esc(edit.name)+'" placeholder="输入卡组名" maxlength="12">'+btn('format',edit.free?'自由':'经典','plain','id="format"')+'</div><div id="summary"></div><div id="deckList"></div><div class="edit-bottom">'+btn('clear','清空','plain')+btn('fill','补齐','plain')+gold('save','保存')+'</div></aside>':'')+'</div>'
  $('#search').oninput=e=>{filters.q=e.target.value.trim().toLowerCase();refresh(true)}
  if(edit)$('#deckName').oninput=e=>edit.name=e.target.value
  document.querySelectorAll('[data-f]').forEach(el=>el.onchange=()=>{filters[el.dataset.f]=el.value;refresh(true)})
@@ -609,7 +667,7 @@ function skillInfo(i,field){
 function toggle(arr,i){const j=arr.indexOf(i);if(j<0)arr.push(i);else arr.splice(j,1)}
 function act(v){
  const [a,s,h,z]=v.split(':'),i=Number(s),j=Number(h)
- if(a==='noop')return
+ if(a==='noop'||writing)return
  sound()
  switch(a){
   case 'vertical':$('#rotate').style.display='none';break
@@ -638,6 +696,16 @@ function act(v){
   case 'fullscreen':(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>toast('浏览器不支持全屏'));break
   case 'records':history();break
   case 'library':library();break
+  case 'stars':starDatabase();break
+  case 'returnStars':starDatabase(starQuery);break
+  case 'skills':skillList(i);break
+  case 'newCard':{
+   const hero=baseOf(i)
+   draft=Forge.createCard(DB.source,hero,hero&&Number.isInteger(j)?Forge.skills(hero)[j]:null)
+   creationBase=clone(draft)
+   openEditor()
+   break
+  }
   case 'manage':manage();break
   case 'delete':dialog('删除卡组','<p>确定删除「'+esc(decks()[i].name)+'」吗？</p><div class="actions">'+btn('manage','取消','plain')+gold('confirmdel:'+i,'删除')+'</div>');break
   case 'confirmdel':custom.splice(i-4,1);enemy=-1;selected=0;save('decks',custom);save('selected',0);home();manage();break
@@ -664,11 +732,29 @@ function act(v){
    break
   }
   case 'dropEffect':draft.effects.splice(i,1);openEditor(null,$('.edit-form').scrollTop);break
+  case 'parseEffects':
+   try{
+    draft=Forge.parseEffects(draft,$('#effectInput').value)
+    $('#effectInput').value=''
+    openEditor(null,$('.edit-form').scrollTop)
+    toast('已生成 '+draft.effects.length+' 条效果，请核对预览')
+   }catch(e){$('#parseError').textContent=e.message}
+   break
+  case 'resumeCard':openEditor(pendingId);break
+  case 'pushCard':
+   try{
+    applyCard(draft)
+    const saved=persistPool()
+    refresh()
+    if(!saved)toast('浏览器未保存草稿，提交前请勿刷新')
+    submitDialog(draft.id)
+   }catch(e){toast(e.message)}
+   break
   case 'keepCard':
    try{applyCard(draft);const saved=persistPool();close();refresh();toast(saved?'已保存，新对局生效':'当前页面已应用，请导出备份')}
    catch(e){toast(e.message)}
    break
-  case 'resetCard':draft=clone(baseOf(draft.id));openEditor();toast('已恢复预览，保存后生效');break
+  case 'resetCard':draft=clone(baseOf(draft.id)||creationBase);openEditor();toast('已恢复预览，保存后生效');break
   case 'data':databaseDialog();break
   case 'submitDialog':submitDialog();break
   case 'doSubmit':doSubmit();break
@@ -679,6 +765,9 @@ function act(v){
   case 'importDB':$('#dbFile').click();break
   case 'resetDB':stageFile(JSON.stringify(original),'清除本地变更');break
   case 'acceptDB':{
+   for(const c of DB.source.slice())if(!baseOf(c.id)&&!stagedCards.some(v=>v.id===c.id)){
+    pool.splice(pool.indexOf(C[c.id]),1);delete C[c.id];DB.source.splice(DB.source.indexOf(c),1)
+   }
    stagedCards.forEach(applyCard)
    const saved=persistPool()
    close();refresh();toast(saved?'牌库已更新':'已应用，请导出备份')

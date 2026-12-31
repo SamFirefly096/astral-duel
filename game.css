@@ -362,3 +362,19 @@ aside{width:max(29vw,226px);padding:2rem;display:flex;flex-direction:column;back
  .edit-form .numbers input{width:54px}
  .effect-row{grid-template-columns:1fr 1.4fr 40px 26px}
 }
+#starsList{min-height:0;overflow:auto}
+#starsList .item b{flex:1}
+#starsList .item button{white-space:nowrap;padding:0 1.4rem}
+.numbers input[data-key=name]{width:max(160px,31rem)}
+.numbers select{display:block;margin-top:.5rem}
+.edit-form .effect-row select{min-width:0}
+.library header:has([data-a=stars]){gap:1rem}
+.library header .filters{min-width:0;overflow-x:auto}
+.library header .db-button{flex:none;white-space:nowrap}
+@media(max-width:960px){
+ .library header:has([data-a=stars]) #amount{display:none}
+ .library header .filters{gap:.7rem}
+ .library header .filters input{min-width:12rem}
+ .library header .filters select{min-width:9rem}
+ .editor .actions{gap:1rem}
+}

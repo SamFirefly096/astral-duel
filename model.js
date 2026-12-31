@@ -2,7 +2,7 @@
 (() => {
  const address='https://github.com/SamFirefly096/astral-duel'
  const rawURL='https://raw.githubusercontent.com/SamFirefly096/astral-duel/main/cards.json'
- const triggers={play:'打出时',death:'谢幕时',start:'己方回合开始',end:'己方回合结束',spell:'己方施法后',attack:'攻击后',damaged:'受到攻击后',wounded:'每回合首次受伤并存活后',crown:'每次加冕'}
+ const triggers={play:'打出时',death:'谢幕',start:'己方回合开始',end:'己方回合结束',spell:'己方施法后',attack:'攻击后',damaged:'受到攻击后',wounded:'每回合首次受伤并存活后',crown:'每次加冕'}
  const arrival={
   annihilate:'摧毁所有其他随从和双方战场',
   purgeCreated:'摧毁双方场上、手牌、牌库和弃牌堆中所有非初始牌，包括衍生随从和战场',
@@ -34,6 +34,27 @@
  }
  const limit=key=>['里程','生命','攻击','加冕攻击'].includes(key)?30:key==='推演'?5:10
  const min=key=>['里程','冷却','次数','推演','连携'].includes(key)?1:0
+ function skills(c){
+  return [...(c.lore||'').matchAll(/【([^】\n]{1,16})】([^：\n【]{1,60})：([\s\S]*?)(?=；?【[^】\n]{1,16}】[^：\n【]{1,60}：|$)/g)].map(([,kind,name,body])=>({kind,name,body}))
+ }
+ function createCard(list,hero,skill){
+  const id=1+Math.max(10000,...list.map(c=>c.id))
+  const source=skill?.body||''
+  const card={id,key:'custom-'+id,name:skill?.name||hero?.name||'新卡牌',version:hero?.version||'1.0',
+   type:skill?'法':'随',path:hero?.path||'毁灭',rarity:hero?.rarity||'普通',cost:skill?2:3,
+   atk:skill?0:3,hp:skill?0:3,group:hero?.group||'自制',set:'自制卡牌',source:'命途工坊',
+   tags:hero?[hero.name,skill?.kind].filter(Boolean).join('、'):'',lore:skill?'【'+skill.kind+'】'+skill.name+'：'+source:hero?.lore||'',
+   kw:'',text:'',extra:0,boost:'',field:'无',uses:0,params:{},native:false,target:'',effects:[{when:'play',action:'draw',n:1}]}
+  if(hero&&!skill){
+   for(const k of ['cost','atk','hp','kw','target','effects','params'])card[k]=clone(hero[k]??'')
+  }else if(skill){
+   const act=/护盾/.test(source)?'shieldT':/治疗|恢复.{0,12}生命|回复.{0,12}生命/.test(source)?'healT':/造成.{0,80}伤害/.test(source)?(/敌方全体|所有敌方/.test(source)?'area':'strike'):'draw'
+   card.target=act==='strike'?'foe':['shieldT','healT'].includes(act)?'allies':''
+   card.effects=[{when:'play',action:act,n:act==='draw'?1:act==='area'?2:3,...(card.target?{target:'chosen'}:{})}]
+  }
+  card.text=render(card).text
+  return card
+ }
  function validateCard(c,base){
   const fail=s=>{throw Error('第 '+(c?.id||'?')+' 张牌 · '+s)}
   const int=(n,a,b,label)=>{if(!Number.isInteger(n)||n<a||n>b)fail(label+' 应为 '+a+' 至 '+b+' 的整数')}
@@ -47,6 +68,11 @@
    const v=c[k]
    if(v==null)continue
    if(typeof v!=='string'||v.length>2000||/[<>&"']/.test(v))fail(k+' 内容无效')
+  }
+  if(c.id>=10001){
+   if(c.id>99999||c.key!=='custom-'+c.id||c.native||!['随','法'].includes(c.type))fail('自制牌编号或类型不合法')
+   if(!c.name.trim()||c.name.length>60||!c.version?.trim()||c.version.length>24)fail('请填写名称和版本')
+   if(![...Object.keys(DB.powers),'开拓'].includes(c.path)||!['普通','精良','稀有','传说'].includes(c.rarity))fail('命途或稀有度不合法')
   }
   if(base&&['id','key','type','path','name','rarity'].some(k=>c[k]!==base[k]))fail('卡牌身份与版本不匹配')
   if(!c.params||Array.isArray(c.params)||typeof c.params!=='object')fail('缺少参数')
@@ -81,15 +107,53 @@
  }
  function validate(list,base){
   if(!Array.isArray(list)||!list.length)throw Error('需要至少一张卡牌')
+  if(list.length<DB.schema.length||base?.some((c,i)=>list[i]?.id!==c.id))throw Error('已有卡牌编号与顺序必须保留')
   const seen=new Set()
   list.forEach((c,i)=>{
    if(!c||!Number.isInteger(c.id)||c.id<1||seen.has(c.id))throw Error('卡牌编号重复或不合法')
    seen.add(c.id)
    validateCard(c,base?base.find(b=>b?.id===c.id):undefined)
    const schema=DB.schema?.[i]
+   if(!schema&&c.id<10001||schema&&c.id!==111+i)throw Error('卡牌编号与牌库不匹配')
    if(schema&&(schema[0]!==c.key||schema[1]!==c.type||schema[2]!==Object.keys(c.params).sort().join()))throw Error('卡牌结构与引擎不匹配 · '+c.id)
   })
   return list
+ }
+ const targets={ally:'一个友方随从',enemy:'一个敌方随从',any:'一个随从',foe:'一个敌方角色',allies:'一个友方角色'}
+ const compact=s=>s.replace(/(\d) (?=[点张个层])/g,'$1').replace(/([\u4e00-\u9fff]) (?=\d)/g,'$1')
+ // Only compile known card templates. Do not execute user-supplied code.
+ function parseEffects(card,input){
+  const lines=input.trim().split(/\n|。/).map(x=>x.replace(/\s+/g,'')).filter(Boolean)
+  if(!lines.length||lines.length>6)throw Error('请输入 1 至 6 条效果，每行一条。')
+  let target=''
+  const effects=lines.map((line,i)=>{
+   const fail=msg=>{throw Error('第 '+(i+1)+' 条 · '+msg)}
+   const parts=line.match(/^([^:：]+)[:：](.+)$/)
+   if(!parts)fail('请写明触发时机，例如「登场：抽取1张牌。」')
+   const [,label,desc]=parts
+   const when=label==='登场'&&card.type==='随'||label==='施放'&&card.type==='法'?'play':Object.keys(triggers).find(k=>triggers[k]===label)
+   if(!allowed({...card,target:''}).includes(when))fail('这张牌不支持该触发时机')
+   const hit=desc.match(/^(?:对(.+?))?造成(\d+)点伤害$/)
+   if(hit){
+    const n=Number(hit[2]),who=hit[1]
+    const simple={'敌方英雄':'damage','所有敌方随从':'area','所有敌方角色':'sweep'}
+    if(Object.hasOwn(simple,who))return {when,action:simple[who],n}
+    const chosen=(!who||who==='目标')?card.target:Object.keys(targets).find(k=>targets[k]===who||targets[k].slice(2)===who)
+    if(!chosen||!targets[chosen])fail('请在「打出目标」中选择目标，或写明对谁造成伤害')
+    if(when!=='play'||target&&target!==chosen)fail('只有打出时能选择目标，各条效果须共用同一目标')
+    target=chosen
+    return {when,action:'strike',n,target:'chosen'}
+   }
+   for(const action of ['draw','self','heal','shield','mana','scry','burn','burnAll','discard','healAll','shieldAll','weakenAll','buffAll']){
+    const num=desc.match(/\d+/)
+    if(num&&actions[action].replace(/\s+/g,'').replaceAll('{n}',num[0])===desc.replace(/^抽(\d)/,'抽取$1'))return {when,action,n:Number(num[0])}
+   }
+   fail('未识别「'+desc+'」，请改用下方动作编辑器')
+  })
+  const next={...card,target,effects}
+  validateCard(next,card)
+  next.text=render(next).text
+  return next
  }
  function render(c){
   const fmt=t=>t.replace(/\{([^{}]+)\}/g,(_,key)=>c.params[key]??'?')
@@ -99,24 +163,24 @@
    let desc=actions[row.action].replaceAll('{n}',row.n)
    const name={self:'自身',ownHero:'己方英雄',enemyHero:'敌方英雄',randomEnemy:'一个随机敌方角色',randomEnemyMinion:'一个随机敌方随从',randomAlly:'一个随机友方角色',randomAllyMinion:'一个随机友方随从'}[row.target]
    if(name)desc=desc.replace('目标',name)
+   else if(row.target==='chosen'&&targets[c.target])desc=desc.replace('目标',targets[c.target])
    if(c.type==='法'){
     const statPair=previous?.action==='attackUp'&&row.action==='healthUp'&&row.when==='play'&&previous.when==='play'&&row.target===previous.target&&c.target==='ally'
-    if(statPair)extra[extra.length-1]='使一个友方随从获得 +'+previous.n+'/+'+row.n+'。'
+    if(statPair)extra[extra.length-1]='施放：使一个友方随从获得 +'+previous.n+'/+'+row.n+'。'
     else if(row.when==='play'){
-     const chosen={ally:'一个友方随从',enemy:'一个敌方随从',any:'一个随从',foe:'一个敌方角色',allies:'一个友方角色'}
-     extra.push(desc.replace('目标',chosen[c.target]||'目标')+'。')
+     extra.push('施放：'+desc.replace('目标',targets[c.target]||'目标')+'。')
     }
-    else extra.push('赋予该随从「'+triggers[row.when]+'，'+desc.replace('目标','自身')+'」。')
+    else extra.push('施放：赋予该随从「'+triggers[row.when]+'：'+desc.replace('目标','自身')+'」。')
    }else if(previous?.when===row.when){
     extra[extra.length-1]=extra.at(-1).slice(0,-1)+'，然后'+desc+'。'
    }else{
-    extra.push((row.when==='play'&&c.type==='随'?'登场':triggers[row.when])+'，'+desc+'。')
+    extra.push((row.when==='play'&&c.type==='随'?'登场':triggers[row.when])+'：'+desc+'。')
    }
    previous=row
   }
-  if(c.params?.里程&&c.effects.some(r=>r.when==='crown'))extra.unshift('每累计对敌方造成 '+c.params.里程+' 点伤害，加冕一次。')
+  if(c.params?.里程&&c.effects.some(r=>r.when==='crown'))extra.unshift('加冕条件：每累计对敌方造成 '+c.params.里程+' 点伤害，加冕一次。')
   const kw=c.native?c.kw:c.kw.split('、').filter(k=>keywordList.includes(k)).join('、')
-  return {...c,kw,text:[c.native?fmt(c.text):kw,...extra].filter(Boolean).join('\n'),uses:c.native?(c.params.次数||0):0,extra:c.native?c.extra:0,boost:c.native?fmt(c.boost):''}
+  return {...c,kw,text:[c.native?fmt(c.text):kw,...extra.map(compact)].filter(Boolean).join('\n'),uses:c.native?(c.params.次数||0):0,extra:c.native?c.extra:0,boost:c.native?fmt(c.boost):''}
  }
  function install(list){
   validate(list)
@@ -124,5 +188,5 @@
   DB.cards=[]
   for(const c of list)DB.cards[c.id]=render(c)
  }
- globalThis.Forge={clone,actions,arrival,triggers,allowed,limit,min,validate,validateCard,install,render,rawURL,editURL:address+'/edit/main/cards.json'}
+ globalThis.Forge={skills,createCard,parseEffects,clone,actions,arrival,triggers,allowed,limit,min,validate,validateCard,install,render,rawURL,editURL:address+'/edit/main/cards.json'}
 })();

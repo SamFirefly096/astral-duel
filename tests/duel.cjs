@@ -10,7 +10,7 @@ Math.random=()=>((seed=seed*16807%2147483647)-1)/2147483646
 
 assert.equal(pool.length,DB.source.length)
 assert.equal(decks.length,4)
-assert.equal(DB.schema.length,pool.length)
+assert.equal(DB.schema.length,pool.filter(c=>c.id<10001).length)
 decks.forEach(d=>assert.equal(validate(d),''))
 const paths=Object.keys(powers)
 const all=[...decks,...paths.map(path=>{
@@ -22,6 +22,18 @@ const all=[...decks,...paths.map(path=>{
 const newCards=pool.filter(c=>c.key.startsWith('hsr-'))
 assert(newCards.length>0,'需要星穹铁道新卡')
 assert(newCards.every(c=>c.native===false&&c.version&&c.lore&&c.source==='星铁 '+c.version))
+
+// New cards share the same rule validation and can be appended without changing the base schema.
+{
+ const hero=cards[111],skill=Forge.skills(hero)[1]
+ const spell=Forge.createCard(DB.source,hero,skill)
+ assert.deepEqual([spell.name,spell.path,spell.version,spell.type],[skill.name,hero.path,hero.version,'法'])
+ const parsed=Forge.parseEffects(spell,'施放：对一个敌方随从造成1点伤害。')
+ assert.deepEqual(parsed.effects,[{when:'play',action:'strike',n:1,target:'chosen'}])
+ assert.equal(parsed.target,'enemy')
+ Forge.validate([...DB.source,parsed],DB.source)
+ assert.throws(()=>Forge.parseEffects(parsed,'施放：没有注册的动作。'))
+}
 
 function fixture(path='毁灭'){
  const deck=all.find(d=>d.path===path)||decks[0]
@@ -44,7 +56,7 @@ const dummy=pool.find(c=>c.id>110&&c.type==='随'&&c.cost<=2)||newCards.find(c=>
 assert(pool.every(c=>!('energy' in c)&&c.type!=='装'&&c.effects.every(r=>r.action!=='energy'&&r.when!=='ult')))
 assert(pool.filter(c=>c.key.startsWith('hsr-lc-')).every(c=>c.type==='法'))
 // Every card can be cast once in an ordinary game.
-for(const c of pool){
+for(const c of pool.filter(c=>c.id<10001)){
  const g=fixture(c.path==='开拓'?'智识':c.path)
  const a=unit(g,dummy.id)
  if(!g.opp.board.length)unit(g,dummy.id,g.opp)
