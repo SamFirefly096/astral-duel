@@ -75,7 +75,7 @@ for(const c of pool.filter(c=>c.id<10001)){
 // Status timing, fixed neighbours and manual targeting.
 {
  const g=fixture(),p=g.me
- const [a,b,c,d]=Array.from({length:4},()=>unit(g,689))
+ const [a,b,c,d]=Array.from({length:4},()=>Object.assign(unit(g,111),{atk:8,hp:8,max:8}))
  a.fresh=false
  const status=(action,n,target)=>{const prev=cards[111]
   try{
@@ -144,6 +144,28 @@ for(const path of paths){
  put(g,689)
  assert.deepEqual(g.me.board.map(v=>v.id),[689])
  assert(!g.opp.board.length&&g.players.every(p=>!p.field))
+}
+// Independent of the editable skill loadout.
+{
+ const g=fixture(),prev=cards[689]
+ cards[689]={...prev,aeonSkills:['draw','strike','area','damage'].map(action=>({name:action,action,n:1}))}
+ const god=unit(g,689),enemy=unit(g,111,g.opp)
+ assert(!g.useAeon(god,1,god))
+ assert(g.useAeon(god,1,enemy))
+ assert(!g.useAeon(god,1))
+ assert(g.useAeon(god,3))
+ assert(!g.useAeon(god,2))
+ g.end()
+ assert(!g.useAeon(god,2))
+ g.end()
+ assert(!g.useAeon(god,3))
+ assert(g.useAeon(god,2))
+ assert(!g.attack(god,g.opp.hero))
+ assert(g.useAeon(god,0))
+ assert(!g.attack(god,g.opp.hero))
+ g.end();g.end()
+ assert(g.attack(god,g.opp.hero))
+ cards[689]=prev
 }
 
 // summon token (景元 · 神君)

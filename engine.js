@@ -396,13 +396,40 @@ class Duel {
   if(p.board.length>=7)return
   const {id}=c,d=C[id]
   const u={id,uid:'m'+(++this.seq),i:p.i,card:c,hp:d.hp,max:d.hp,atk:d.atk,sh:0,fresh:true,spent:false,progress:0,grants:[]}
+  if(d.aeonSkills){u.rites=[];u.casts=0}
   u.barrier=kw(u,'屏障');u.stealth=kw(u,'隐匿')
   p.board.push(u)
   this.event('enter',{uid:u.uid})
   return u
  }
  atk(u){return u.atk+(native(u)===64?this.live(this.players[u.i]).filter(v=>v!==u&&kw(v,'虫群')).length*val(u).攻击:0)}
+ aeonError(u,k){
+  if(!Number.isInteger(k)||!u?.rites||!C[u.id].aeonSkills[k]||!this.me.board.includes(u)||!this.active||u.hp<=0)return '不可用'
+  if(u.rites.includes(k))return '已使用'
+  if(u.freeze)return '禁锢中'
+  if(u.casts>=2)return '本回合已满'
+  return ''
+ }
+ useAeon(u,k,t){
+  if(this.aeonError(u,k))return false
+  const s=C[u.id].aeonSkills[k],{action,n}=s,p=this.me,e=this.opp
+  if(action==='strike'&&(t?!this.targets('enemy').includes(t):this.targets('enemy').length))return false
+  u.rites.push(k);u.casts++
+  this.log(C[u.id].name+' · '+s.name+' · '+Forge.aeonText(s))
+  switch(action){
+   case 'blood':this.hit(p.hero,n);this.draw(p,n);break
+   case 'draw':this.draw(p,n);break
+   case 'heal':this.heal(p.hero,n);break
+   case 'damage':this.hit(e.hero,n,u);break
+   case 'strike':if(t)this.hit(t,n,u);break
+   case 'area':this.live(e).forEach(v=>this.hit(v,n,u));break
+   case 'quake':for(const v of [...this.live(p),...this.live(e)])if(v!==u)this.hit(v,n,u);break
+  }
+  this.finish()
+  return true
+ }
  attackTargets(u,ignoreIce=false){
+  if(u?.rites&&(u.rites.length<4||u.casts))return []
   if(!this.active||!u||u.hero||u.i!==this.turn||u.spent||u.freeze||(!ignoreIce&&u.ice)||!this.atk(u)||!this.me.board.includes(u))return []
   if(u.fresh&&!kw(u,'突进')&&!kw(u,'冲锋'))return []
   const a=this.opp.board.filter(v=>!v.stealth)
@@ -672,6 +699,7 @@ class Duel {
    if(u.dot){this.hit(u,u.dot);u.dot--}
    if(u.hero)continue
    u.fresh=false;u.spent=false
+   if(u.rites)u.casts=0
    if(u.hp<=0||u.freeze)continue
    if(kw(u,'燃魂')){this.hit(u,1);u.atk++}
   }
@@ -734,6 +762,18 @@ class Duel {
    return
   }
   if(!this.active)return
+  for(const u of p.board)if(u.rites){
+   const skills=C[u.id].aeonSkills
+   const k=best(skills.map((_,i)=>i).filter(i=>!this.aeonError(u,i)),i=>{
+    const {action,n}=skills[i]
+    return {damage:10+n,strike:this.targets('enemy').length?9:0,area:e.board.length*3,quake:e.board.length-p.board.length+1,blood:p.hero.hp+p.hero.sh<=n?-100:2,heal:3,draw:2}[action]
+   })
+   if(k!=null){
+    const s=skills[k]
+    if(s.action==='blood'&&p.hero.hp+p.hero.sh<=s.n)continue
+    return this.useAeon(u,k,s.action==='strike'?best(this.targets('enemy'),v=>this.atk(v)+(v.hp<=s.n?10:0)):null)
+   }
+  }
   const attackers=p.board.filter(v=>this.attackTargets(v).includes(e.hero))
   if(attackers.length&&attackers.reduce((n,v)=>n+this.atk(v),0)>=e.hero.hp+e.hero.sh)return this.attack(attackers[0],e.hero)
   const choose=(m,id)=>best(this.targets(m),v=>{

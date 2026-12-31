@@ -78,6 +78,14 @@
   card.text=render(card).text
   return card
  }
+ const aeonActions={
+  blood:'己方英雄受到 {n} 点伤害，抽 {n} 张牌',
+  strike:'对一个敌方随从造成 {n} 点伤害',
+  quake:'对所有其他随从造成 {n} 点伤害',
+  damage:'对敌方英雄造成 {n} 点伤害',
+  draw:'抽 {n} 张牌',heal:'为己方英雄恢复 {n} 点生命',area:'对所有敌方随从造成 {n} 点伤害'
+ }
+ const aeonText=s=>aeonActions[s.action].replaceAll('{n}',s.n)
  function validateCard(c,base){
   const fail=s=>{throw Error('第 '+(c?.id||'?')+' 张牌 · '+s)}
   const int=(n,a,b,label)=>{if(!Number.isInteger(n)||n<a||n>b)fail(label+' 应为 '+a+' 至 '+b+' 的整数')}
@@ -91,6 +99,16 @@
    const v=c[k]
    if(v==null)continue
    if(typeof v!=='string'||v.length>2000||/[<>&"']/.test(v))fail(k+' 内容无效')
+  }
+  if(c.aeonSkills!==undefined){
+   const list=c.aeonSkills
+   if(c.type!=='随'||!Array.isArray(list)||list.length!==4)fail('星神随从需要四个技能')
+   for(const skill of list){
+    if(typeof skill?.name!=='string'||!skill.name.trim()||skill.name.length>16||/[<>&"']/.test(skill.name))fail('请填写有效的星神技能名')
+    if(!Object.hasOwn(aeonActions,skill.action))fail('星神技能效果无效')
+    int(skill.n,1,10,'技能数值')
+   }
+   if(new Set(list.map(s=>s.name.trim())).size!==4)fail('星神技能名不能重复')
   }
   if(c.deleted!=null&&typeof c.deleted!=='boolean')fail('删除标记不合法')
   if(c.sourceKey!=null&&(typeof c.sourceKey!=='string'||!/^[a-zA-Z0-9_.-]{1,100}$/.test(c.sourceKey)))fail('来源标识不合法')
@@ -215,7 +233,7 @@
   }
   if(c.params?.里程&&c.effects.some(r=>r.when==='crown'))extra.unshift('加冕条件：每累计对敌方造成 '+c.params.里程+' 点伤害，加冕一次。')
   const kw=c.native?c.kw:keywords(c.kw).filter(k=>keywordList.includes(k)).join('；')
-  return {...c,kw,text:[c.native?fmt(c.text):kw,...extra.map(compact)].filter(Boolean).join('\n'),uses:c.native?(c.params.次数||0):0,extra:c.native?c.extra:0,boost:c.native?fmt(c.boost):''}
+  return {...c,kw,text:[c.native?fmt(c.text):kw,c.aeonSkills?"星神：每回合可用两项技能，四项各用一次，从下个己方回合起可攻击。":"",...extra.map(compact)].filter(Boolean).join('\n'),uses:c.native?(c.params.次数||0):0,extra:c.native?c.extra:0,boost:c.native?fmt(c.boost):''}
  }
  function install(list){
   validate(list)
@@ -223,5 +241,5 @@
   DB.cards=[]
   for(const c of list)DB.cards[c.id]=render(c)
  }
- globalThis.Forge={randomModes,playMode,keywords,skills,createCard,parseEffects,clone,actions,arrival,triggers,allowed,limit,min,validate,validateCard,install,render,rawURL,editURL:address+'/edit/main/cards.json'}
+ globalThis.Forge={aeonActions,aeonText,randomModes,playMode,keywords,skills,createCard,parseEffects,clone,actions,arrival,triggers,allowed,limit,min,validate,validateCard,install,render,rawURL,editURL:address+'/edit/main/cards.json'}
 })();

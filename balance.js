@@ -38,7 +38,7 @@
   for(const e of c.effects)effects+=effectValue(e)*(e.when==='crown'?4/r.里程:1)
   if(c.effects.some(e=>e.when==='crown'))notes.push('加冕按 8 点累计伤害估算')
   if(c.target==='ally'&&c.effects.some(e=>e.action==='strike'))notes.push('对友方造成的伤害也可用于触发反击')
-  if(c.effects.some(e=>Object.hasOwn(situational,e.action)))notes.push('特殊机制未完整计价')
+  if(c.aeonSkills||c.effects.some(e=>Object.hasOwn(situational,e.action)))notes.push('特殊机制未完整计价')
   if(c.effects.some(e=>!['play','death','crown'].includes(e.when)))notes.push('持续效果按两次触发估计')
   const value=round(body+keys+effects),delta=round(value-budget)
   const score=Math.max(0,Math.round(100-Math.abs(delta)/Math.max(3,budget)*100))

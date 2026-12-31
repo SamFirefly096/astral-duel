@@ -261,6 +261,8 @@ function openEditor(id,scroll=0){
   const aim=Forge.actions[r.action].includes('目标')?'<label>效果目标 '+choose('row.'+i+'.target',{'':'默认目标',chosen:'登场目标',self:'自身',enemyHero:'敌方英雄',ownHero:'己方英雄',randomEnemy:'随机敌方角色',randomEnemyMinion:'随机敌方随从',randomAlly:'随机友方角色',randomAllyMinion:'随机友方随从',attack:'交战目标'},r.target||'')+'</label>':''
   return '<div class="effect-row">'+choose('row.'+i+'.when',times,r.when)+choose('row.'+i+'.action',actions,r.action)+amount+icon('dropEffect:'+i,'close','移除效果')+'</div>'+aim
  }).join('')
+ const aeon=d.type!=='随'?'':'<label class="native-toggle"><input type="checkbox" data-key="isAeon" '+(d.aeonSkills?'checked':'')+'>星神随从 · 四个主动技能</label>'+
+ (d.aeonSkills||[]).map((s,i)=>'<div class="aeon-edit"><input data-key="aeon.'+i+'.name" maxlength="16" value="'+esc(s.name)+'">'+choose('aeon.'+i+'.action',Forge.aeonActions,s.action)+num('','aeon.'+i+'.n',s.n,10,1)+'</div>').join('')
  const identity=creating?'<div class="numbers"><label>卡名<input data-key="name" maxlength="60" value="'+esc(d.name)+'"></label><label>版本<input data-key="version" maxlength="24" value="'+esc(d.version)+'"></label>'+
   [['path','命途',[...paths,'开拓']],['type','类型',['随','法']],['rarity','稀有度',['普通','精良','稀有','传说']]].map(([k,title,ls])=>'<label>'+title+choose(k,Object.fromEntries(ls.map(v=>[v,k==='type'?types[v]:v])),d[k])+'</label>').join('')+'</div><p class="muted">初始效果仅作参考，请核对左侧估值和目标后再提交。'+esc(d.tags)+'</p>'+(d.lore?'<details><summary>原始资料</summary><p>'+esc(d.lore)+'</p></details>':''):''
  const body='<div class="editor-body"><div id="editorPreview"></div><div class="edit-form"><h3>'+esc(d.name)+'　<small>'+d.key+'</small></h3>'+identity+'<div class="numbers">'+
@@ -270,7 +272,7 @@ function openEditor(id,scroll=0){
  (Object.keys(d.params).length?'<div class="numbers">'+Object.entries(d.params).map(([k,v])=>num(k,'params.'+k,v,Forge.limit(k),Forge.min(k))).join('')+'</div>':'<p class="muted">下方动作按顺序结算。选择友方随从的法术可赋予持续能力。</p>')+
  (!d.native?'<label>打出目标 '+choose('target',targets,d.target||'')+'</label>':'')+
  (!d.native?'<details><summary>用文字生成效果</summary><p class="muted">每行一条，支持冰冻、感电、风化、伤害、抽牌等。未指定目标时，指向效果会在登场后等待点选。解析会替换下方动作，请先核对预览。</p><label class="text-label">效果文字<textarea id="effectInput" rows="3" maxlength="600" placeholder="'+(d.type==='法'?'施放：对一个敌方随从造成1点伤害。':'登场：对一个敌方随从造成1点伤害。')+'">'+esc(unparsed)+'</textarea></label>'+btn('parseEffects','解析并预览','plain')+'<p id="parseError" class="danger" role="alert"></p></details>':'')+
- '<div class="effect-head"><h3>自定义效果</h3>'+btn('extraEffect',ic('add')+'添加','plain',d.effects.length>=6?'disabled':'')+'</div>'+rows+
+ '<div class="effect-head"><h3>自定义效果</h3>'+btn('extraEffect',ic('add')+'添加','plain',d.effects.length>=6?'disabled':'')+'</div>'+rows+aeon+
  '<p class="muted" id="previewText"></p>'+
  '<details><summary>关键词与牌面描述</summary><label class="text-label">关键词（用；分隔）<input data-key="kw" value="'+esc(d.kw)+'"></label><p class="muted">嘲讽、冲锋、突进等战斗关键词直接生效。复杂机制由上方参数与动作决定。</p>'+
  (d.native?field('牌面描述', 'text')+(d.boost?field('强化描述','boost'):'')+'<p class="muted">花括号引用实战参数。只改描述不会新增动作。</p>':'')+'</details></div></div>'+
@@ -291,7 +293,13 @@ function openEditor(id,scroll=0){
   if(!k)return
   const value=el.type==='number'?el.valueAsNumber:el.value
   const [group,i,prop]=k.split('.')
+  if(k==='isAeon'){
+   if(el.checked)d.aeonSkills=['damage','strike','area','draw'].map((action,i)=>({name:'技能'+(i+1),action,n:1}))
+   else delete d.aeonSkills
+   openEditor(null,form.scrollTop);return
+  }
   if(k==='type'){
+   delete d.aeonSkills
    Object.assign(d,{type:value,atk:value==='随'?3:0,hp:value==='随'?3:0,kw:'',params:{},target:'',effects:[{when:'play',action:'draw',n:1}]})
    openEditor(null,form.scrollTop);return
   }
@@ -305,6 +313,7 @@ function openEditor(id,scroll=0){
    if(prop==='when'&&value!=='play'&&Object.hasOwn(Forge.arrival,d.effects[i].action))d.effects[i].action='draw'
    if(prop==='action'&&['betray','swallow'].includes(value)){d.target='enemy';d.effects[i].target='chosen'}
   }
+  else if(group==='aeon')d.aeonSkills[i][prop]=value
   else if(group==='params')d.params[i]=value
   else d[k]=value
   if(k==='target'||group==='row'&&prop!=='n'){openEditor(null,form.scrollTop);return}
@@ -533,7 +542,7 @@ function detail(id,actions='',more='',cost){
  const keys=Object.keys(keywords).filter(k=>d.kw?.includes(k)||['冰冻','感电','风化'].includes(k)&&d.text.includes(k))
  const meta=[d.path,types[d.type]+'牌',d.rarity,d.version?'星铁 '+d.version:'',d.set].filter(Boolean).join('　·　')
  const lore=d.lore?'<details class="lore"><summary>星穹铁道原技能</summary><p>'+esc(d.lore).replaceAll('\n','<br>')+'</p></details>':''
- dialog('', '<div class="detail"><div class="large-card">'+card(id,cost)+'</div><div class="info"><h2>'+d.name+'</h2><small>'+meta+'</small><p>'+esc(d.text).replaceAll('\n','<br>')+'</p>'+lore+(d.extra?'<p class="yellow">爆能强化（+'+d.extra+'）　'+esc(d.boost)+'</p>':'')+more+(keys.length?'<div class="definitions">'+keys.map(k=>'<p><b>'+k+'</b>　'+keywords[k]+'</p>').join('')+'</div>':'')+'</div></div>'+(actions?'<div class="actions">'+actions+'</div>':''),'wide inspect')
+ dialog('', '<div class="detail"><div class="large-card">'+card(id,cost)+'</div><div class="info"><h2>'+d.name+'</h2><small>'+meta+'</small><p>'+esc(d.text).replaceAll('\n','<br>')+'</p>'+(d.aeonSkills||[]).map(s=>'<p><b class="yellow">'+esc(s.name)+'</b>　'+Forge.aeonText(s)+'</p>').join('')+lore+(d.extra?'<p class="yellow">爆能强化（+'+d.extra+'）　'+esc(d.boost)+'</p>':'')+more+(keys.length?'<div class="definitions">'+keys.map(k=>'<p><b>'+k+'</b>　'+keywords[k]+'</p>').join('')+'</div>':'')+'</div></div>'+(actions?'<div class="actions">'+actions+'</div>':''),'wide inspect')
 }
 function manage(){
  const row=(d,i)=>'<div class="item">'+art(portrait(d))+'<b>'+esc(pathLabel(d))+'</b><span>'+ (d.free?'自由':'经典')+'</span>'+btn('edit:'+i,ic('edit')+(i<4?'复制编辑':'编辑'),'plain')+(i<4?'':icon('delete:'+i,'close','删除卡组'))+'</div>'
@@ -614,13 +623,13 @@ function board(){
  const pending=intent?.k!=null?p.hand[intent.k]:null
  const staged=pending?btn('undo',art(pending.id)+'<b>'+esc(C[pending.id].name)+'</b><small>点此收回</small>','pending-card'+(p.board.length===7?' overflow':''),'aria-label="收回'+esc(C[pending.id].name)+'"'):''
  const tag=t=>'<i>'+t+'</i>'
- const badges=u=>'<span class="badges">'+(u.sh?tag('盾'+u.sh):'')+(u.barrier?tag('屏'): '')+(u.freeze?tag('禁'): '')+(u.ice?tag('冻'):'')+(u.shock?tag('电'+u.shock):'')+(u.wind?tag('风'+u.wind):'')+(u.stealth?tag('隐'):'')+(u.dot?tag('蚀'+u.dot):'')+(u.burn?tag('燃'+u.burn):'')+(u.crown?tag('冕'+u.crown):'')+'</span>'
+ const badges=u=>'<span class="badges">'+(u.rites?tag('技'+u.rites.length+'/4'):'')+(u.sh?tag('盾'+u.sh):'')+(u.barrier?tag('屏'): '')+(u.freeze?tag('禁'): '')+(u.ice?tag('冻'):'')+(u.shock?tag('电'+u.shock):'')+(u.wind?tag('风'+u.wind):'')+(u.stealth?tag('隐'):'')+(u.dot?tag('蚀'+u.dot):'')+(u.burn?tag('燃'+u.burn):'')+(u.crown?tag('冕'+u.crown):'')+'</span>'
  const opponent=e.hand.map((c,i)=>'<i style="--i:'+(i-(e.hand.length-1)/2)+'">'+ic('star')+'</i>').join('')
  const hero=a=>'<div class="captain '+(a.i?'opp':'own')+'">'+btn('unit:'+a.hero.uid,art(portrait(a.info))+'<span class="hp">'+a.hero.hp+'</span>'+badges(a.hero),'hero '+(valid.includes(a.hero)?'target':''),'data-uid="'+a.hero.uid+'" aria-label="'+(a.i?'敌方':'己方')+'英雄"')+
  btn('skill:'+a.i,sym(a.path)+'<small>'+(a.power?'✓':'2')+'</small>','skill '+(turn&&!a.i&&!g.skillError()?'ready':'')+(a.power?' spent':''),'aria-label="'+a.path+'回响"')+
  '<div class="hero-label"><b>'+esc(a.info.name)+'</b><small>'+a.path+' · '+(a.i?'AI':'我方')+'</small></div></div>'
  const lane=a=>'<div class="lane '+(a.i?'top':'low')+'">'+a.board.map(u=>{
-  const active=turn&&g.attackTargets(u).length>0
+  const active=turn&&(g.attackTargets(u).length>0||C[u.id].aeonSkills?.some((_,i)=>!g.aeonError(u,i)))
   return btn('unit:'+u.uid,'<span class="avatar">'+art(u.id)+'</span><span class="unit-name">'+C[u.id].name+'</span><span class="atk">'+g.atk(u)+'</span><span class="hp '+(u.hp<u.max?'damaged':'')+'">'+u.hp+'</span>'+badges(u)+(kw(u,'嘲讽')?'<em>嘲讽</em>':''),
    'unit '+(active?'ready ':'')+(valid.includes(u)?'target ':'')+(intent?.u===u?'selected ':'')+(kw(u,'嘲讽')?'guard ':'')+(u.freeze||u.ice?'frozen ':'')+(u.spent?'spent':''),
    'data-uid="'+u.uid+'" aria-label="'+C[u.id].name+'"')
@@ -710,15 +719,26 @@ function unitInfo(u){
  const grants=(u.grants||[]).map(id=>'<p>法术 · '+esc(C[id].name)+'　'+esc(C[id].text)+'</p>').join('')
  detail(u.id,'','<p class="yellow">当前攻防 '+g.atk(u)+' / '+u.hp+'（上限 '+u.max+'）　护盾 '+u.sh+statusText(u)+(u.freeze?'　禁锢中':'')+(C[u.id].params?.里程?'　加冕 '+(u.crown||0)+' 次 · 进度 '+u.progress+'/'+C[u.id].params.里程:'')+'</p>'+grants)
 }
+function aeonPanel(u){
+ const d=C[u.id],ready=g.attackTargets(u).length>0
+ const options=d.aeonSkills.map((skill,k)=>{
+  const reason=u.rites.includes(k)?'已使用':u.i?'敌方技能':g.aeonError(u,k)
+  const empty=skill.action==='strike'&&!g.targets('enemy').length
+  return btn('castAeon:'+u.uid+':'+k,'<b>'+esc(skill.name)+'</b><small>'+(reason||(empty?'无目标 · 空放':'可使用'))+'</small><span>'+Forge.aeonText(skill)+'</span>','',reason?'disabled':'')
+ }).join('')
+ const note=u.rites.length===4?(u.casts?'下个己方回合解锁普通攻击':'已解锁普通攻击'):'已用 '+u.rites.length+' / 4　·　本回合已用 '+u.casts+' / 2'
+ dialog(d.name,'<div class="aeon-grid">'+options+'</div><div class="actions"><b>'+note+'</b>'+ (ready?gold('aeonAttack:'+u.uid,'普通攻击'):'')+'</div>','wide')
+}
 function tapUnit(uid){
  const u=g.find(uid)
  if(intent){
   if(legal().includes(u)){
-   const {k,b,boost,skill,field,u:src}=intent
-   advance(()=>src?g.attack(src,u):skill?g.skill(u,field):g.play(k,u,b,boost))
-  }else if(intent.u===u)aim(null)
+   const {k,b,boost,skill,field,u:src,god,slot}=intent
+   advance(()=>god?g.useAeon(god,slot,u):src?g.attack(src,u):skill?g.skill(u,field):g.play(k,u,b,boost))
+  }else if(intent.u===u||intent.god===u)aim(null)
   else toast('请选择发光的目标')
- }else if(g.turn===0&&g.attackTargets(u).length)aim({u,m:'attack'})
+ }else if(u?.rites)aeonPanel(u)
+ else if(g.turn===0&&g.attackTargets(u).length)aim({u,m:'attack'})
  else unitInfo(u)
 }
 function hand(k){
@@ -872,6 +892,14 @@ function act(v){
   case 'hand':if(intent)aim(null);hand(i);break
   case 'play':play(i,j,!!Number(z));break
   case 'end':advance(()=>g.end());break
+  case 'castAeon':{
+   const u=g.find(s)
+   if(g.aeonError(u,j))return
+   if(C[u.id].aeonSkills[j].action==='strike'&&g.targets('enemy').length)aim({god:u,slot:j,m:'enemy'})
+   else advance(()=>g.useAeon(u,j))
+   break
+  }
+  case 'aeonAttack':if(g.attackTargets(g.find(s)).length)aim({u:g.find(s),m:'attack'});break
   case 'unit':tapUnit(s);break
   case 'undo':aim(null);break
   case 'skill':case 'field':skillInfo(i,a==='field');break

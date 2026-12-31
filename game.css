@@ -397,3 +397,10 @@ aside{width:max(29vw,226px);padding:2rem;display:flex;flex-direction:column;back
 .pending-card b,.pending-card small{width:100%;background:#101a30dd;padding:.4rem;font-size:max(10px,1.75rem)}
 .pending-card small{color:var(--gold)}
 .pending-card.overflow{position:absolute;right:-13%;top:0}
+.aeon-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.6rem;margin:2rem 0}
+.aeon-grid button{display:grid;grid-template-columns:1fr auto;gap:1rem;text-align:left;align-items:center;padding:2.4rem;border:1px solid #cea860;background:linear-gradient(120deg,#392c32,#182038);color:#ffe2a6;font-size:max(14px,2.6rem);border-radius:1rem}
+.aeon-grid span{grid-column:1/-1;color:#eee;font-size:max(12px,2.1rem)}
+.aeon-grid button:disabled{opacity:.55;border-color:#768197}
+.aeon-grid button:enabled:hover{background:#58422b}
+.aeon-edit{display:grid;grid-template-columns:30% 1fr 14%;gap:1rem;margin:1rem 0}
+.aeon-edit input,.aeon-edit select,.aeon-edit label{width:100%;min-width:0}
