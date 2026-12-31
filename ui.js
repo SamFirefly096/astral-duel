@@ -134,7 +134,7 @@ const {clone,validateCard,render}=Forge
 const original=clone(DB.source)
 const baseOf=id=>original.find(c=>c.id===id)
 const getVersions=()=>DB.source.filter(c=>JSON.stringify(c)!==JSON.stringify(baseOf(c.id)))
-let draft,creationBase,stagedCards,pendingId=0,writing=false
+let draft,creationBase,stagedCards,writing=false
 function applyCard(raw){
  const idx=DB.source.findIndex(c=>c.id===raw.id)
  if(idx<0&&raw.id<10001)throw Error('找不到原牌 '+raw.id)
@@ -166,6 +166,66 @@ function restoreDrafts(){
   changes.forEach(applyCard)
  }catch{toast('本地卡牌与当前版本不兼容，已使用原牌库')}
 }
+function draftBadgeText(){
+ const n=getVersions().length
+ return '草稿'+(n?' '+n:'')
+}
+function refreshDraftBadge(){
+ const el=$('#draftButton')
+ if(el)el.textContent=draftBadgeText()
+}
+function draftSummary(card){
+ const base=baseOf(card.id)
+ if(!base)return '新卡'
+ const tags=[]
+ if(!!base.deleted!==!!card.deleted)tags.push(card.deleted?'删除':'恢复')
+ if(base.type!==card.type)tags.push('类型 '+(types[base.type]||base.type)+'→'+(types[card.type]||card.type))
+ if(base.cost!==card.cost)tags.push('费用 '+base.cost+'→'+card.cost)
+ if(base.atk!==card.atk)tags.push('攻击 '+base.atk+'→'+card.atk)
+ if(base.hp!==card.hp)tags.push('生命 '+base.hp+'→'+card.hp)
+ if(base.extra!==card.extra)tags.push('爆能 '+base.extra+'→'+card.extra)
+ if(base.rarity!==card.rarity)tags.push('稀有度 '+base.rarity+'→'+card.rarity)
+ if(base.type==='战'&&base.field!==card.field)tags.push('战场 '+base.field+'→'+card.field)
+ if(base.name!==card.name)tags.push('卡名')
+ if(base.version!==card.version)tags.push('版本')
+ if(base.path!==card.path)tags.push('命途')
+ if(!card.native&&JSON.stringify(base.effects)!==JSON.stringify(card.effects))tags.push('效果')
+ if(JSON.stringify(base.aeonSkills)!==JSON.stringify(card.aeonSkills))tags.push('星神技能')
+ if(JSON.stringify(base.params)!==JSON.stringify(card.params))tags.push('参数')
+ if(JSON.stringify(base.kw)!==JSON.stringify(card.kw))tags.push('关键词')
+ if((base.target||'')!==(card.target||''))tags.push('打出目标')
+ if(base.native!==card.native)tags.push('原有效果开关')
+ return tags.join('；')||(JSON.stringify(base)===JSON.stringify(card)?'已修改':'其他字段')
+}
+function removeNewCard(id){
+ const idx=DB.source.findIndex(c=>c.id===id)
+ if(idx<0)return
+ const at=pool.indexOf(C[id])
+ if(at>=0)pool.splice(at,1)
+ delete C[id]
+ DB.source.splice(idx,1)
+}
+function draftDialog(){
+ const drafts=getVersions()
+ const rows=drafts.map(c=>{
+  const base=baseOf(c.id)
+  const summary=base?draftSummary(c):'新卡'
+  return '<div class="item draft-item"><b>'+esc(c.name)+'</b><span>'+esc(summary)+'</span><small>#'+c.id+' · '+esc(c.path)+' · '+esc(types[c.type]||c.type)+'</small><div class="draft-actions">'+btn('draftEdit:'+c.id,'编辑','plain')+btn('revertDraft:'+c.id,'还原','plain')+'</div></div>'
+ }).join('')
+ const lead=drafts.length?'以下修改只保存在本机，尚未写入 GitHub。确认无误后点「统一推送」，这些草稿会合并为一次提交。'+(SUBMIT_MODE?'':'当前页面没有连接推送服务。'):'还没有草稿。编辑卡牌后点「存入草稿」。'
+ dialog('修改草稿','<div class="article"><p class="muted">'+lead+'</p><div class="list draft-list">'+(rows||'<p class="muted">暂无待推送的修改。</p>')+'</div><div class="actions">'+btn('close','关闭','plain')+(drafts.length?btn('resetDB','全部还原','plain danger'):'')+(SUBMIT_MODE?gold('submitDialog','统一推送'+(drafts.length?'（'+drafts.length+' 张）':''),!drafts.length):'')+'</div></div>','wide')
+}
+function revertDraft(id){
+ try{
+  const base=baseOf(id)
+  if(base)applyCard(clone(base))
+  else removeNewCard(id)
+  const saved=persistPool()
+  refresh()
+  draftDialog()
+  toast(saved?'已还原草稿，线上不受影响':'已还原，当前页面生效')
+ }catch(e){toast(e.message)}
+}
 function estimateHTML(raw){
  const report=boost=>{
   const r=estimateCard(raw,boost)
@@ -186,7 +246,7 @@ function sourceDescription(card){
  (desc?'<p>'+esc(desc).replaceAll('；【','<br><br>【')+'</p>':'')+'</section>'
 }
 function showDraft(){
- const box=$('#editorPreview'),submit=document.querySelectorAll('[data-a="keepCard"],[data-a="pushCard"]')
+ const box=$('#editorPreview'),submit=document.querySelectorAll('[data-a="keepCard"]')
  try{
   validateCard(draft,baseOf(draft.id))
   const d=render(draft)
@@ -279,7 +339,7 @@ function openEditor(id,scroll=0){
  '<p class="muted" id="previewText"></p>'+
  '<details><summary>关键词与牌面描述</summary><label class="text-label">关键词（用；分隔）<input data-key="kw" value="'+esc(d.kw)+'"></label><p class="muted">嘲讽、冲锋、突进等战斗关键词直接生效。复杂机制由上方参数与动作决定。</p>'+
  (d.native?field('牌面描述', 'text')+(d.boost?field('强化描述','boost'):'')+'<p class="muted">花括号引用实战参数。只改描述不会新增动作。</p>':'')+'</details></div></div>'+
- '<div class="actions">'+btn('close','取消','plain')+btn('resetCard','恢复原牌','plain')+(GH_MODE?btn('keepCard','存草稿','plain')+gold('pushCard','推送到 GitHub'):gold('keepCard','本地保存'))+'</div>'
+ '<div class="actions">'+btn('close','取消','plain')+btn('resetCard','恢复原牌','plain')+gold('keepCard',SUBMIT_MODE?'存入草稿':'本地保存')+'</div>'
  dialog(creating?'创建新卡':'编辑卡牌',body,'editor')
  const form=$('.edit-form')
  if(unparsed)$('#effectInput').closest('details').open=true
@@ -288,7 +348,7 @@ function openEditor(id,scroll=0){
   const el=e.target,k=el.dataset.key
   if(el.id==='effectInput'){
    if(el.value.trim()){
-    document.querySelectorAll('[data-a="keepCard"],[data-a="pushCard"]').forEach(b=>b.disabled=true)
+    document.querySelectorAll('[data-a="keepCard"]').forEach(b=>b.disabled=true)
     $('#parseError').textContent='请先解析文字，或清空输入框继续使用原动作。'
    }else{$('#parseError').textContent='';showDraft()}
    const status=$('#parseStatus');if(status)status.textContent=''
@@ -383,12 +443,12 @@ function deletionDialog(id){
  const affected=defaults.concat(custom).filter(d=>d.cards.includes(id)).map(d=>esc(d.name))
  const note=c.deleted?'恢复后会重新出现在图鉴和可用牌池。':'从图鉴和对战牌池移除。星穹资料保留，可在「牌库 → 已删除」恢复。'
  const info=affected.length?'<p>涉及卡组 '+affected.join('、')+'。删除期间将临时补入同命途、费用接近的牌，原牌组记录保留。</p>':''
- const remote=GH_MODE&&!!baseOf(id)&&!!baseOf(id).deleted===!!c.deleted
- dialog(op+'卡牌','<div class="article"><p>「'+esc(c.name)+'」 · #'+id+'</p><p>'+note+'</p>'+info+'</div><div class="actions">'+btn('close','取消','plain')+btn('toggleTrash:'+id,'仅本地'+op,'plain')+(remote?gold('toggleTrash:'+id+':1',op+'并推送'):'')+'</div>')
+ dialog(op+'卡牌','<div class="article"><p>「'+esc(c.name)+'」 · #'+id+'</p><p>'+note+'</p>'+info+'<p class="muted">操作会先存入草稿，不会立即推送；确认后可在草稿箱统一推送。</p></div><div class="actions">'+btn('close','取消','plain')+btn('toggleTrash:'+id,op+'到草稿','plain')+'</div>')
 }
-function toggleTrash(id,push){
+function toggleTrash(id){
  const old=DB.source.find(c=>c.id===id)
  const c=clone(old)
+ const op=c.deleted?'恢复':'删除'
  if(c.deleted)delete c.deleted
  else c.deleted=true
  applyCard(c)
@@ -398,18 +458,17 @@ function toggleTrash(id,push){
  }
  const saved=persistPool()
  close();refresh()
- if(push&&getVersions().some(v=>v.id===id))submitDialog(GH_MODE?id:0)
- else toast((c.deleted?'已从本地牌池删除':'已恢复')+(saved?'':'，仅本次有效'))
+ toast(saved?'已存入草稿（'+op+'），可在草稿箱统一推送':'当前页面已应用，请导出备份')
 }
 function databaseDialog(){
  const n=getVersions().length
  const links='<a target="_blank" rel="noopener noreferrer" class="plain" href="'+rawSrc+'">查看原始 JSON</a><a target="_blank" rel="noopener noreferrer" class="plain" href="'+Forge.editURL+'">在 GitHub 编辑 ↗</a>'
- const share=SERVER_API?'<p class="muted">当前是公网服务端模式：编辑后可直接提交到 GitHub main。</p>':GH_MODE?'<p class="muted">当前是 GitHub Pages 模式：编辑后可用 GitHub 令牌直接提交到 main，不需要本服务器。</p>':''
- const text=SERVER_API?'在服务端模式下，「提交到 GitHub」会校验当前完整牌库、写入 cards.json 并推送到 main；也可以复制 JSON 在 GitHub 编辑页修改。只有仓库写入者可以提交。多人编辑时请先刷新比对最新版本。':GH_MODE?'在 GitHub Pages 模式下，「提交到 GitHub」会先比对远端 cards.json，再用你的 fine-grained PAT 通过 GitHub API 写入 main；提交后由 GitHub Actions 重新部署 Pages。':'复制完整 JSON，在 GitHub 编辑页全选替换，检查差异后提交。只有仓库写入者可以直接更新主分支。多人编辑时请先比对最新版本。'
- dialog('卡牌数据库','<div class="article database"><p>当前牌池共 '+pool.length+' 张，本地变更 <b>'+n+'</b> 张。保存后可在新对局试用。</p>'+share+
+ const share=SERVER_API?'<p class="muted">当前是公网服务端模式：编辑后先存入草稿，在「修改草稿」里核对并统一推送。</p>':GH_MODE?'<p class="muted">当前是 GitHub Pages 模式：编辑后先存入草稿，再用 GitHub 令牌在「修改草稿」里统一推送。</p>':''
+ const text=SERVER_API?'在服务端模式下，「统一推送」会校验当前完整牌库、写入 cards.json 并推送到 main；本地草稿会一并提交。也可以复制 JSON 在 GitHub 编辑页修改。只有仓库写入者可以提交。多人编辑时请先刷新比对最新版本。':GH_MODE?'在 GitHub Pages 模式下，「统一推送」会先比对远端 cards.json，再用你的 fine-grained PAT 通过 GitHub API 写入 main；提交后由 GitHub Actions 重新部署 Pages。':'复制完整 JSON，在 GitHub 编辑页全选替换，检查差异后提交。只有仓库写入者可以直接更新主分支。多人编辑时请先比对最新版本。'
+ dialog('卡牌数据库','<div class="article database"><p>当前牌池共 '+pool.length+' 张，本地草稿 <b>'+n+'</b> 张。保存后可在新对局试用。</p>'+share+
  '<div class="db-ops">'+btn('trash','已删除（'+DB.source.filter(c=>c.deleted).length+'）','plain')+btn('exportDB','导出 JSON','plain')+btn('importDB','导入 JSON','plain')+btn('syncDB','拉取公开版','plain')+btn('balanceTips','平衡建议','plain')+'</div>'+
  '<input type="file" id="dbFile" accept=".json,application/json" hidden><h3>更新共享牌池</h3><p>'+text+'</p>'+
- '<div class="db-ops">'+btn('copyDB','复制完整 JSON',SUBMIT_MODE?'plain':'gold')+(SUBMIT_MODE?gold('submitDialog','提交到 GitHub'):'')+links+'</div><div id="copyFallback"></div>'+
+ '<div class="db-ops">'+btn('draftBox','修改草稿'+(n?'（'+n+'）':''),'plain')+btn('copyDB','复制完整 JSON',SUBMIT_MODE?'plain':'gold')+(SUBMIT_MODE?gold('submitDialog','统一推送'+(n?'（'+n+'）':''),!n):'')+links+'</div><div id="copyFallback"></div>'+
  (n?btn('resetDB','清除本地变更','plain danger'):'')+'</div>','wide')
  $('#dbFile').onchange=async ev=>{
   const file=ev.target.files[0]
@@ -522,33 +581,31 @@ async function commitViaGitHub(token,message,ids){
  if(!updateRes.ok)throw await ghError(updateRes,'更新 '+GH.branch)
  return {commit:newCommit.sha,changed}
 }
-function submitDialog(id=0){
- pendingId=id
- const n=getVersions().filter(c=>!id||c.id===id).length
+function submitDialog(){
  if(!SUBMIT_MODE)return toast('当前页面未连接提交服务')
- if(!n)return toast('没有本地修改')
+ const drafts=getVersions(),n=drafts.length
+ if(!n)return toast('没有待推送的草稿')
  let token=''
  try{token=sessionStorage.getItem(TOKEN_KEY)||''}catch{}
  const github=GH_MODE
- const operation=id&&C[id].deleted?'删除':id&&baseOf(id)?.deleted?'恢复':'编辑'
- const batch=getVersions().filter(c=>c.deleted&&!baseOf(c.id)?.deleted).map(c=>c.name)
- const lead=id?'本次操作为'+operation+'「<b>'+esc(C[id].name)+'</b>」，写入 '+esc(GH.owner+'/'+GH.repo)+' 的 main 分支，其他草稿保留在本地。<br>'+esc(C[id].text).replaceAll('\n','<br>'):github?'本地修改 <b>'+n+'</b> 张。提交后会用 GitHub 令牌直接写入 main 的 cards.json，再由 GitHub Actions 重新部署 Pages。':'本地修改 <b>'+n+'</b> 张。提交后服务端会校验完整牌库，写入 cards.json，并直接推送到 GitHub main。'
+ const batch=drafts.filter(c=>c.deleted&&!baseOf(c.id)?.deleted).map(c=>c.name)
+ const names=drafts.map(c=>c.name).slice(0,12).join('、')+(n>12?' 等':'')
+ const lead=github?'本地共有 <b>'+n+'</b> 张草稿。确认后会用 GitHub 令牌一次性写入 '+esc(GH.owner+'/'+GH.repo)+' 的 main 分支，再由 GitHub Actions 重新部署 Pages。':'本地共有 <b>'+n+'</b> 张草稿。提交后服务端会校验完整牌库、写入 cards.json 并推送到 GitHub main。'
  const label=github?'GitHub 令牌':'管理员令牌'
  const placeholder=github?'fine-grained PAT · Contents: Read and write':'服务器 ~/.dsh/astral-duel-admin-token.txt'
  const note=github?'令牌只在当前浏览器使用，不经过本服务器。请使用仅限本仓库、Contents: Read and write 的 fine-grained PAT；提交前会先比对远端 cards.json，页面过期会拒绝。':'令牌等同仓库写入权限，请勿公开。服务端会校验卡牌数量、编号、顺序与基础字段；本页当前牌库之外的内容不会提交。'
- dialog('提交到 GitHub',
-  '<div class="article"><p>'+lead+'</p>'+(!id&&batch.length?'<p class="danger">将删除 '+esc(batch.join('、'))+'</p>':'')+
-  '<label class="text-label">提交说明<textarea id="submitMsg" rows="2" maxlength="120">'+esc(operation+'卡牌：'+(id?C[id].name:n+' 张'))+'</textarea></label>'+
+ dialog('统一推送',
+  '<div class="article"><p>'+lead+'</p><p class="muted">包含：'+esc(names)+'</p>'+(batch.length?'<p class="danger">将删除 '+esc(batch.join('、'))+'</p>':'')+
+  '<label class="text-label">提交说明<textarea id="submitMsg" rows="2" maxlength="120">'+esc('编辑卡牌：'+n+' 张')+'</textarea></label>'+
   '<label class="text-label">'+label+'<input id="submitToken" type="password" autocomplete="off" spellcheck="false" value="'+esc(token)+'" placeholder="'+esc(placeholder)+'"></label>'+
   '<label class="native-toggle"><input id="submitRemember" type="checkbox" '+(token?'checked':'')+'> 本标签页记住令牌</label>'+
   '<p class="muted">'+note+'</p>'+
-  '<div class="actions">'+btn(id?'resumeCard':'data',id?'返回编辑':'取消','plain')+gold('doSubmit','确认提交')+'</div></div>','wide')
+  '<div class="actions">'+btn('close','取消','plain')+gold('doSubmit','确认推送')+'</div></div>','wide')
 }
 async function doSubmit(){
  if(writing)return
- const id=pendingId
- const ids=getVersions().filter(c=>!id||c.id===id).map(c=>c.id)
- if(!ids.length)return toast('没有待推送的修改')
+ const ids=getVersions().map(c=>c.id)
+ if(!ids.length)return toast('没有待推送的草稿')
  const tokenEl=$('#submitToken'),msgEl=$('#submitMsg'),button=$('[data-a="doSubmit"]')
  if(!SUBMIT_MODE)return toast('当前页面未连接提交服务')
  const token=tokenEl?tokenEl.value.trim():''
@@ -564,6 +621,7 @@ async function doSubmit(){
    original[idx<0?original.length:idx]=clone(DB.source.find(c=>c.id===i))
   }
   persistPool()
+  refresh()
   try{
    if(remember)sessionStorage.setItem(TOKEN_KEY,token)
    else sessionStorage.removeItem(TOKEN_KEY)
@@ -574,9 +632,9 @@ async function doSubmit(){
   const follow='本次更新 '+Number(result.changed||0)+' 张牌。'+(GH_MODE?'GitHub Actions 会运行校验并重新部署 Pages；部署完成后刷新页面加载新牌库。':'刷新页面后加载最新牌库。')
   dialog('提交成功','<div class="article"><p>'+lead+'，提交 <code>'+esc((result.commit||'').slice(0,10))+'</code>。</p><p>'+follow+'</p>'+(result.commit?'<p><a class="plain" target="_blank" rel="noopener noreferrer" href="'+esc(repo+'/commit/'+result.commit)+'">查看这次提交 ↗</a></p>':'')+actions+'<div class="actions">'+gold('commitDone','刷新页面')+'</div></div>')
  }catch(e){
-  if(button){button.disabled=false;button.textContent='确认提交'}
+  if(button){button.disabled=false;button.textContent='确认推送'}
   const stale=/页面已过期|刷新|在此期间/.test(e.message)
-  dialog('提交失败','<div class="article"><p class="danger">'+esc(e.message)+'</p>'+(stale?'<p class="muted">请先导出备份，再刷新页面后重新提交。</p>':'')+'<div class="actions">'+btn(id?'resumeCard':'submitDialog','返回修改','plain')+(id?btn('retryPush:'+id,'重新提交','gold'):'')+'</div></div>')
+  dialog('提交失败','<div class="article"><p class="danger">'+esc(e.message)+'</p>'+(stale?'<p class="muted">请先导出备份，再刷新页面后重新提交。</p>':'')+'<div class="actions">'+btn('submitDialog','返回修改','plain')+'</div></div>')
  }finally{writing=false}
 }
 function balanceTips(){
@@ -609,7 +667,7 @@ function library(d=null,idx=-1){
  edit=d?{...d,cards:[...d.cards],idx}:null;filters={q:'',path:'',type:'',cost:'',rarity:''}
  const dropdown=(key,title,ls)=>'<select aria-label="'+title+'" data-f="'+key+'"><option value="">'+title+'</option>'+ls.map(v=>'<option>'+v+'</option>').join('')+'</select>'
  const versions=[...new Set(pool.map(c=>c.version).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))
- app.innerHTML='<header>'+icon('back','back','返回大厅')+(edit?'<h2>构筑卡组</h2>':btn('stars','星穹数据库','plain db-button')+btn('newCard','＋新卡','plain db-button'))+(edit?'':btn('data',ic('deck')+'牌库','plain db-button'))+'<span id="amount"></span><div class="filters"><input id="search" placeholder="搜索卡名 / 关键词" maxlength="30" type="search">'+dropdown('version','版本',versions)+dropdown('path','命途',edit?[edit.path,'开拓']:[...paths,'开拓'])+dropdown('type','类型',Object.values(types))+dropdown('cost','费用',['0','1','2','3','4','5','6+'])+dropdown('rarity','稀有度',['普通','精良','稀有','传说'])+'</div></header><div class="shelves"><div id="grid"></div>'+(edit?'<aside><div class="edit-top"><input id="deckName" value="'+esc(edit.name)+'" placeholder="输入卡组名" maxlength="12">'+btn('format',edit.free?'自由':'经典','plain','id="format"')+'</div><div id="summary"></div><div id="deckList"></div><div class="edit-bottom">'+btn('clear','清空','plain')+btn('fill','补齐','plain')+gold('save','保存')+'</div></aside>':'')+'</div>'
+ app.innerHTML='<header>'+icon('back','back','返回大厅')+(edit?'<h2>构筑卡组</h2>':btn('stars','星穹数据库','plain db-button')+btn('newCard','＋新卡','plain db-button'))+(edit?'':btn('data',ic('deck')+'牌库','plain db-button')+btn('draftBox',draftBadgeText(),'plain db-button','id="draftButton"'))+'<span id="amount"></span><div class="filters"><input id="search" placeholder="搜索卡名 / 关键词" maxlength="30" type="search">'+dropdown('version','版本',versions)+dropdown('path','命途',edit?[edit.path,'开拓']:[...paths,'开拓'])+dropdown('type','类型',Object.values(types))+dropdown('cost','费用',['0','1','2','3','4','5','6+'])+dropdown('rarity','稀有度',['普通','精良','稀有','传说'])+'</div></header><div class="shelves"><div id="grid"></div>'+(edit?'<aside><div class="edit-top"><input id="deckName" value="'+esc(edit.name)+'" placeholder="输入卡组名" maxlength="12">'+btn('format',edit.free?'自由':'经典','plain','id="format"')+'</div><div id="summary"></div><div id="deckList"></div><div class="edit-bottom">'+btn('clear','清空','plain')+btn('fill','补齐','plain')+gold('save','保存')+'</div></aside>':'')+'</div>'
  $('#search').oninput=e=>{filters.q=e.target.value.trim().toLowerCase();refresh(true)}
  if(edit)$('#deckName').oninput=e=>edit.name=e.target.value
  document.querySelectorAll('[data-f]').forEach(el=>el.onchange=()=>{filters[el.dataset.f]=el.value;refresh(true)})
@@ -621,6 +679,7 @@ function refresh(reset=false){
  const grid=$('#grid')
  grid.innerHTML=sortDeck(matches.map(c=>c.id)).map(id=>'<div class="tile">'+btn('view:'+id,card(id),'tile-face','aria-label="'+C[id].name+'"')+(edit?btn('add:'+id,ic('add')+count(edit.cards,id)+' / '+maxCopies(id),'insert',canAdd(id)?'disabled':''):'')+'</div>').join('')||'<p class="muted">没有符合条件的卡牌</p>'
  if(reset)grid.scrollTop=0
+ refreshDraftBadge()
  if(!edit)return
  const n=classCount(edit),ls=sortDeck(edit.cards)
  $('#format').textContent=edit.free?'自由':'经典'
@@ -902,26 +961,22 @@ function act(v){
    }catch(e){$('#parseError').textContent=e.message}
    break
   case 'aiParseEffects':aiParseEffects();break
-  case 'retryPush':submitDialog(i);break
-  case 'resumeCard':if(C[pendingId]?.deleted)trashDialog();else openEditor(pendingId);break
-  case 'pushCard':
+  case 'draftBox':draftDialog();break
+  case 'draftEdit':openEditor(i);break
+  case 'revertDraft':revertDraft(i);break
+  case 'keepCard':
    try{
     applyCard(draft)
-    const saved=persistPool()
-    refresh()
-    if(!saved)toast('浏览器未保存草稿，提交前请勿刷新')
-    submitDialog(draft.id)
+    const saved=persistPool(),n=getVersions().length
+    close();refresh()
+    toast(saved?(SUBMIT_MODE?'已存入草稿（共 '+n+' 张），可在草稿箱中统一推送':'已保存，新对局生效'):'当前页面已应用，请导出备份')
    }catch(e){toast(e.message)}
-   break
-  case 'keepCard':
-   try{applyCard(draft);const saved=persistPool();close();refresh();toast(saved?'已保存，新对局生效':'当前页面已应用，请导出备份')}
-   catch(e){toast(e.message)}
    break
   case 'resetCard':draft=clone(baseOf(draft.id)||creationBase);openEditor();toast('已恢复预览，保存后生效');break
   case 'data':databaseDialog();break
   case 'trash':trashDialog();break
   case 'deletePrompt':case 'restorePrompt':deletionDialog(i);break
-  case 'toggleTrash':toggleTrash(i,j===1);break
+  case 'toggleTrash':toggleTrash(i);break
   case 'submitDialog':submitDialog();break
   case 'doSubmit':doSubmit();break
   case 'balanceTips':balanceTips();break

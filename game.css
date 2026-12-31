@@ -123,6 +123,11 @@ small{font-size:max(10px,1.75rem)}
 .balance-list .item span{grid-column:2;text-align:left}
 .balance-list .item small{grid-column:2;text-align:left;color:#c7d2e7;line-height:1.45}
 .item .art{width:6.2rem;border-radius:.6rem}
+.draft-list .item{display:grid;grid-template-columns:minmax(9rem,18rem) minmax(0,1fr) auto;gap:.35rem 1.4rem;align-items:center;text-align:left}
+.draft-list .item b{grid-row:1 / span 2;text-align:left;white-space:nowrap}
+.draft-list .item span{grid-column:2;grid-row:1;text-align:left}
+.draft-list .item small{grid-column:2;grid-row:2;color:#c7d2e7;text-align:left}
+.draft-list .draft-actions{grid-column:3;grid-row:1 / span 2;display:flex;gap:.8rem}
 .item .plain{min-height:max(26px,4.5rem)}
 .item .icon{border:none;background:none;box-shadow:none}
 .paths{display:grid;grid-template-columns:repeat(5,1fr);gap:2rem}
