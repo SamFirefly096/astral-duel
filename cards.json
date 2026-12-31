@@ -1060,13 +1060,13 @@
     "type": "法",
     "path": "毁灭",
     "rarity": "普通",
-    "cost": 1,
+    "cost": 0,
     "atk": 0,
     "hp": 0,
     "group": "星穹铁道",
     "tags": "光锥、燃血",
     "kw": "",
-    "text": "施放：对一个随从造成1点伤害。\n施放：若该随从是友方且存活，使其获得 +2 攻击。",
+    "text": "施放：对一个随从造成1点伤害。\n施放：使一个随从获得 +2 攻击。",
     "extra": 0,
     "boost": "",
     "field": "无",
@@ -1084,7 +1084,7 @@
       },
       {
         "when": "play",
-        "action": "rallySurvivor",
+        "action": "attackUp",
         "n": 2,
         "target": "chosen"
       }
