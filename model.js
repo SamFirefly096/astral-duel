@@ -48,6 +48,8 @@
  const keywords=s=>s.split(/[；;、]/).map(k=>k.trim()).filter(Boolean)
  const traitList=s=>String(s??'').split(/[；;、,，\r\n]/).map(k=>k.trim()).filter(Boolean)
  const migrateCard=card=>card&&card.path==='开拓'?{...card,path:'中立'}:card
+ const CARD_KINDS=['角色','光锥','敌人','衍生物','命途工坊']
+ const kindOf=c=>c?.kind||(c?.key?.startsWith('hsr-c-')?'角色':c?.key?.startsWith('hsr-lc-')?'光锥':c?.key?.startsWith('hsr-e-')?'敌人':'命途工坊')
  const rowTargetList=[...targetList,'chosen','self','enemyHero','ownHero','randomEnemy','randomEnemyMinion','randomAlly','randomAllyMinion']
  function allowed(c){
   if(c.type==='法')return c.target==='ally'?['play','start','end','attack','damaged','death']:['play']
@@ -257,9 +259,9 @@
   const fail=s=>{throw Error('第 '+(c?.id||'?')+' 张牌 · '+s)}
   const int=(n,a,b,label)=>{if(!Number.isInteger(n)||n<a||n>b)fail(label+' 应为 '+a+' 至 '+b+' 的整数')}
   if(!c||!Number.isInteger(c.id)||!['随','法','战'].includes(c.type)||typeof c.native!=='boolean')fail('卡牌格式不正确')
-  for(const k of ['name','key','path','type','kw','traits','text','boost','set','rarity','field','source','group','tags']){
+  for(const k of ['name','key','path','type','kind','kw','traits','text','boost','set','rarity','field','source','group','tags']){
    const v=c[k]
-   if(v==null&&['source','group','tags','traits'].includes(k))continue
+   if(v==null&&['source','group','tags','traits','kind'].includes(k))continue
    if(typeof v!=='string'||v.length>600||/[<>&"']/.test(v))fail(k+' 内容无效')
   }
   for(const k of ['lore','version','element','weak','rank']){
@@ -272,6 +274,8 @@
    if(list.length>16)fail('特性不能超过 16 个')
    if(list.some(t=>t.length>24))fail('单个特性不能超过 24 字')
   }
+  if(c.kind!=null&&(!c.kind.trim()||!CARD_KINDS.includes(c.kind)))fail('卡牌分类不合法')
+  if(![...Object.keys(DB.powers),'中立'].includes(c.path))fail('命途不合法')
   if(c.aeonSkills!==undefined){
    const list=c.aeonSkills
    if(c.type!=='随'||!Array.isArray(list)||list.length!==4)fail('星神随从需要四个技能')
@@ -288,9 +292,9 @@
   if(c.id>=10001){
    if(c.id>99999||c.key!=='custom-'+c.id||c.native||!['随','法','战'].includes(c.type))fail('自制牌编号或类型不合法')
    if(!c.name.trim()||c.name.length>60||!c.version?.trim()||c.version.length>24)fail('请填写名称和版本')
-   if(![...Object.keys(DB.powers),'中立'].includes(c.path)||!['普通','精良','稀有','传说'].includes(c.rarity))fail('命途或稀有度不合法')
+   if(!['普通','精良','稀有','传说'].includes(c.rarity))fail('稀有度不合法')
   }
-  if(base&&['id','key','type','path','name','rarity'].some(k=>c[k]!==base[k]))fail('卡牌身份与版本不匹配')
+  if(base&&['id','key','type','name','rarity'].some(k=>c[k]!==base[k]))fail('卡牌身份与版本不匹配')
   if(!c.params||Array.isArray(c.params)||typeof c.params!=='object')fail('缺少参数')
   if(base&&Object.keys(base.params).sort().join()!==Object.keys(c.params).sort().join())fail('参数名不匹配')
   int(c.cost,0,10,'费用')
@@ -434,5 +438,5 @@
   DB.cards=[]
   for(const c of list)DB.cards[c.id]=render(c)
  }
- globalThis.Forge={passives,aeonActions,aeonText,randomModes,playMode,keywords,traits:traitList,migrateCard,skills,createCard,parseEffects,applyEffects,clone,actions,arrival,triggers,allowed,limit,min,validate,validateCard,validateCustomRow,customProgramUsesTarget,install,render,targetLabels:targets,targetList,rowTargetList,needsAim,minionOnly,rawURL,editURL:address+'/edit/main/cards.json'}
+ globalThis.Forge={passives,aeonActions,aeonText,randomModes,playMode,keywords,traits:traitList,kind:kindOf,migrateCard,skills,createCard,parseEffects,applyEffects,clone,actions,arrival,triggers,allowed,limit,min,validate,validateCard,validateCustomRow,customProgramUsesTarget,install,render,targetLabels:targets,targetList,rowTargetList,needsAim,minionOnly,rawURL,editURL:address+'/edit/main/cards.json'}
 })();

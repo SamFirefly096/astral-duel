@@ -24,6 +24,29 @@ const newCards=pool.filter(c=>c.key.startsWith('hsr-'))
 assert(newCards.length>0,'需要星穹铁道新卡')
 assert(newCards.every(c=>c.native===false&&c.version&&c.lore&&c.source==='星铁 '+c.version))
 
+// Classification and path editing for base cards; rules type remains identity-locked.
+assert.equal(Forge.kind({key:'hsr-e-1'}),'敌人')
+assert.equal(Forge.kind({key:'hsr-c-1'}),'角色')
+assert.equal(Forge.kind({key:'custom-1'}),'命途工坊')
+assert.equal(Forge.kind({key:'hsr-e-1',kind:'衍生物'}),'衍生物')
+{
+ const base=cards[121]
+ assert.doesNotThrow(()=>Forge.validateCard({...base,path:'毁灭',kind:'衍生物'},base))
+ assert.throws(()=>Forge.validateCard({...base,path:'开拓'},base),/命途不合法/)
+ assert.throws(()=>Forge.validateCard({...base,kind:'不存在'}),/卡牌分类不合法/)
+ assert.throws(()=>Forge.validateCard({...base,type:'法'},base),/卡牌身份/)
+}
+// A derivative card cannot enter a deck; playableDeck replaces it for existing saves.
+{
+ const d=decks[0],id=d.cards[0],prev=cards[id].kind
+ cards[id].kind='衍生物'
+ try{
+  assert.match(validate(d),/衍生物不能加入卡组/)
+  const playable=Rail.playableDeck(d)
+  assert(!playable.cards.includes(id))
+  assert.equal(playable.cards.length,30)
+ }finally{if(prev===undefined)delete cards[id].kind;else cards[id].kind=prev}
+}
 // Neutral enemies are all buildable under the renamed path, and legacy drafts can be migrated.
 assert.equal(DB.source.filter(c=>c.path==='中立').length,303)
 assert.equal(DB.source.filter(c=>c.path==='开拓').length,0)

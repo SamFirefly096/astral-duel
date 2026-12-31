@@ -62,7 +62,7 @@
 ```
 
 - 当现有动作无法表达条件、计数、重复、延迟等机制时，模型会返回 `action: "custom"` 的行，带 `label` 和自定义指令数组 `custom`；真正结算的是 `custom`。自定义指令不执行 JavaScript，由 `model.js` 的校验器和 `engine.js` 的解释器按白名单执行。
-- 卡牌可选的 `traits`（自定义特性，分号分隔）会随完整卡牌校验并保留；AI 解析只改 `target` 与 `effects`，不会改特性。
+- 卡牌可选的 `traits`（自定义特性，分号分隔）、`kind`（分类）和 `path`（命途）都会随完整卡牌校验并保留；AI 解析只改 `target` 与 `effects`，不会改命途、分类或规则类型。
 - 公开接口，不需要令牌；按 IP 每 10 分钟 20 次，最多 2 个并发。
 - 通过 `ctx.get("llm")` 调用宿主 `llm` 服务及当前默认模型，不可用时回退到 `deepseek-official` / `deepseek-flash`。未提供 `llm` 时会短暂等待再返回 503；插件不把 `llm` 声明为必需注入，页面与提交 API 不受影响。
 - 每次请求都会读取最新的 `model.js` / `rules.js` 作为动作表、触发时机、目标、召唤物与自定义路径白名单；模型输出中的字段逐条清洗，自定义指令递归校验；`card` 完整时再调用 `validateCard`。

@@ -53,9 +53,9 @@ const gold=(a,t,disabled=false)=>btn(a,t,'gold',disabled?'disabled':'')
 const head=t=>'<h2 class="orn">'+ic('star')+t+ic('star')+'</h2>'
 const pathLabel=d=>d.path+' · '+d.name
 const names=['heroes','other','spells','extra','last']
-function art(id,cls=''){
+function art(id,cls='',path){
  const index=artIds.indexOf(({107:103,108:21,109:39,110:66})[id]||id)
- if(index<0)return '<span class="art placeholder '+cls+'"><b>'+esc((C[id]&&C[id].path)||'星')+'</b></span>'
+ if(index<0)return '<span class="art placeholder '+cls+'"><b>'+esc(path||(C[id]&&C[id].path)||'星')+'</b></span>'
  const g=index<16?0:index<41?1:index<66?2:index<86?3:4
  const n=index-[0,16,41,66,86][g],w=[4,5,5,4,4][g],h=g?5:4
  const x=n%w,y=Math.floor(n/w)
@@ -65,11 +65,12 @@ const read=(k,f)=>{try{return JSON.parse(localStorage.getItem('astral.'+k))??f}c
 const save=(k,v)=>{try{localStorage.setItem('astral.'+k,JSON.stringify(v))}catch{toast('浏览器已限制本地保存，当前页面仍可使用')}}
 let custom=read('decks',[]),records=read('records',[])
 const decks=()=>defaults.concat(custom).map(Rail.playableDeck)
-const classicReady=p=>pool.filter(c=>c.path===p).reduce((n,c)=>n+maxCopies(c.id),0)>=15
+const classicReady=p=>pool.filter(c=>c.path===p&&Forge.kind(c)!=='衍生物').reduce((n,c)=>n+maxCopies(c.id),0)>=15
 let selected=Math.min(read('selected',0),decks().length-1),enemy=-1,settings=read('settings',{audio:true,fast:false,motion:true})
 let screen='home',timer,g,opponent,off=[],intent=null,sorting=null,answer=null,finished=false
 let edit=null,filters={},popupReturn=null
 const allTraits=()=>[...new Set(pool.flatMap(c=>Forge.traits(c.traits)))].sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}))
+const cardKinds=['角色','光锥','敌人','衍生物','命途工坊']
 let ac,toastTimer,aiBusy=false,aiAbort=null
 function toast(s){
  clearTimeout(toastTimer);$('#toast').textContent=s;$('#toast').classList.add('show')
@@ -154,7 +155,7 @@ function applyCard(raw){
  const card=C[value.id],at=pool.indexOf(card)
  if(value.deleted&&at>=0)pool.splice(at,1)
  if(!value.deleted&&at<0)pool.push(card)
- if(value.id<10001){const record=catalog.find(d=>d.id===value.id);if(record)record.traits=value.traits}
+ if(value.id<10001){const record=catalog.find(d=>d.id===value.id);if(record){record.traits=value.traits;record.path=value.path;record.kind=Forge.kind(value)}}
 }
 function persistPool(){
  try{localStorage.setItem('astral.edits.v1',JSON.stringify(getVersions()));return true}
@@ -194,6 +195,7 @@ function draftSummary(card){
  if(base.name!==card.name)tags.push('卡名')
  if(base.version!==card.version)tags.push('版本')
  if(base.path!==card.path)tags.push('命途')
+ if(Forge.kind(base)!==Forge.kind(card))tags.push('分类')
  if(!card.native&&JSON.stringify(base.effects)!==JSON.stringify(card.effects))tags.push('效果')
  if(JSON.stringify(base.aeonSkills)!==JSON.stringify(card.aeonSkills))tags.push('星神技能')
  if(JSON.stringify(base.params)!==JSON.stringify(card.params))tags.push('参数')
@@ -265,7 +267,7 @@ function showDraft(){
  }
 }
 // Source records survive removal of their playable cards. Links use keys, never names.
-const catalog=original.filter(c=>c.id<10001).map(c=>({...c,kind:c.key.startsWith('hsr-c-')?'角色':c.key.startsWith('hsr-lc-')?'光锥':c.key.startsWith('hsr-e-')?'敌人':'命途工坊',
+const catalog=original.filter(c=>c.id<10001).map(c=>({...c,kind:Forge.kind(c),
  group:!c.group||['无','星穹铁道'].includes(c.group)?'未标注':c.group,version:c.version||'未标注'}))
 for(const t of DB.tokens){
  const code=t.key.split('-')[2]
@@ -337,7 +339,11 @@ function openEditor(id,scroll=0){
  (d.aeonSkills||[]).map((s,i)=>'<div class="aeon-edit"><input data-key="aeon.'+i+'.name" maxlength="16" value="'+esc(s.name)+'">'+choose('aeon.'+i+'.action',Forge.aeonActions,s.action)+(Forge.aeonActions[s.action].includes('{n}')?num('','aeon.'+i+'.n',s.n,10,1):'')+'</div>').join('')
  const identity=creating?'<div class="numbers"><label>卡名<input data-key="name" maxlength="60" value="'+esc(d.name)+'"></label><label>版本<input data-key="version" maxlength="24" value="'+esc(d.version)+'"></label>'+
   [['path','命途',[...paths,'中立']],['type','类型',['随','法','战']],['rarity','稀有度',['普通','精良','稀有','传说']]].map(([k,title,ls])=>'<label>'+title+choose(k,Object.fromEntries(ls.map(v=>[v,k==='type'?types[v]:v])),d[k])+'</label>').join('')+'</div><p class="muted">初始效果仅作参考，请核对左侧估值和目标后再提交。'+esc(d.tags)+'</p>'+(d.lore?'<details><summary>原始资料</summary><p>'+esc(d.lore)+'</p></details>':''):''
- const body='<div class="editor-body"><div id="editorPreview"></div><div class="edit-form"><h3>'+esc(d.name)+'　<small>'+d.key+'</small></h3>'+identity+'<div class="numbers">'+
+ const metaEdit='<div class="numbers">'+
+  (!creating?'<label>命途 '+choose('path',Object.fromEntries([...paths,'中立'].map(v=>[v,v])),d.path)+'</label>':'')+
+  '<label>分类 '+choose('kind',Object.fromEntries(cardKinds.map(k=>[k,k])),Forge.kind(d))+'</label></div>'+
+  '<p class="muted">分类为「衍生物」的牌保留在图鉴与星穹数据库，但不能加入卡组构筑。</p>'
+ const body='<div class="editor-body"><div id="editorPreview"></div><div class="edit-form"><h3>'+esc(d.name)+'　<small>'+d.key+'</small></h3>'+identity+metaEdit+'<div class="numbers">'+
  num('费用','cost',d.cost)+(d.type==='随'?num('攻击','atk',d.atk,30)+num('生命','hp',d.hp,30,1):'')+
  (d.type==='战'?'<label>战场类型 '+choose('field',{普通:'普通 · 可同时存在多个',特殊:'特殊 · 每方限一个，不可摧毁'},d.field)+'</label>':'')+
  (d.boost&&d.native?num('爆能','extra',d.extra):'')+'</div>'+
@@ -508,7 +514,7 @@ function databaseDialog(){
  const links='<a target="_blank" rel="noopener noreferrer" class="plain" href="'+rawSrc+'">查看原始 JSON</a><a target="_blank" rel="noopener noreferrer" class="plain" href="'+Forge.editURL+'">在 GitHub 编辑 ↗</a>'
  const share=SERVER_API?'<p class="muted">当前是公网服务端模式：编辑后先存入草稿，在「修改草稿」里核对并统一推送。</p>':GH_MODE?'<p class="muted">当前是 GitHub Pages 模式：编辑后先存入草稿，再用 GitHub 令牌在「修改草稿」里统一推送。</p>':''
  const text=SERVER_API?'在服务端模式下，「统一推送」会校验当前完整牌库、写入 cards.json 并推送到 main；本地草稿会一并提交。也可以复制 JSON 在 GitHub 编辑页修改。只有仓库写入者可以提交。多人编辑时请先刷新比对最新版本。':GH_MODE?'在 GitHub Pages 模式下，「统一推送」会先比对远端 cards.json，再用你的 fine-grained PAT 通过 GitHub API 写入 main；提交后由 GitHub Actions 重新部署 Pages。':'复制完整 JSON，在 GitHub 编辑页全选替换，检查差异后提交。只有仓库写入者可以直接更新主分支。多人编辑时请先比对最新版本。'
- dialog('卡牌数据库','<div class="article database"><p>当前牌池共 '+pool.length+' 张，本地草稿 <b>'+n+'</b> 张。保存后可在新对局试用。</p>'+share+
+ dialog('卡牌数据库','<div class="article database"><p>当前卡池共 '+pool.length+' 张，本地草稿 <b>'+n+'</b> 张。保存后可在新对局试用。</p>'+share+
  '<div class="db-ops">'+btn('trash','已删除（'+DB.source.filter(c=>c.deleted).length+'）','plain')+btn('exportDB','导出 JSON','plain')+btn('importDB','导入 JSON','plain')+btn('syncDB','拉取公开版','plain')+btn('balanceTips','平衡建议','plain')+'</div>'+
  '<input type="file" id="dbFile" accept=".json,application/json" hidden><h3>更新共享牌池</h3><p>'+text+'</p>'+
  '<div class="db-ops">'+btn('draftBox','修改草稿'+(n?'（'+n+'）':''),'plain')+btn('copyDB','复制完整 JSON',SUBMIT_MODE?'plain':'gold')+(SUBMIT_MODE?gold('submitDialog','统一推送'+(n?'（'+n+'）':''),!n):'')+links+'</div><div id="copyFallback"></div>'+
@@ -690,12 +696,12 @@ function balanceTips(){
 }
 function card(id,cost=C[id].cost,d=C[id]){
  const text=d.text.replaceAll('\n','')+(d.extra?' 爆能 '+d.extra+'：'+d.boost:'')
- return '<span class="card r'+d.rarity+'">'+art(id)+'<span class="cost '+(cost<d.cost?'cheap':'')+'">'+cost+'</span><span class="card-name '+(d.name.length>7?'long':'')+'">'+d.name+'</span><span class="card-bottom"><span class="gem"></span><span class="desc '+(text.length>42?'dense':'')+'">'+esc(text.length>66?text.slice(0,62)+'…':text)+'</span><span class="type">'+types[d.type]+'</span></span>'+(d.type==='随'?'<span class="atk">'+d.atk+'</span><span class="hp">'+d.hp+'</span>':'')+'</span>'
+ return '<span class="card r'+d.rarity+'">'+art(id,'',d.path)+'<span class="cost '+(cost<d.cost?'cheap':'')+'">'+cost+'</span><span class="card-name '+(d.name.length>7?'long':'')+'">'+d.name+'</span><span class="card-bottom"><span class="gem"></span><span class="desc '+(text.length>42?'dense':'')+'">'+esc(text.length>66?text.slice(0,62)+'…':text)+'</span><span class="type">'+types[d.type]+'</span></span>'+(d.type==='随'?'<span class="atk">'+d.atk+'</span><span class="hp">'+d.hp+'</span>':'')+'</span>'
 }
 function detail(id,actions='',more='',cost){
  const d=C[id]
  const keys=Object.keys(keywords).filter(k=>d.kw?.includes(k)||['冰冻','感电','风化'].includes(k)&&d.text.includes(k))
- const meta=[d.path,types[d.type]+'牌',d.rarity,d.version?'星铁 '+d.version:'',d.set,d.traits?'特性 '+d.traits:''].filter(Boolean).join('　·　')
+ const meta=[Forge.kind(d),d.path,types[d.type]+'牌',d.rarity,d.version?'星铁 '+d.version:'',d.set,d.traits?'特性 '+d.traits:''].filter(Boolean).join('　·　')
  const lore=d.lore?'<details class="lore"><summary>星穹铁道原技能</summary><p>'+esc(d.lore).replaceAll('\n','<br>')+'</p></details>':''
  dialog('', '<div class="detail"><div class="large-card">'+card(id,cost)+'</div><div class="info"><h2>'+d.name+'</h2><small>'+meta+'</small><p>'+esc(d.text).replaceAll('\n','<br>')+'</p>'+(d.aeonSkills||[]).map(s=>'<p><b class="yellow">'+esc(s.name)+'</b>　'+Forge.aeonText(s)+'</p>').join('')+lore+(d.extra?'<p class="yellow">爆能强化（+'+d.extra+'）　'+esc(d.boost)+'</p>':'')+more+(keys.length?'<div class="definitions">'+keys.map(k=>'<p><b>'+k+'</b>　'+keywords[k]+'</p>').join('')+'</div>':'')+'</div></div>'+(actions?'<div class="actions">'+actions+'</div>':''),'wide inspect')
 }
@@ -708,10 +714,10 @@ function newDeck(){
 }
 function library(d=null,idx=-1){
  screen='library';modal.innerHTML='';app.className='library'
- edit=d?{...d,cards:[...d.cards],idx}:null;filters={q:'',path:'',type:'',cost:'',rarity:'',trait:''}
+ edit=d?{...d,cards:[...d.cards],idx}:null;filters={q:'',kind:'',path:'',type:'',cost:'',rarity:'',trait:''}
  const dropdown=(key,title,ls)=>'<select aria-label="'+title+'" data-f="'+key+'"><option value="">'+title+'</option>'+ls.map(v=>'<option>'+v+'</option>').join('')+'</select>'
  const versions=[...new Set(pool.map(c=>c.version).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))
- app.innerHTML='<header>'+icon('back','back','返回大厅')+(edit?'<h2>构筑卡组</h2>':btn('stars','星穹数据库','plain db-button')+btn('newCard','＋新卡','plain db-button'))+(edit?'':btn('data',ic('deck')+'牌库','plain db-button')+btn('draftBox',draftBadgeText(),'plain db-button','id="draftButton"'))+'<span id="amount"></span><div class="filters"><input id="search" placeholder="搜索卡名 / 特性 / 关键词" maxlength="30" type="search">'+dropdown('version','版本',versions)+dropdown('path','命途',edit?[edit.path,'中立']:[...paths,'中立'])+dropdown('trait','特性',allTraits())+dropdown('type','类型',Object.values(types))+dropdown('cost','费用',['0','1','2','3','4','5','6+'])+dropdown('rarity','稀有度',['普通','精良','稀有','传说'])+'</div></header><div class="shelves"><div id="grid"></div>'+(edit?'<aside><div class="edit-top"><input id="deckName" value="'+esc(edit.name)+'" placeholder="输入卡组名" maxlength="12">'+btn('format',edit.free?'自由':'经典','plain','id="format"')+'</div><div id="summary"></div><div id="deckList"></div><div class="edit-bottom">'+btn('clear','清空','plain')+btn('fill','补齐','plain')+gold('save','保存')+'</div></aside>':'')+'</div>'
+ app.innerHTML='<header>'+icon('back','back','返回大厅')+(edit?'<h2>构筑卡组</h2>':btn('stars','星穹数据库','plain db-button')+btn('newCard','＋新卡','plain db-button'))+(edit?'':btn('data',ic('deck')+'牌库','plain db-button')+btn('draftBox',draftBadgeText(),'plain db-button','id="draftButton"'))+'<span id="amount"></span><div class="filters"><input id="search" placeholder="搜索卡名 / 特性 / 关键词" maxlength="30" type="search">'+dropdown('version','版本',versions)+dropdown('path','命途',edit?[edit.path,'中立']:[...paths,'中立'])+dropdown('kind','分类',cardKinds)+dropdown('trait','特性',allTraits())+dropdown('type','类型',Object.values(types))+dropdown('cost','费用',['0','1','2','3','4','5','6+'])+dropdown('rarity','稀有度',['普通','精良','稀有','传说'])+'</div></header><div class="shelves"><div id="grid"></div>'+(edit?'<aside><div class="edit-top"><input id="deckName" value="'+esc(edit.name)+'" placeholder="输入卡组名" maxlength="12">'+btn('format',edit.free?'自由':'经典','plain','id="format"')+'</div><div id="summary"></div><div id="deckList"></div><div class="edit-bottom">'+btn('clear','清空','plain')+btn('fill','补齐','plain')+gold('save','保存')+'</div></aside>':'')+'</div>'
  $('#search').oninput=e=>{filters.q=e.target.value.trim().toLowerCase();refresh(true)}
  if(edit)$('#deckName').oninput=e=>edit.name=e.target.value
  document.querySelectorAll('[data-f]').forEach(el=>el.onchange=()=>{filters[el.dataset.f]=el.value;refresh(true)})
@@ -724,7 +730,7 @@ function refresh(reset=false){
   if(filters.trait&&!list.includes(filters.trait))filters.trait=''
   traitSelect.innerHTML='<option value="">特性</option>'+list.map(t=>'<option value="'+esc(t)+'"'+(filters.trait===t?' selected':'')+'>'+esc(t)+'</option>').join('')
  }
- const matches=pool.filter(c=>(!edit||[edit.path,'中立'].includes(c.path))&&(!filters.version||c.version===filters.version)&&(!filters.path||c.path===filters.path)&&(!filters.trait||Forge.traits(c.traits).includes(filters.trait))&&(!filters.type||types[c.type]===filters.type)&&(!filters.cost||(filters.cost==='6+'?c.cost>=6:c.cost===+filters.cost))&&(!filters.rarity||filters.rarity===c.rarity)&&[c.name,c.kw,c.traits,c.text,c.group,c.tags,c.set,c.source,c.version,c.lore].join(' ').toLowerCase().includes(filters.q))
+ const matches=pool.filter(c=>(!edit||(Forge.kind(c)!=='衍生物'&&[edit.path,'中立'].includes(c.path)))&&(!filters.kind||Forge.kind(c)===filters.kind)&&(!filters.version||c.version===filters.version)&&(!filters.path||c.path===filters.path)&&(!filters.trait||Forge.traits(c.traits).includes(filters.trait))&&(!filters.type||types[c.type]===filters.type)&&(!filters.cost||(filters.cost==='6+'?c.cost>=6:c.cost===+filters.cost))&&(!filters.rarity||filters.rarity===c.rarity)&&[c.name,c.kw,c.traits,c.text,c.group,c.tags,c.set,c.source,c.version,c.lore,Forge.kind(c)].join(' ').toLowerCase().includes(filters.q))
  $('#amount').textContent=matches.length+' 张'
  const grid=$('#grid')
  grid.innerHTML=sortDeck(matches.map(c=>c.id)).map(id=>'<div class="tile">'+btn('view:'+id,card(id),'tile-face','aria-label="'+C[id].name+'"')+(edit?btn('add:'+id,ic('add')+count(edit.cards,id)+' / '+maxCopies(id),'insert',canAdd(id)?'disabled':''):'')+'</div>').join('')||'<p class="muted">没有符合条件的卡牌</p>'
@@ -737,6 +743,7 @@ function refresh(reset=false){
  $('#deckList').innerHTML=Array.from(new Set(ls)).map(id=>btn('remove:'+id,'<i>'+C[id].cost+'</i>'+art(id)+'<span>'+C[id].name+'</span><b>×'+count(ls,id)+'</b> −','row')).join('')||'<p class="muted">点击左侧卡牌下方的 + 加入卡组，点击这里的牌可移除。</p>'
 }
 function canAdd(id){
+ if(Forge.kind(C[id])==='衍生物')return '衍生物不能加入卡组'
  if(edit.cards.length>=30)return '卡组已满'
  if(count(edit.cards,id)>=maxCopies(id))return '同名牌已达上限'
  if(!edit.free&&edit.cards.filter(j=>C[j].path===C[id].path).length>=15)return '经典模式每类限 15 张'
