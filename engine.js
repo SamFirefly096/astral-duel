@@ -74,7 +74,7 @@ class Duel {
   this.players=decks.map((d,i)=>{
    const deck=shuffle(d.cards.map(id=>({id})))
    return {i,info:d,path:d.path,deck,hand:deck.splice(0,i===first?3:4),grave:[],board:[],mana:0,cap:0,power:false,
-    hero:{hero:true,i,uid:'h'+i,hp:30,max:30,sh:0},unique:new Set(d.cards).size===30,field:null,spells:0,cut:0,fatigue:0}
+    hero:{hero:true,i,uid:'h'+i,hp:30,max:30,sh:0},unique:new Set(d.cards).size===30,fields:[],get field(){return this.fields[0]},specialField:null,passive:null,spells:0,cut:0,fatigue:0}
   })
   this.opening=true
  }
@@ -232,13 +232,13 @@ class Duel {
    case 'annihilate':
     for(const a of this.players){
      for(const v of a.board)if(v!==u)v.hp=0
-     if(a.field){a.grave.push(a.field);a.field=null}
+     a.grave.push(...a.fields.splice(0))
     }
     break
    case 'purgeCreated':
     for(const a of this.players){
      for(const zone of ['deck','hand','grave'])a[zone]=a[zone].filter(c=>!c.gen)
-     if(a.field?.gen)a.field=null
+     a.fields=a.fields.filter(f=>!f.gen)
      for(const v of a.board)if(v.card.gen){v.purged=true;v.hp=0}
     }
     break
@@ -295,10 +295,14 @@ class Duel {
  trigger(p,source,when,ctx={}){
   if(!source)return
   const e=this.players[1-p.i]
-  for(const row of C[source.id]?.effects||[]){
+  for(const row of source.passiveEffect?[source.passiveEffect]:C[source.id]?.effects||[]){
    if(row.when!==when)continue
    const n=row.n
    this.log(C[source.id].name+' · '+Forge.triggers[when]+' · '+Forge.actions[row.action].replaceAll('{n}',n))
+   if(Object.hasOwn(Forge.passives,row.action)){
+    p.passive={id:source.id,passiveEffect:{...Forge.passives[row.action],n}}
+    continue
+   }
    let t=this.pickTarget(p,source,row,ctx)
    if(row.action==='buffT'&&t&&t.hero&&t.i===p.i&&ctx.unit)t=ctx.unit
    const src=when==='crown'?undefined:ctx.unit||ctx.owner
@@ -368,11 +372,13 @@ class Duel {
   if(s==='attack')return ctx.target||null
   return ctx.target||null
  }
- zoneTriggers(p,when){
+ zoneTriggers(p,when,passive=p.passive){
   for(const u of this.live(p))if(!u.freeze){
    this.trigger(p,u,when,{unit:u})
   }
-  this.trigger(p,p.field,when)
+  for(const f of p.fields)this.trigger(p,f,when)
+  if(p.specialField?.id)this.trigger(p,p.specialField,when)
+  if(passive===p.passive)this.trigger(p,passive,when)
  }
  clean(){
   for(const p of this.players){
@@ -392,8 +398,14 @@ class Duel {
   const [a,b]=this.players.map(p=>p.hero.hp<=0)
   if(a||b){this.result=a&&b?2:a?1:0;this.choice=null}
  }
+ slots(p){return p.board.length+p.fields.length+Number(!!p.specialField)}
+ full(p){return this.slots(p)>=7}
+ setSpecial(p,f){
+  if(p.specialField?.id)p.grave.push(p.specialField)
+  p.specialField=f
+ }
  summon(p,c){
-  if(p.board.length>=7)return
+  if(this.full(p))return
   const {id}=c,d=C[id]
   const u={id,uid:'m'+(++this.seq),i:p.i,card:c,hp:d.hp,max:d.hp,atk:d.atk,sh:0,fresh:true,spent:false,progress:0,grants:[]}
   if(d.aeonSkills){u.rites=[];u.casts=0}
@@ -406,6 +418,7 @@ class Duel {
  aeonError(u,k){
   if(!Number.isInteger(k)||!u?.rites||!C[u.id].aeonSkills[k]||!this.me.board.includes(u)||!this.active||u.hp<=0)return '不可用'
   if(u.rites.includes(k))return '已使用'
+  if(C[u.id].aeonSkills[k].action==='portal'&&!this.me.specialField&&this.full(this.me))return '场上已满'
   if(u.freeze)return '禁锢中'
   if(u.casts>=2)return '本回合已满'
   return ''
@@ -426,7 +439,7 @@ class Duel {
     }
     break
    case 'sweep':for(const v of [e.hero,...this.live(e)])this.hit(v,n,u);break
-   case 'portal':this.specialField={i:p.i,kind:'portal',name:'反物质军团传送门'};break
+   case 'portal':this.setSpecial(p,{kind:'portal',name:'反物质军团传送门'});break
    case 'blood':this.hit(p.hero,n);this.draw(p,n);break
    case 'draw':this.draw(p,n);break
    case 'heal':this.heal(p.hero,n);break
@@ -505,7 +518,7 @@ class Duel {
   const d=C[c.id]
   if(this.cost(c)+(boost?d.extra:0)>p.mana)return '战技点不足'
   if(boost&&!d.extra)return '无法强化'
-  if(d.type==='随'&&p.board.length>=7)return '随从区已满'
+  if(this.full(p)&&(d.type==='随'||d.type==='战'&&!(d.field==='特殊'&&p.specialField)))return '场上七个位置已满'
   if(d.type!=='随'&&mode(c.id)&&!this.targets(mode(c.id)).length)return targetLabels[mode(c.id)]+' · 当前无目标'
   if(c.id===107&&p.mana>=10)return '战技点已满'
   return ''
@@ -523,28 +536,29 @@ class Duel {
   this.log(this.label(p)+'打出「'+d.name+'」'+(boost?' · 爆能强化':''))
   this.event('play',{id,i:p.i})
   if(d.type==='战'){
-   if(p.field)p.grave.push(p.field)
-   p.field={...c,uses:d.uses,cd:0,used:false}
+   const field={...c,uses:d.uses,cd:0,used:false}
+   if(d.field==='特殊')this.setSpecial(p,field)
+   else p.fields.push(field)
    this.trigger(p,c,'play',{target:t})
   }else{
    const u=d.type==='随'?this.summon(p,c):null
    if(!u){p.grave.push(c);p.cut=0;p.spells++}
    if(d.native!==false)this.effect(id,t,u,b,boost)
-   if(!u)this.later(()=>this.spellTriggers(p))
+   if(!u){const before=p.passive;this.later(()=>this.spellTriggers(p,before))}
    this.trigger(p,u||c,'play',u?{target:t,unit:u}:{target:t})
    if(!u&&m==='ally'&&t&&d.effects?.some(r=>r.when!=='play'))t.grants.push(id)
   }
   this.finish()
   return true
  }
- spellTriggers(p){
+ spellTriggers(p,before=p.passive){
   const e=this.players[1-p.i]
   for(const u of this.live(p)){
    if(u.freeze)continue
    if(!u.used&&native(u)===83){u.used=true;u.atk+=val(u).攻击}
    if(!u.used&&native(u)===87&&this.live(e).length){u.used=true;this.hit(pick(this.live(e)),val(u).伤害,u)}
   }
-  this.zoneTriggers(p,'spell')
+  this.zoneTriggers(p,'spell',before)
   const f=p.field
   if(f&&!f.used&&[6,35,92,106].includes(native(f))){
    f.used=true
@@ -606,7 +620,7 @@ class Duel {
    case 60:this.gift(p);break
    case 61:{
     const card=pick(e.hand.filter(c=>C[c.id].type==='随'))
-    if(card&&e.board.length<7)this.buff(this.summon(e,e.hand.splice(e.hand.indexOf(card),1)[0]),r.攻击,r.生命)
+    if(card&&!this.full(e))this.buff(this.summon(e,e.hand.splice(e.hand.indexOf(card),1)[0]),r.攻击,r.生命)
     break
    }
    case 62:this.discard(e);this.draw(e);break
@@ -656,7 +670,7 @@ class Duel {
    if(f.cd)return '战场冷却中'
   }else if(p.power)return '本回合已使用'
   if(p.mana<(field?(val(f).激活??0):2))return '战技点不足'
-  if(!field&&p.path==='繁育'&&p.board.length===7)return '随从区已满'
+  if(!field&&p.path==='繁育'&&this.full(p))return '场上七个位置已满'
   const m=this.skillMode(field)
   if(m&&!this.targets(m).length)return '没有合法目标'
   return ''
@@ -749,10 +763,10 @@ class Duel {
    u.freeze=false
   }
   this.zoneTriggers(p,'end')
-  if(this.specialField?.i===p.i&&this.specialField.kind==='portal'){
+  if(p.specialField?.kind==='portal'){
    const ally=pick(pool.filter(c=>c.type==='随'&&c.group==='反物质军团'&&!c.aeonSkills))
    if(ally&&this.summon(p,{id:ally.id,gen:true}))this.log('传送门召唤了「'+ally.name+'」')
-   else this.log('传送门未能召唤 · '+(ally?'随从区已满':'没有可用随从'))
+   else this.log('传送门未能召唤 · '+(ally?'场上七个位置已满':'没有可用随从'))
   }
   if(native(p.field)===8&&hurt(p.hero))this.heal(p.hero,val(p.field).治疗)
   this.clean()
@@ -805,7 +819,7 @@ class Duel {
    if(this.allowed(k))continue
    const {id}=c,d=C[id]
    if(id===107){
-    if(p.hand.some(v=>this.cost(v)===p.mana+1&&!(C[v.id].type==='随'&&p.board.length===7)))acts.push([9,()=>this.play(k)])
+    if(p.hand.some(v=>this.cost(v)===p.mana+1&&!(C[v.id].type==='随'&&this.full(p))))acts.push([9,()=>this.play(k)])
     continue
    }
    const foe=this.targets('enemy')
@@ -815,8 +829,8 @@ class Duel {
    let score=2+this.cost(c)+(d.type==='随'?2:0)+(t?1:0)
    if([77,90,17,45].includes(id))score=e.board.length?e.board.length*3+2:-1
    if([20,74,70,76,77].includes(id)&&p.hero.hp<=2)score=-1
-   if(id===76&&p.hand.length>=7||id===39&&p.board.length===7)score=-1
-   if(d.type==='战'&&p.field?.id===id&&!d.uses)score=-1
+   if(id===76&&p.hand.length>=7||id===39&&this.full(p))score=-1
+   if(d.type==='战'&&d.field==='特殊'&&p.specialField?.id===id)score=-1
    if(id===98&&p.hand.some(v=>C[v.id].type==='法'))score+=3
    if(id===298&&!e.board.length||id===139&&t?.i===p.i&&t.hp+t.sh<=1&&!t.barrier)continue
    if(d.effects?.some(r=>r.action==='self'&&r.n>=p.hero.hp+p.hero.sh))continue

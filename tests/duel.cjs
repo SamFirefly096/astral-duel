@@ -44,7 +44,7 @@ function fixture(path='毁灭'){
 }
 function settle(g){
  for(let k=0;g.choice;k++){assert(k<30,'选择无法结束');g.ai()}
- assert(g.players.every(p=>p.board.length<=7&&p.hand.length<=10&&p.mana>=0&&p.mana<=10))
+ assert(g.players.every(p=>g.slots(p)<=7&&p.hand.length<=10&&p.mana>=0&&p.mana<=10))
 }
 function unit(g,id,p=g.me){return g.summon(p,{id})}
 function put(g,id,t=null,b=0,boost=false){
@@ -129,7 +129,7 @@ for(const path of paths){
  for(const p of g.players){
   unit(g,111,p);g.summon(p,{id:111,gen:true})
   for(const k of ['deck','hand','grave'])p[k]=[{id:111},{id:111,gen:true}]
-  p.field={id:111,gen:p===g.opp}
+  p.fields.push({id:111,gen:p===g.opp})
  }
  put(g,690)
  for(const p of g.players){
@@ -140,7 +140,7 @@ for(const path of paths){
 }
 {
  const g=fixture()
- for(const p of g.players){unit(g,111,p).barrier=true;p.field={id:111}}
+ for(const p of g.players){unit(g,111,p).barrier=true;p.fields.push({id:111})}
  const prev=cards[689]
  cards[689]={...prev,effects:[],aeonSkills:['annihilate','halve','sweep','portal'].map(action=>({name:action,action,n:5}))}
  put(g,689)
@@ -162,6 +162,47 @@ for(const path of paths){
  g.end()
  assert.equal(g.opp.board.length,3)
  cards[689]=prev
+}
+// Independent field slots and replaceable hero passives.
+{
+ const g=fixture(),p=g.me,e=g.opp
+ const temp=(id,type,field,action,when='play')=>{
+  const d={...Forge.createCard(DB.source),id,key:'custom-'+id,type,field,cost:0,hp:0,atk:0,effects:[{when,action,n:1}]}
+  Forge.validateCard(d)
+  cards[id]=Forge.render(d)
+ }
+ const size=cards.length,prev=cards[689]
+ cards[689]={...prev,aeonSkills:['annihilate','halve','sweep','portal'].map(action=>({name:action,action,n:5}))}
+ temp(99001,'战','普通','shield','end')
+ temp(99002,'战','特殊','shield','end')
+ temp(99003,'法','无','passive_end_damage')
+ temp(99004,'法','无','passive_end_shield')
+ const god=unit(g,689),other=unit(g,689,e)
+ assert(g.useAeon(god,3))
+ put(g,99001);put(g,99001)
+ for(let k=0;k<3;k++)unit(g,111)
+ assert.equal(g.slots(p),7)
+ assert(!unit(g,111))
+ p.hand.push({id:99001})
+ assert(g.allowed(p.hand.length-1))
+ put(g,99003);put(g,99004)
+ const hp=e.hero.hp
+ g.end()
+ assert.equal(e.hero.hp,hp)
+ assert.equal(p.hero.sh,3)
+ assert(g.useAeon(other,3))
+ assert(p.specialField&&e.specialField)
+ g.end()
+ put(g,99002)
+ assert.equal(g.slots(p),7)
+ assert.equal(p.specialField.id,99002)
+ assert.equal(e.specialField.kind,'portal')
+ assert(g.useAeon(god,0))
+ assert.equal(g.slots(p),2)
+ assert.equal(g.slots(e),1)
+ assert(p.passive)
+ cards[689]=prev
+ cards.length=size
 }
 // Independent of the editable skill loadout.
 {
@@ -257,7 +298,7 @@ for(let i=0;i<runs;i++){
   assert(j<900,'无法结束对局 '+g.logs.slice(-10))
   g.ai()
   for(const p of g.players){
-   assert(p.board.length<=7&&p.hand.length<=10)
+   assert(g.slots(p)<=7&&p.hand.length<=10)
    assert(p.mana>=0&&p.mana<=10)
    assert(p.board.every(u=>u.hp<=u.max&&u.hp>0&&u.atk>=0))
   }

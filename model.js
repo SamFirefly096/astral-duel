@@ -4,8 +4,8 @@
  const rawURL='https://raw.githubusercontent.com/SamFirefly096/astral-duel/main/cards.json'
  const triggers={play:'登场',death:'谢幕',start:'己方回合开始',end:'己方回合结束',spell:'己方施法后',attack:'攻击后',damaged:'受到攻击后',wounded:'每回合首次受伤并存活后',crown:'每次加冕'}
  const arrival={
-  annihilate:'摧毁所有其他随从和双方战场',
-  purgeCreated:'摧毁双方场上、手牌、牌库和弃牌堆中所有非初始牌，包括衍生随从和战场',
+  annihilate:'摧毁所有其他随从和双方普通战场',
+  purgeCreated:'摧毁双方场上、手牌、牌库和弃牌堆中所有非初始牌，包括衍生随从和普通战场，特殊战场除外',
   melt:'移除双方所有护盾与屏障。每有一个角色失去保护，此随从获得 +1 攻击，最多 +{n}',
   dissonance:'移除所有随从的额外攻防和法术赋予的能力，保留已受伤害',
   ignite:'清除全场燃烧和侵蚀。每清除一层，对敌方英雄造成 1 点伤害，最多 {n} 点',
@@ -21,6 +21,12 @@
   burnAll:'给所有敌方角色附加 {n} 层燃烧',
   draw:'抽取 {n} 张牌',damage:'对敌方英雄造成 {n} 点伤害',area:'对所有敌方随从造成 {n} 点伤害',shield:'己方英雄获得 {n} 点护盾',heal:'为己方英雄恢复 {n} 点生命',self:'己方英雄受到 {n} 点伤害',buff:'己方随从获得 +{n}/+{n}',burn:'给敌方英雄附加燃烧 {n}',scry:'推演 {n}',
   mana:'获得 {n} 点战技点',attackUp:'使目标获得 +{n} 攻击',healthUp:'使目标获得 +{n} 生命',strike:'对目标造成 {n} 点伤害',splash:'对目标以外的敌方随从造成 {n} 点伤害',sweep:'对所有敌方角色造成 {n} 点伤害',shieldT:'使目标获得 {n} 点护盾',healT:'恢复目标 {n} 点生命',buffT:'使目标获得 +{n}/+{n}',weakenT:'使目标失去 {n} 点攻击',burnT:'对目标施加 {n} 层燃烧',erodeT:'对目标施加 {n} 层侵蚀',freezeT:'禁锢目标',summon:'召唤 {n} 个召唤物',discard:'使对手随机弃掉 {n} 张牌',shieldAll:'使己方全体角色获得 {n} 点护盾',healAll:'使己方全体角色恢复 {n} 点生命',buffAll:'使己方所有随从获得 +{n}/+{n}',weakenAll:'使所有敌方随从失去 {n} 点攻击'
+ }
+ const passives={}
+ for(const when of ['start','end','spell'])for(const action of ['draw','damage','shield','heal','area','buffAll']){
+  const key='passive_'+when+'_'+action
+  passives[key]={when,action}
+  actions[key]='赋予己方英雄被动「'+triggers[when]+'：'+actions[action]+'」'
  }
  const clone=x=>JSON.parse(JSON.stringify(x))
  const keywordList=['嘲讽','突进','冲锋','屏障','隐匿','汲取','致命','反击','锁敌','燃魂','猎杀','虫群','加冕']
@@ -118,7 +124,7 @@
   if(c.sourceKey!=null&&(typeof c.sourceKey!=='string'||!/^[a-zA-Z0-9_.-]{1,100}$/.test(c.sourceKey)))fail('来源标识不合法')
   if(c.sourceSkill!=null&&(typeof c.sourceSkill!=='string'||c.sourceSkill.length>100))fail('来源技能无效')
   if(c.id>=10001){
-   if(c.id>99999||c.key!=='custom-'+c.id||c.native||!['随','法'].includes(c.type))fail('自制牌编号或类型不合法')
+   if(c.id>99999||c.key!=='custom-'+c.id||c.native||!['随','法','战'].includes(c.type))fail('自制牌编号或类型不合法')
    if(!c.name.trim()||c.name.length>60||!c.version?.trim()||c.version.length>24)fail('请填写名称和版本')
    if(![...Object.keys(DB.powers),'开拓'].includes(c.path)||!['普通','精良','稀有','传说'].includes(c.rarity))fail('命途或稀有度不合法')
   }
@@ -130,6 +136,7 @@
   if(c.extra&&![55,59].includes(c.id))fail('这张牌没有原生爆能')
   int(c.atk,0,c.type==='随'?30:0,'攻击')
   int(c.hp,c.type==='随'?1:0,c.type==='随'?30:0,'生命')
+  if(c.type==='战'&&!['无','普通','特殊'].includes(c.field))fail('请选择普通或特殊战场')
   if(c.target!=null&&!targetList.includes(c.target))fail('目标类型无效')
   if(['energy','equipAtk','equipHp'].some(k=>Object.hasOwn(c,k)))fail('请先转换旧版牌库格式')
   for(const [k,v] of Object.entries(c.params)){
@@ -237,7 +244,7 @@
   }
   if(c.params?.里程&&c.effects.some(r=>r.when==='crown'))extra.unshift('加冕条件：每累计对敌方造成 '+c.params.里程+' 点伤害，加冕一次。')
   const kw=c.native?c.kw:keywords(c.kw).filter(k=>keywordList.includes(k)).join('；')
-  return {...c,kw,text:[c.native?fmt(c.text):kw,c.aeonSkills?"星神：每回合可用两项技能，四项各用一次，从下个己方回合起可攻击。":"",...extra.map(compact)].filter(Boolean).join('\n'),uses:c.native?(c.params.次数||0):0,extra:c.native?c.extra:0,boost:c.native?fmt(c.boost):''}
+  return {...c,kw,text:[c.native?fmt(c.text):kw,c.type==="战"&&c.field==="特殊"?"特殊战场：不可摧毁，每方限一个。":"",c.aeonSkills?"星神：每回合可用两项技能，四项各用一次，从下个己方回合起可攻击。":"",...extra.map(compact)].filter(Boolean).join('\n'),uses:c.native?(c.params.次数||0):0,extra:c.native?c.extra:0,boost:c.native?fmt(c.boost):''}
  }
  function install(list){
   validate(list)
@@ -245,5 +252,5 @@
   DB.cards=[]
   for(const c of list)DB.cards[c.id]=render(c)
  }
- globalThis.Forge={aeonActions,aeonText,randomModes,playMode,keywords,skills,createCard,parseEffects,clone,actions,arrival,triggers,allowed,limit,min,validate,validateCard,install,render,rawURL,editURL:address+'/edit/main/cards.json'}
+ globalThis.Forge={passives,aeonActions,aeonText,randomModes,playMode,keywords,skills,createCard,parseEffects,clone,actions,arrival,triggers,allowed,limit,min,validate,validateCard,install,render,rawURL,editURL:address+'/edit/main/cards.json'}
 })();

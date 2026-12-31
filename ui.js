@@ -123,7 +123,7 @@ function history(){
  dialog('对战记录','<p class="muted">最近 '+records.length+' 局　·　胜利 '+wins+' 局</p><div class="list">'+(records.map(r=>'<div class="item"><b class="'+(r.result?'':'yellow')+'">'+['胜利','战败','平局'][r.result]+'</b><span>'+esc(r.d)+'　vs　'+esc(r.e)+'</span><small>'+r.round+' 回合</small></div>').join('')||'<p>还没有记录，开启你的第一局吧。</p>')+'</div>')
 }
 function help(){
- dialog('对战规则','<div class="article"><h3>赢得对决</h3><p>双方英雄各有 30 点生命。先将对方英雄生命降至 0 即可获胜。先手抓 3 张，后手抓 4 张并在换牌后获得「后手补给」。每回合抽 1 张，战技点上限增加 1 并回满，最多 10 点。空牌库继续抽牌会受到从 1 递增的疲劳伤害。</p><h3>出牌与攻击</h3><p>点手牌查看完整效果并打出，也可以直接将牌拖上场。点亮边随从，再点高亮目标攻击。普通随从登场时不能攻击，双方随从交战会同时对彼此造成伤害。点击英雄查看回响，点回响按钮发动。长按随从查看详情。</p><p>手牌上限 10 张，每方最多 7 个随从。光锥按法术结算。对同一随从施放的增益可以叠加，离场时移除。没有有效目标仍可打出随从，跳过需要目标的登场效果。</p><h3>卡组与命途</h3><p>经典模式需要 15 张职业牌与 15 张开拓牌。自由模式保留单命途与 30 张限制，允许自选比例。同名最多 2 张，传说限 1 张。各命途仅通过回响提供技能。</p><h3>关键词</h3>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'</b>　'+esc(v)+'</p>').join('')+'</div>','wide')
+ dialog('对战规则','<div class="article"><h3>赢得对决</h3><p>双方英雄各有 30 点生命。先将对方英雄生命降至 0 即可获胜。先手抓 3 张，后手抓 4 张并在换牌后获得「后手补给」。每回合抽 1 张，战技点上限增加 1 并回满，最多 10 点。空牌库继续抽牌会受到从 1 递增的疲劳伤害。</p><h3>出牌与攻击</h3><p>点手牌查看完整效果并打出，也可以直接将牌拖上场。点亮边随从，再点高亮目标攻击。普通随从登场时不能攻击，双方随从交战会同时对彼此造成伤害。点击英雄查看回响，点回响按钮发动。长按随从查看详情。</p><p>手牌上限 10 张，每方的随从、普通战场和特殊战场共用 7 个位置。普通战场可放多个，特殊战场不可摧毁，每方限一个，新特殊战场可以替换旧的。英雄左侧的被动技能不占位置，每方限一个，新被动替换旧被动。光锥按法术结算。对同一随从施放的增益可以叠加，离场时移除。没有有效目标仍可打出随从，跳过需要目标的登场效果。</p><h3>卡组与命途</h3><p>经典模式需要 15 张职业牌与 15 张开拓牌。自由模式保留单命途与 30 张限制，允许自选比例。同名最多 2 张，传说限 1 张。各命途仅通过回响提供技能。</p><h3>关键词</h3>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'</b>　'+esc(v)+'</p>').join('')+'</div>','wide')
 }
 
 
@@ -264,12 +264,13 @@ function openEditor(id,scroll=0){
  const aeon=d.type!=='随'?'':'<label class="native-toggle"><input type="checkbox" data-key="isAeon" '+(d.aeonSkills?'checked':'')+'>星神随从 · 四个主动技能</label>'+
  (d.aeonSkills||[]).map((s,i)=>'<div class="aeon-edit"><input data-key="aeon.'+i+'.name" maxlength="16" value="'+esc(s.name)+'">'+choose('aeon.'+i+'.action',Forge.aeonActions,s.action)+(Forge.aeonActions[s.action].includes('{n}')?num('','aeon.'+i+'.n',s.n,10,1):'')+'</div>').join('')
  const identity=creating?'<div class="numbers"><label>卡名<input data-key="name" maxlength="60" value="'+esc(d.name)+'"></label><label>版本<input data-key="version" maxlength="24" value="'+esc(d.version)+'"></label>'+
-  [['path','命途',[...paths,'开拓']],['type','类型',['随','法']],['rarity','稀有度',['普通','精良','稀有','传说']]].map(([k,title,ls])=>'<label>'+title+choose(k,Object.fromEntries(ls.map(v=>[v,k==='type'?types[v]:v])),d[k])+'</label>').join('')+'</div><p class="muted">初始效果仅作参考，请核对左侧估值和目标后再提交。'+esc(d.tags)+'</p>'+(d.lore?'<details><summary>原始资料</summary><p>'+esc(d.lore)+'</p></details>':''):''
+  [['path','命途',[...paths,'开拓']],['type','类型',['随','法','战']],['rarity','稀有度',['普通','精良','稀有','传说']]].map(([k,title,ls])=>'<label>'+title+choose(k,Object.fromEntries(ls.map(v=>[v,k==='type'?types[v]:v])),d[k])+'</label>').join('')+'</div><p class="muted">初始效果仅作参考，请核对左侧估值和目标后再提交。'+esc(d.tags)+'</p>'+(d.lore?'<details><summary>原始资料</summary><p>'+esc(d.lore)+'</p></details>':''):''
  const body='<div class="editor-body"><div id="editorPreview"></div><div class="edit-form"><h3>'+esc(d.name)+'　<small>'+d.key+'</small></h3>'+identity+'<div class="numbers">'+
  num('费用','cost',d.cost)+(d.type==='随'?num('攻击','atk',d.atk,30)+num('生命','hp',d.hp,30,1):'')+
+ (d.type==='战'?'<label>战场类型 '+choose('field',{普通:'普通 · 可同时存在多个',特殊:'特殊 · 每方限一个，不可摧毁'},d.field)+'</label>':'')+
  (d.boost&&d.native?num('爆能','extra',d.extra):'')+'</div>'+
  (d.id<=106?'<label class="native-toggle"><input type="checkbox" data-key="native" '+(d.native?'checked':'')+'>保留原有效果</label>':'')+
- (Object.keys(d.params).length?'<div class="numbers">'+Object.entries(d.params).map(([k,v])=>num(k,'params.'+k,v,Forge.limit(k),Forge.min(k))).join('')+'</div>':'<p class="muted">下方动作按顺序结算。选择友方随从的法术可赋予持续能力。</p>')+
+ (Object.keys(d.params).length?'<div class="numbers">'+Object.entries(d.params).map(([k,v])=>num(k,'params.'+k,v,Forge.limit(k),Forge.min(k))).join('')+'</div>':'<p class="muted">下方动作按顺序结算。选择「赋予己方英雄被动」可替换已有被动。选择友方随从的法术可赋予持续能力。</p>')+
  (!d.native?'<label>打出目标 '+choose('target',targets,d.target||'')+'</label>':'')+
  (!d.native?'<details><summary>用文字生成效果</summary><p class="muted">每行一条，支持冰冻、感电、风化、伤害、抽牌等。未指定目标时，指向效果会在登场后等待点选。解析会替换下方动作，请先核对预览。</p><label class="text-label">效果文字<textarea id="effectInput" rows="3" maxlength="600" placeholder="'+(d.type==='法'?'施放：对一个敌方随从造成1点伤害。':'登场：对一个敌方随从造成1点伤害。')+'">'+esc(unparsed)+'</textarea></label>'+btn('parseEffects','解析并预览','plain')+'<p id="parseError" class="danger" role="alert"></p></details>':'')+
  '<div class="effect-head"><h3>自定义效果</h3>'+btn('extraEffect',ic('add')+'添加','plain',d.effects.length>=6?'disabled':'')+'</div>'+rows+aeon+
@@ -300,7 +301,7 @@ function openEditor(id,scroll=0){
   }
   if(k==='type'){
    delete d.aeonSkills
-   Object.assign(d,{type:value,atk:value==='随'?3:0,hp:value==='随'?3:0,kw:'',params:{},target:'',effects:[{when:'play',action:'draw',n:1}]})
+   Object.assign(d,{type:value,field:value==='战'?'普通':'无',atk:value==='随'?3:0,hp:value==='随'?3:0,kw:'',params:{},target:'',effects:[{when:'play',action:'draw',n:1}]})
    openEditor(null,form.scrollTop);return
   }
   if(k==='native'){
@@ -624,25 +625,31 @@ function legal(){
 function board(){
  const [p,e]=g.players,turn=g.active&&!g.turn,valid=legal()
  const pending=intent?.k!=null?p.hand[intent.k]:null
- const staged=pending?btn('undo',art(pending.id)+'<b>'+esc(C[pending.id].name)+'</b><small>点此收回</small>','pending-card'+(p.board.length===7?' overflow':''),'aria-label="收回'+esc(C[pending.id].name)+'"'):''
+ const staged=pending?btn('undo',art(pending.id)+'<b>'+esc(C[pending.id].name)+'</b><small>点此收回</small>','pending-card'+(g.full(p)?' overflow':''),'aria-label="收回'+esc(C[pending.id].name)+'"'):''
  const tag=t=>'<i>'+t+'</i>'
  const badges=u=>'<span class="badges">'+(u.rites?tag('技'+u.rites.length+'/4'):'')+(u.sh?tag('盾'+u.sh):'')+(u.barrier?tag('屏'): '')+(u.freeze?tag('禁'): '')+(u.ice?tag('冻'):'')+(u.shock?tag('电'+u.shock):'')+(u.wind?tag('风'+u.wind):'')+(u.stealth?tag('隐'):'')+(u.dot?tag('蚀'+u.dot):'')+(u.burn?tag('燃'+u.burn):'')+(u.crown?tag('冕'+u.crown):'')+'</span>'
  const opponent=e.hand.map((c,i)=>'<i style="--i:'+(i-(e.hand.length-1)/2)+'">'+ic('star')+'</i>').join('')
  const hero=a=>'<div class="captain '+(a.i?'opp':'own')+'">'+btn('unit:'+a.hero.uid,art(portrait(a.info))+'<span class="hp">'+a.hero.hp+'</span>'+badges(a.hero),'hero '+(valid.includes(a.hero)?'target':''),'data-uid="'+a.hero.uid+'" aria-label="'+(a.i?'敌方':'己方')+'英雄"')+
  btn('skill:'+a.i,sym(a.path)+'<small>'+(a.power?'✓':'2')+'</small>','skill '+(turn&&!a.i&&!g.skillError()?'ready':'')+(a.power?' spent':''),'aria-label="'+a.path+'回响"')+
- '<div class="hero-label"><b>'+esc(a.info.name)+'</b><small>'+a.path+' · '+(a.i?'AI':'我方')+'</small></div></div>'
- const lane=a=>'<div class="lane '+(a.i?'top':'low')+'">'+a.board.map(u=>{
+ (a.passive?btn('passive:'+a.i,'<b>被动</b><small>'+esc(C[a.passive.id].name)+'</small>','hero-passive'):'')+
+ '<div class="hero-label"><b>'+esc(a.info.name)+'</b><small>'+a.path+' · '+(a.i?'AI':'我方')+' · '+g.slots(a)+'/7</small></div></div>'
+ const lane=a=>'<div class="lane '+(a.i?'top':'low')+'">'+fields(a)+a.board.map(u=>{
   const active=turn&&(g.attackTargets(u).length>0||C[u.id].aeonSkills?.some((_,i)=>!g.aeonError(u,i)))
   return btn('unit:'+u.uid,'<span class="avatar">'+art(u.id)+'</span><span class="unit-name">'+C[u.id].name+'</span><span class="atk">'+g.atk(u)+'</span><span class="hp '+(u.hp<u.max?'damaged':'')+'">'+u.hp+'</span>'+badges(u)+(kw(u,'嘲讽')?'<em>嘲讽</em>':''),
    'unit '+(active?'ready ':'')+(valid.includes(u)?'target ':'')+(intent?.u===u?'selected ':'')+(kw(u,'嘲讽')?'guard ':'')+(u.freeze||u.ice?'frozen ':'')+(u.spent?'spent':''),
    'data-uid="'+u.uid+'" aria-label="'+C[u.id].name+'"')
  }).join('')+(a.i?'':staged)+'</div>'
- const field=a=>!a.field?'':btn('field:'+a.i,art(a.field.id)+'<b>'+C[a.field.id].name+'</b><small>'+(C[a.field.id].uses?(a.field.cd?'冷却 '+a.field.cd:'剩余 '+a.field.uses+' 次'):'被动')+'</small>','field '+(a.i?'up':'down')+(turn&&!a.i&&!g.skillError(true)?' ready':''))
+ const fields=a=>{
+  const tile=(f,special)=>btn(special?'specialField:'+a.i:'boardField:'+f.id,
+   '<small>'+(special?'特殊战场':'普通战场')+'</small>'+(f.id?art(f.id):'<strong>✧</strong>')+'<b>'+esc(f.id?C[f.id].name:'传送门')+'</b>',
+   'field-tile'+(special?' special-field':''))
+  return (a.specialField?tile(a.specialField,true):'')+a.fields.map(f=>tile(f,false)).join('')
+ }
  const mana=a=>'<div class="mana '+(a.i?'up':'down')+'"><b>'+ic('star')+a.mana+' / '+a.cap+'</b><div>'+Array.from({length:10},(_,k)=>'<i class="'+(k<a.mana?'lit':k<a.cap?'spent':'')+'"></i>').join('')+'</div></div>'
  const deck=a=>btn('pile:'+a.i,ic('deck')+' '+a.deck.length,'pile '+(a.i?'up':'down'),'aria-label="牌库与弃牌堆"')
  app.innerHTML='<div class="boardbg"></div><div class="battletools">'+icon('pause','menu','对战菜单')+icon('log','history','对战日志')+'</div>'+
- '<div class="backs">'+opponent+'</div>'+[p,e].map(a=>hero(a)+lane(a)+field(a)+mana(a)+deck(a)).join('')+
- (g.specialField?btn('specialField',(g.specialField.i?'敌':'我')+' · 传送门','special-field'):'')+
+ '<div class="backs">'+opponent+'</div>'+[p,e].map(a=>hero(a)+lane(a)+mana(a)+deck(a)).join('')+
+
  '<div class="turn"><small>第 '+g.round+' 回合</small>'+gold('end',turn?'结束回合':'对手回合',!turn||!!intent)+'</div>'+
  '<div class="hand '+(p.hand.length>6?'packed':'')+'" style="--cards:'+p.hand.length+'">'+p.hand.map((c,i)=>btn('hand:'+i,card(c.id,turn?g.cost(c):Math.max(0,C[c.id].cost-(c.cut||0))),'handcard '+(turn&&!g.allowed(i)?'use':'')+(intent?.k===i?' staged-slot':''),'style="--i:'+(i-(p.hand.length-1)/2)+'" aria-label="'+C[c.id].name+'"')).join('')+'</div>'+
  (intent?'<div class="aim">'+Rail.targets[intent.m]+btn('undo','取消')+'</div>':'')+
@@ -906,7 +913,21 @@ function act(v){
   case 'aeonAttack':if(g.attackTargets(g.find(s)).length)aim({u:g.find(s),m:'attack'});break
   case 'unit':tapUnit(s);break
   case 'undo':aim(null);break
-  case 'specialField':if(g.specialField)dialog(g.specialField.name,'<p>特殊战场 · '+(g.specialField.i?'敌方':'我方')+'控制</p><p>双方共享一个特殊战场位。传送门无法被摧毁，新的特殊战场会替换它。</p><p>控制者每回合结束时，随机召唤一个反物质军团随从（星神除外）。随从区已满时跳过。</p>');break
+  case 'boardField':detail(i);break
+  case 'passive':{
+   const v=g.players[i].passive
+   if(v){
+    const r=v.passiveEffect
+    dialog('被动英雄技能 · '+esc(C[v.id].name),'<p>'+Forge.triggers[r.when]+'：'+Forge.actions[r.action].replaceAll('{n}',r.n)+'。</p><p class="muted">每方限一个，新被动替换旧被动。不占场上位置。</p>')
+   }
+   break
+  }
+  case 'specialField':{
+   const f=g.players[i].specialField
+   if(f?.id)detail(f.id)
+   else if(f)dialog(f.name,'<p>特殊战场 · '+(i?'敌方':'我方')+'控制</p><p>每方限一个，占一个场上位置。无法摧毁，可由己方新特殊战场替换。</p><p>每个己方回合结束时，随机召唤一个反物质军团随从（星神除外）。场上已满时跳过。</p>')
+   break
+  }
   case 'skill':case 'field':skillInfo(i,a==='field');break
   case 'use':{
    const m=g.skillMode(!!i)
