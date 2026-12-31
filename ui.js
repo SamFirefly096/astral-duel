@@ -4,6 +4,7 @@ const $=s=>document.querySelector(s), app=$('#app'),modal=$('#modal'),fx=$('#fx'
 const {cards:C,decks:defaults,powers,keywords}=DB
 const {Duel,mode,pool,kw,validate,fillDeck,classCount,sortDeck,count,maxCopies,pick}=Rail
 const SERVER_API=window.__ASTRAL_DUEL_API__||'',SERVER_REV=window.__ASTRAL_DUEL_REV__||''
+const AI_API=window.__ASTRAL_DUEL_AI__||SERVER_API||'https://123.56.96.19:8080/astral-duel/api'
 const GH=(()=>{
  if(SERVER_API)return null
  const configured=window.__ASTRAL_DUEL_GH__
@@ -68,7 +69,7 @@ const classicReady=p=>pool.filter(c=>c.path===p).reduce((n,c)=>n+maxCopies(c.id)
 let selected=Math.min(read('selected',0),decks().length-1),enemy=-1,settings=read('settings',{audio:true,fast:false,motion:true})
 let screen='home',timer,g,opponent,off=[],intent=null,sorting=null,answer=null,finished=false
 let edit=null,filters={},popupReturn=null
-let ac,toastTimer
+let ac,toastTimer,aiBusy=false,aiAbort=null
 function toast(s){
  clearTimeout(toastTimer);$('#toast').textContent=s;$('#toast').classList.add('show')
  toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),1850)
@@ -92,6 +93,7 @@ function dialog(title,body,cls='',lock=false){
 }
 function close(){
  if(writing)return
+ if(aiAbort){const abort=aiAbort;aiAbort=null;abort.abort()}
  modal.innerHTML=''
  if(popupReturn){const fn=popupReturn;popupReturn=null;fn();return}
  if(screen==='duel')schedule()
@@ -258,7 +260,7 @@ function openEditor(id,scroll=0){
  const rows=d.effects.map((r,i)=>{
   const actions=Object.fromEntries(Object.entries(Forge.actions).filter(([k])=>!(k in Forge.arrival)||d.type==='随'&&r.when==='play'))
   const amount=Forge.actions[r.action].includes('{n}')?num('','row.'+i+'.n',r.n,r.action==='scry'?5:10,1):'<span></span>'
-  const aim=Forge.actions[r.action].includes('目标')?'<label>效果目标 '+choose('row.'+i+'.target',{'':'默认目标',chosen:'登场目标',self:'自身',enemyHero:'敌方英雄',ownHero:'己方英雄',randomEnemy:'随机敌方角色',randomEnemyMinion:'随机敌方随从',randomAlly:'随机友方角色',randomAllyMinion:'随机友方随从',attack:'交战目标'},r.target||'')+'</label>':''
+  const aim=Forge.actions[r.action].includes('目标')?'<label>效果目标 '+choose('row.'+i+'.target',{'':'默认目标',chosen:'登场目标',self:'自身',enemyHero:'敌方英雄',ownHero:'己方英雄',randomEnemy:'随机敌方角色',randomEnemyMinion:'随机敌方随从',randomAlly:'随机友方角色',randomAllyMinion:'随机友方随从',random:'随机角色',randomMinion:'随机随从',attack:'交战目标'},r.target||'')+'</label>':''
   return '<div class="effect-row">'+choose('row.'+i+'.when',times,r.when)+choose('row.'+i+'.action',actions,r.action)+amount+icon('dropEffect:'+i,'close','移除效果')+'</div>'+aim
  }).join('')
  const aeon=d.type!=='随'?'':'<label class="native-toggle"><input type="checkbox" data-key="isAeon" '+(d.aeonSkills?'checked':'')+'>星神随从 · 四个主动技能</label>'+
@@ -272,7 +274,7 @@ function openEditor(id,scroll=0){
  (d.id<=106?'<label class="native-toggle"><input type="checkbox" data-key="native" '+(d.native?'checked':'')+'>保留原有效果</label>':'')+
  (Object.keys(d.params).length?'<div class="numbers">'+Object.entries(d.params).map(([k,v])=>num(k,'params.'+k,v,Forge.limit(k),Forge.min(k))).join('')+'</div>':'<p class="muted">下方动作按顺序结算。选择「赋予己方英雄被动」可替换已有被动。选择友方随从的法术可赋予持续能力。</p>')+
  (!d.native?'<label>打出目标 '+choose('target',targets,d.target||'')+'</label>':'')+
- (!d.native?'<details><summary>用文字生成效果</summary><p class="muted">每行一条，支持冰冻、感电、风化、伤害、抽牌等。未指定目标时，指向效果会在登场后等待点选。解析会替换下方动作，请先核对预览。</p><label class="text-label">效果文字<textarea id="effectInput" rows="3" maxlength="600" placeholder="'+(d.type==='法'?'施放：对一个敌方随从造成1点伤害。':'登场：对一个敌方随从造成1点伤害。')+'">'+esc(unparsed)+'</textarea></label>'+btn('parseEffects','解析并预览','plain')+'<p id="parseError" class="danger" role="alert"></p></details>':'')+
+ (!d.native?'<details><summary>用文字生成效果</summary><p class="muted">每行一条，支持冰冻、感电、风化、伤害、抽牌等。未指定目标时，指向效果会在登场后等待点选。解析会替换下方动作，请先核对预览。</p><label class="text-label">效果文字<textarea id="effectInput" rows="3" maxlength="600" placeholder="'+(d.type==='法'?'施放：对一个敌方随从造成1点伤害。':'登场：对一个敌方随从造成1点伤害。')+'">'+esc(unparsed)+'</textarea></label><div class="parse-actions">'+btn('parseEffects','解析并预览','plain')+btn('aiParseEffects','AI 解析','gold')+'</div><p class="muted">AI 解析：调用 DeepSeek API 把自然语言转换成动作，同样先替换下方动作并预览，不会自动保存。</p><p id="parseStatus" class="muted" role="status" aria-live="polite"></p><p id="parseError" class="danger" role="alert"></p></details>':'')+
  '<div class="effect-head"><h3>自定义效果</h3>'+btn('extraEffect',ic('add')+'添加','plain',d.effects.length>=6?'disabled':'')+'</div>'+rows+aeon+
  '<p class="muted" id="previewText"></p>'+
  '<details><summary>关键词与牌面描述</summary><label class="text-label">关键词（用；分隔）<input data-key="kw" value="'+esc(d.kw)+'"></label><p class="muted">嘲讽、冲锋、突进等战斗关键词直接生效。复杂机制由上方参数与动作决定。</p>'+
@@ -289,6 +291,7 @@ function openEditor(id,scroll=0){
     document.querySelectorAll('[data-a="keepCard"],[data-a="pushCard"]').forEach(b=>b.disabled=true)
     $('#parseError').textContent='请先解析文字，或清空输入框继续使用原动作。'
    }else{$('#parseError').textContent='';showDraft()}
+   const status=$('#parseStatus');if(status)status.textContent=''
    return
   }
   if(!k)return
@@ -324,6 +327,52 @@ function openEditor(id,scroll=0){
   showDraft()
  }
  showDraft()
+}
+async function aiParseEffects(){
+ const input=$('#effectInput')
+ if(!input||aiBusy)return
+ const text=input.value.trim(),error=$('#parseError'),status=$('#parseStatus'),button=$('[data-a="aiParseEffects"]')
+ if(!text){if(error)error.textContent='请先输入效果文字。';return}
+ const card=draft,form=$('.edit-form'),scroll=form?form.scrollTop:0
+ const controls=form?[...form.querySelectorAll('input,select,textarea,button')]:[],previous=controls.map(el=>el.disabled)
+ controls.forEach(el=>{el.disabled=true})
+ if(button)button.textContent='AI 解析中…'
+ if(error)error.textContent=''
+ if(status)status.textContent='正在请求 DeepSeek 解析，请稍候…'
+ modal.querySelector('.window')?.setAttribute('aria-busy','true')
+ aiBusy=true
+ const controller=new AbortController();aiAbort=controller
+ let timedOut=false
+ const timer=setTimeout(()=>{timedOut=true;controller.abort()},150000)
+ try{
+  const res=await fetch(AI_API.replace(/\/$/,'')+'/parse',{method:'POST',credentials:'omit',headers:{'content-type':'application/json'},body:JSON.stringify({text,card}),signal:controller.signal})
+  const data=await res.json().catch(()=>({}))
+  if(!res.ok)throw Error(data.error||('AI 解析失败 · HTTP '+res.status))
+  if(!input.isConnected||draft!==card||input.value.trim()!==text)throw Error('编辑内容已变化，AI 解析结果已取消，请重新点击。')
+  if(!Array.isArray(data.effects)||!data.effects.length)throw Error('AI 没有返回可用效果。')
+  draft=Forge.applyEffects(draft,{target:data.target,effects:data.effects})
+  input.value=''
+  openEditor(null,scroll)
+  const details=$('#effectInput')?.closest('details');if(details)details.open=true
+  const note=$('#parseStatus')
+  if(note)note.textContent=[data.summary,...(Array.isArray(data.warnings)?data.warnings:[])].filter(Boolean).join('；')
+  toast('AI 已生成 '+draft.effects.length+' 条效果，请核对预览')
+ }catch(e){
+  if(status&&$('#parseStatus')===status)status.textContent=''
+  if(timedOut){
+   if($('#parseError'))$('#parseError').textContent='AI 解析超时，请稍后重试。'
+  }else if(!controller.signal.aborted){
+   const msg=String(e?.message||e)
+   if($('#parseError'))$('#parseError').textContent=/Failed to fetch|NetworkError|Load failed/i.test(msg)?'无法连接 AI 解析服务，请稍后重试或使用「解析并预览」。':msg
+  }
+ }finally{
+  clearTimeout(timer)
+  if(aiAbort===controller)aiAbort=null
+  aiBusy=false
+  controls.forEach((el,i)=>{if(el.isConnected)el.disabled=previous[i]})
+  if(button?.isConnected)button.textContent='AI 解析'
+  modal.querySelector('.window')?.removeAttribute('aria-busy')
+ }
 }
 function trashDialog(){
  const rows=DB.source.filter(c=>c.deleted).map(c=>'<div class="item"><b>'+esc(c.name)+'</b><small>'+esc(c.path)+' · #'+c.id+'</small>'+btn('restorePrompt:'+c.id,'恢复','plain')+'</div>').join('')
@@ -852,6 +901,7 @@ function act(v){
     toast('已生成 '+draft.effects.length+' 条效果，请核对预览')
    }catch(e){$('#parseError').textContent=e.message}
    break
+  case 'aiParseEffects':aiParseEffects();break
   case 'retryPush':submitDialog(i);break
   case 'resumeCard':if(C[pendingId]?.deleted)trashDialog();else openEditor(pendingId);break
   case 'pushCard':

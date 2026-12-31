@@ -19,7 +19,9 @@ jobs:
       - name: Validate cards
         run: node tools/validate.cjs cards.json
       - name: Run regression
-        run: node tests/duel.cjs 4
+        run: |
+          node tests/duel.cjs 4
+          node tests/parse.cjs
       - name: Build and check Pages artifact
         run: |
           node tools/build-site.cjs

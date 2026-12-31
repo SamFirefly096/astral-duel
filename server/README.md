@@ -5,6 +5,7 @@
 - 游戏：`https://123.56.96.19:8080/astral-duel/`
 - 状态：`https://123.56.96.19:8080/astral-duel/api/status`
 - 提交：`POST https://123.56.96.19:8080/astral-duel/api/submit`
+- AI 效果解析：`POST https://123.56.96.19:8080/astral-duel/api/parse`
 
 ## 提交 API
 
@@ -33,6 +34,39 @@
 
 没有管理员令牌就无法修改仓库。游戏本身不需要令牌。
 
+## AI 效果解析 API
+
+请求体：
+
+```json
+{
+  "text": "登场：对一个敌方随从造成2点伤害。",
+  "card": { "type": "随", "target": "", "params": {} }
+}
+```
+
+编辑器会发送完整卡牌草稿；`card` 至少需要 `type`，完整时服务端会调用 `validateCard` 复核。
+
+响应示例：
+
+```json
+{
+  "ok": true,
+  "target": "enemy",
+  "effects": [{ "when": "play", "action": "strike", "n": 2, "target": "chosen" }],
+  "summary": "登场对一个敌方随从造成2点伤害。",
+  "warnings": [],
+  "provider": "deepseek-official",
+  "model": "deepseek-flash"
+}
+```
+
+- 公开接口，不需要令牌；按 IP 每 10 分钟 20 次，最多 2 个并发。
+- 通过 `ctx.get("llm")` 调用宿主 `llm` 服务及当前默认模型，不可用时回退到 `deepseek-official` / `deepseek-flash`。未提供 `llm` 时解析接口返回 503；插件不把 `llm` 声明为必需注入，页面与提交 API 不受影响。
+- 每次请求都会读取最新的 `model.js` / `rules.js` 作为动作表、触发时机、目标与召唤物白名单；模型输出中的字段逐条清洗；`card` 完整时再调用 `validateCard`。
+- 返回 `Access-Control-Allow-Origin: *` 与 `OPTIONS` 预检响应，供 GitHub Pages 静态入口跨域调用。
+- 错误响应为 `{ "ok": false, "error": "中文原因" }`；失败不会修改任何牌库或本地文件。
+
 ## 环境变量
 
 | 变量 | 默认值 | 说明 |
@@ -50,7 +84,7 @@
 dev_inject_plugin {"dir": "/root/1/astral-duel/server"}
 ```
 
-注入后会创建 profile junction，并写入 `~/.dsh/super-injector/registry.json`，重启后自动恢复。`tools/validate.cjs` 与页面、静态文件仍由本仓库提供。
+注入后会创建 profile junction，并写入 `~/.dsh/super-injector/registry.json`，重启后自动恢复。`tools/validate.cjs` 与页面、静态文件仍由本仓库提供。AI 解析依赖宿主 `llm` 服务（通过 `ctx.get("llm")` 读取），与提交 API 共用同一个页面进程。
 
 ## 公网路由
 

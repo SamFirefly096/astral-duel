@@ -4,10 +4,12 @@
  * 页面：/astral-duel/
  *  API：/astral-duel/api/status
  *       /astral-duel/api/submit   （管理员令牌；校验后提交并推送 cards.json）
+ *       /astral-duel/api/parse    （把中文效果描述编译为引擎动作；公开、按 IP 限流）
  *
- * 不 import 任何 @deepseek-ai/* 包；只通过 ctx.webServer 访问宿主能力。
+ * 不 import 任何 @deepseek-ai/* 包；只通过 ctx.webServer 与可选的 ctx.get("llm") 访问宿主能力。
  */
 import { readFile, writeFile, rename, mkdir, unlink } from "node:fs/promises";
+import vm from "node:vm";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
@@ -15,6 +17,13 @@ import { homedir, tmpdir } from "node:os";
 import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import {
+  buildParseSystemPrompt,
+  buildParseUserPrompt,
+  extractJson,
+  normalizeParseResult,
+  parseSystemAllowed,
+} from "./parse.js";
 
 export const name = "@dsh-external/dsh-astral-duel";
 export const inject = ["webServer"];
@@ -29,6 +38,20 @@ const BRANCH = process.env.ASTRAL_DUEL_BRANCH || "main";
 const MAX_BODY = 4 * 1024 * 1024;
 const MAX_FAILS = 5;
 const FAIL_WINDOW = 5 * 60 * 1000;
+const DEFAULT_PROVIDER = "deepseek-official";
+const DEFAULT_MODEL = "deepseek-flash";
+const MAX_PARSE_BODY = 32 * 1024;
+const MAX_PARSE_TEXT = 600;
+const PARSE_LIMIT = 20;
+const PARSE_WINDOW = 10 * 60 * 1000;
+const PARSE_TIMEOUT = 45000;
+const MAX_PARSE_ACTIVE = 2;
+const PARSE_CORS_HEADERS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "POST, OPTIONS",
+  "access-control-allow-headers": "content-type",
+  "access-control-max-age": "600",
+};
 const execFileAsync = promisify(execFile);
 
 function findSiteDir() {
@@ -95,12 +118,13 @@ function readJson(req, limit) {
   });
 }
 
-function sendJson(res, status, value) {
+function sendJson(res, status, value, extraHeaders = {}) {
   const body = JSON.stringify(value);
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
+    ...extraHeaders,
   });
   res.end(body);
 }
@@ -202,6 +226,26 @@ function safeStatic(pathname) {
   return null;
 }
 
+async function loadForgeRuntime() {
+  const context = vm.createContext({ console });
+  const rules = await readFile(join(SITE_DIR, "rules.js"), "utf8");
+  const model = await readFile(join(SITE_DIR, "model.js"), "utf8");
+  vm.runInContext(rules, context, { filename: "rules.js" });
+  vm.runInContext(model, context, { filename: "model.js" });
+  const forge = context.Forge;
+  if (
+    !forge ||
+    typeof forge.allowed !== "function" ||
+    typeof forge.validateCard !== "function" ||
+    !Array.isArray(forge.targetList) ||
+    !Array.isArray(forge.minionOnly) ||
+    typeof forge.playMode !== "function"
+  ) {
+    throw new Error("model.js 未导出 AI 解析所需的校验信息");
+  }
+  return { forge, tokens: Array.isArray(context.DB?.tokens) ? context.DB.tokens : [] };
+}
+
 function cleanMessage(value) {
   const text = String(value || "").replace(/[\r\n\t]+/g, " ").trim().slice(0, 120);
   return text || "编辑卡牌";
@@ -210,6 +254,172 @@ function cleanMessage(value) {
 export function apply(ctx) {
   let chain = Promise.resolve();
   const authFailures = new Map();
+  const parseBuckets = new Map();
+  let parseActive = 0;
+
+  function selectionOf() {
+    try {
+      const svc = ctx.get("agentDefaultModel");
+      const sel = svc && typeof svc.currentSelection === "function" ? svc.currentSelection() : null;
+      if (sel && sel.provider && sel.model) return sel;
+    } catch {
+      // Optional service: fall back to the default parse model.
+    }
+    return null;
+  }
+
+  function consumeParseQuota(ip) {
+    const now = Date.now();
+    const bucket = parseBuckets.get(ip);
+    if (!bucket || now >= bucket.resetAt) {
+      parseBuckets.set(ip, { count: 1, resetAt: now + PARSE_WINDOW });
+      return true;
+    }
+    if (bucket.count >= PARSE_LIMIT) return false;
+    bucket.count += 1;
+    return true;
+  }
+
+  async function askParseModel(system, user) {
+    const llm = ctx.get("llm");
+    if (!llm || typeof llm.stream !== "function") {
+      const error = new Error("宿主大模型服务不可用。");
+      error.status = 503;
+      throw error;
+    }
+    const selection = selectionOf();
+    const provider = selection?.provider || DEFAULT_PROVIDER;
+    const model = selection?.model || DEFAULT_MODEL;
+    const candidates = [
+      { provider, model, reasoningEffort: "low" },
+      { provider, model },
+    ];
+    if (provider !== DEFAULT_PROVIDER || model !== DEFAULT_MODEL) {
+      candidates.push({ provider: DEFAULT_PROVIDER, model: DEFAULT_MODEL });
+    }
+    let lastError;
+    for (const candidate of candidates) {
+      try {
+        let text = "";
+        let finish = "";
+        const options = {
+          ...candidate,
+          system,
+          messages: [{ role: "user", content: [{ type: "text", text: user }] }],
+          maxTokens: 2400,
+          temperature: 0,
+          signal: AbortSignal.timeout(PARSE_TIMEOUT),
+        };
+        for await (const chunk of llm.stream(options)) {
+          if (chunk?.type === "text-delta" && chunk.text) text += chunk.text;
+          if (chunk?.type === "finish" && chunk.reason) {
+            finish = chunk.reason.kind || "";
+            if (chunk.reason.kind === "error") {
+              throw new Error(chunk.reason?.failure?.message || "模型返回错误");
+            }
+            if (chunk.reason.kind === "aborted") throw new Error("模型调用被取消");
+          }
+        }
+        if (String(text || "").trim()) {
+          return { text, finish, provider: candidate.provider, model: candidate.model };
+        }
+        lastError = new Error(`模型没有返回文本（finish=${finish || "unknown"}）`);
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError || new Error("模型调用失败");
+  }
+
+  async function parseEffects(req, res) {
+    const headers = PARSE_CORS_HEADERS;
+    const ip = clientIp(req);
+    let body;
+    try {
+      body = await readJson(req, MAX_PARSE_BODY);
+    } catch (error) {
+      sendJson(res, 400, { ok: false, error: error.message === "payload too large" ? "请求内容过大。" : "请求内容不是合法 JSON。" }, headers);
+      return;
+    }
+    const text = String(body?.text ?? "").replace(/\r\n?/g, "\n").trim();
+    if (!text) {
+      sendJson(res, 400, { ok: false, error: "请先输入效果文字。" }, headers);
+      return;
+    }
+    if (text.length > MAX_PARSE_TEXT) {
+      sendJson(res, 400, { ok: false, error: `效果文字不能超过 ${MAX_PARSE_TEXT} 字。` }, headers);
+      return;
+    }
+    const card = body?.card;
+    if (!card || typeof card !== "object" || Array.isArray(card)) {
+      sendJson(res, 400, { ok: false, error: "缺少当前卡牌信息。" }, headers);
+      return;
+    }
+    if (!["随", "法", "战"].includes(card.type)) {
+      sendJson(res, 400, { ok: false, error: "卡牌类型无效。" }, headers);
+      return;
+    }
+    if (parseActive >= MAX_PARSE_ACTIVE) {
+      sendJson(res, 429, { ok: false, error: "AI 解析服务正忙，请稍后再试。" }, headers);
+      return;
+    }
+    if (!consumeParseQuota(ip)) {
+      sendJson(res, 429, { ok: false, error: "AI 解析请求过多，请稍后再试。" }, headers);
+      return;
+    }
+    parseActive += 1;
+    try {
+      const { forge, tokens } = await loadForgeRuntime();
+      const cardContext = { ...card, target: typeof card.target === "string" ? card.target : "" };
+      const allowed = parseSystemAllowed(forge, cardContext);
+      const system = buildParseSystemPrompt({ forge, tokens, card: cardContext, allowed });
+      const user = buildParseUserPrompt(text);
+      let modelResult;
+      try {
+        modelResult = await askParseModel(system, user);
+      } catch (error) {
+        ctx.logger?.warn?.(`[dsh-astral-duel] ai parse model failed: ${String(error?.message || error)}`);
+        if (error?.status === 503) {
+          sendJson(res, 503, { ok: false, error: "AI 解析服务不可用。" }, headers);
+        } else if (/abort|timeout|timed out/i.test(String(error?.message || error))) {
+          sendJson(res, 504, { ok: false, error: "AI 解析超时，请稍后再试。" }, headers);
+        } else {
+          sendJson(res, 502, { ok: false, error: "AI 解析失败，请稍后再试。" }, headers);
+        }
+        return;
+      }
+      let raw;
+      try {
+        raw = extractJson(modelResult.text);
+      } catch {
+        sendJson(res, 502, { ok: false, error: "AI 返回的内容不是合法 JSON，请重试。" }, headers);
+        return;
+      }
+      let result;
+      try {
+        result = normalizeParseResult(raw, { forge, tokens, card: cardContext });
+      } catch (error) {
+        sendJson(res, error?.status || 422, { ok: false, error: String(error?.message || error) }, headers);
+        return;
+      }
+      sendJson(
+        res,
+        200,
+        {
+          ok: true,
+          ...result,
+          provider: modelResult.provider,
+          model: modelResult.model,
+        },
+        headers,
+      );
+    } catch (error) {
+      ctx.logger?.warn?.(`[dsh-astral-duel] ai parse failed: ${String(error?.message || error)}`);
+      sendJson(res, 500, { ok: false, error: "AI 解析失败，请稍后再试。" }, headers);
+    } finally {
+      parseActive -= 1;
+    }
+  }
 
   async function exclusive(fn) {
     const previous = chain;
@@ -392,6 +602,8 @@ export function apply(ctx) {
           revision: head,
           branch: await git(["rev-parse", "--abbrev-ref", "HEAD"]),
           publicUrl: PUBLIC_URL,
+          aiParse: Boolean(ctx.get("llm")),
+          model: selectionOf()?.model || DEFAULT_MODEL,
         });
       } catch (error) {
         sendJson(res, 500, { ok: false, error: "读取服务状态失败。" });
@@ -405,6 +617,20 @@ export function apply(ctx) {
         return;
       }
       await submit(req, res);
+      return;
+    }
+
+    if (pathname === API_PREFIX + "/parse") {
+      if (req.method === "OPTIONS") {
+        res.writeHead(204, PARSE_CORS_HEADERS);
+        res.end();
+        return;
+      }
+      if (req.method !== "POST") {
+        sendJson(res, 405, { ok: false, error: "只支持 POST。" }, PARSE_CORS_HEADERS);
+        return;
+      }
+      await parseEffects(req, res);
       return;
     }
 

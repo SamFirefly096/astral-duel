@@ -26,6 +26,7 @@ jobs:
         run: |
           node tools/validate.cjs cards.json
           node tests/duel.cjs 4
+          node tests/parse.cjs
       - name: Prepare static site
         run: node tools/build-site.cjs
       - name: Check Pages artifact

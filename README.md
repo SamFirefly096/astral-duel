@@ -12,6 +12,7 @@
 
 - GitHub Pages（推荐，GitHub 云托管，已启用）：<https://samfirefly096.github.io/astral-duel/>。仓库是公开仓库，公开 Pages 站点免费，不需要 GitHub Enterprise；Settings → Pages 里的「Visibility / GitHub Enterprise 30 天试用」只用于私有 Pages 可见性，可以忽略。当前 Source 为「GitHub Actions」，每次 push 到 `main` 由 `.github/workflows/pages.yml` 校验并部署。
 - 当前服务器回退入口：<https://123.56.96.19:8080/astral-duel/>（免 DSH 登录）。
+- AI 效果解析 API：<https://123.56.96.19:8080/astral-duel/api/parse>。GitHub Pages 入口的「AI 解析」会跨域调用它，接口说明见下文。
 
 两个入口都可以对局和本地编辑卡牌；写回 `main` 的方式不同：
 
@@ -85,6 +86,8 @@
 
 「用文字生成效果」按行解析固定句式。例如输入“登场：对一个敌方随从造成1点伤害。”，点击「解析并预览」。卡牌将以 `target=enemy` 选择敌方随从，动作是 `{"when":"play","action":"strike","n":1,"target":"chosen"}`。战斗读取动作，牌面由动作生成。直接手改 JSON 的 `text` 不会改变判定。若省略伤害目标，先用「打出目标」指定。复杂效果请使用动作列表。
 
+「用文字生成效果」里还有「AI 解析」：它把输入文字和当前卡牌上下文发送到 `/astral-duel/api/parse`，由部署服务器调用宿主 DeepSeek 模型编译成 `effects`。返回结果仍由浏览器里的 `Forge.validateCard` / `Forge.applyEffects` 校验并渲染，因此与手动添加的动作走同一套规则。AI 解析只替换下方动作和打出目标，不改卡名、费用、攻防、关键词等字段，也不会自动保存；无法准确表达的条件会在提示中列为 warnings，请核对预览后再保存。
+
 在「卡牌图鉴」选择一张牌，点「编辑效果」。费用、攻防、原效果数值和自定义动作会参与后续对局。编辑时左侧显示牌面和预算参考。
 
 - 当前卡牌没有原生特殊机制（`native:false`），效果由 `effects` 驱动；修改效果后牌面文字会随之更新。
@@ -93,6 +96,38 @@
 - GitHub Pages 入口的浏览器提交会先做本地校验与远端 `cards.json` 比对；推送后由 GitHub Actions 再校验，校验失败时不会部署新页面。
 - `cards.json` 是卡牌数据源；`rules.js` 存放预组、技能、关键词、衍生牌与结构索引；`model.js` 负责校验与渲染；`engine.js` 负责结算与 AI；`ui.js` 和 `game.css` 提供界面。
 - 只有仓库写入者可以直接更新主分支。多人编辑时请先比对最新版本。
+
+## AI 效果解析 API
+
+`POST https://123.56.96.19:8080/astral-duel/api/parse`，请求体：
+
+```json
+{
+  "text": "登场：对一个敌方随从造成2点伤害。",
+  "card": { "type": "随", "target": "", "params": {} }
+}
+```
+
+`card` 至少需要 `type`（`随` / `法` / `战`）；编辑器会发完整草稿对象，便于服务端用 `validateCard` 复核。
+
+示例响应：
+
+```json
+{
+  "ok": true,
+  "target": "enemy",
+  "effects": [{"when": "play", "action": "strike", "n": 2, "target": "chosen"}],
+  "summary": "登场对一个敌方随从造成2点伤害。",
+  "warnings": [],
+  "provider": "deepseek-official",
+  "model": "deepseek-flash"
+}
+```
+
+- 服务端从 `model.js` 读取当前动作、触发时机与校验函数；模型返回的动作、触发、目标、数值和召唤物 token 都按白名单清洗；`card` 完整时再经过 `validateCard` 校验。无法表达的条件会写入 `warnings`。
+- 该接口公开、不需要令牌；按 IP 限流（当前 20 次 / 10 分钟，最多 2 个并发），避免消耗过多模型额度。错误响应为 `{ "ok": false, "error": "中文原因" }`。
+- 默认优先使用 DSH 当前默认模型，不可用时回退到 `deepseek-official` / `deepseek-flash`；需要宿主提供 `llm` 服务。
+- GitHub Pages 是静态站点，页面的「AI 解析」会跨域调用上面的公网接口；服务端对此接口返回 `Access-Control-Allow-Origin: *`。如果部署地址不同，可在页面里先设置 `window.__ASTRAL_DUEL_AI__ = "https://你的域名/astral-duel/api"` 覆盖默认接口根地址。
 
 ## 构建合理度参考
 
@@ -124,7 +159,7 @@
 - `ui.js`、`game.css`：桌面和触屏界面。
 - `tools/hsr/build.py`：从星穹铁道数据库生成卡牌；`tools/hsr/make_decks.cjs` 重建四副预组；`tools/hsr/enemy-index.json` 是敌人清单。生成需要外部 `hsr.sqlite`。
 - `tools/suggest.cjs`：平衡建议报告；`tools/validate.cjs`：提交前牌库校验；`tools/build-site.cjs`：构建 GitHub Pages 静态产物；`tools/check-site.cjs`：校验 Pages 产物；`server/`：服务器入口与提交 API 的 DSH 宿主插件；`.github/workflows/`：Pages 部署与卡牌校验。
-- `tests/duel.cjs`：快速回归，覆盖全部卡牌、命途回响与 AI 对局。
+- `tests/duel.cjs`：快速回归，覆盖全部卡牌、命途回响与 AI 对局；`tests/parse.cjs`：AI 解析结果的白名单清洗、别名、目标推断与校验。
 
 ## GitHub Pages 模式
 
@@ -134,7 +169,7 @@
 - 构建后可用 `node tools/check-site.cjs` 检查入口文件、脚本、资源、牌库一致性，以及 `_site/` 是否只含站点文件。
 - 直接提交：GitHub Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token；Repository access 只选 `SamFirefly096/astral-duel`，Repository permissions 只需 `Contents: Read and write`。把令牌填进页面的「提交到 GitHub」，令牌只存在当前浏览器（可选本标签页记住）。
 - 提交路径：GitHub API（ref → blob → tree → commit → 更新 `main`），不经过本服务器；因此 `cards.json` 超过 Contents API 大小限制时仍可提交。
-- 校验：`.github/workflows/pages.yml` 和 `validate.yml` 会在 push/PR 上运行 `node tools/validate.cjs cards.json` 与 `node tests/duel.cjs 4`。
+- 校验：`.github/workflows/pages.yml` 和 `validate.yml` 会在 push/PR 上运行 `node tools/validate.cjs cards.json`、`node tests/duel.cjs 4` 与 `node tests/parse.cjs`。
 - 页面数据：GitHub Pages 入口从 `./cards.json` 载入；提交前会与 GitHub `main` 上的远端文件比对，页面过期会拒绝提交。
 
 ## 数据来源与许可

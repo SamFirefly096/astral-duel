@@ -290,6 +290,21 @@ for(const path of paths){
  settle(g)
 }
 
+// Structured effects returned by the AI parser use the same validation and rendering.
+{
+ const card=DB.source.find(c=>c.name==='杰帕德')
+ const next=Forge.applyEffects(card,{target:'enemy',effects:[{when:'play',action:'strike',n:2,target:'chosen'}]})
+ assert.equal(next.target,'enemy')
+ assert.deepEqual(next.effects,[{when:'play',action:'strike',n:2,target:'chosen'}])
+ assert.equal(next.text,'登场：对一个敌方随从造成2点伤害。')
+ const trigger=Forge.applyEffects(card,{target:'',effects:[{when:'attack',action:'strike',n:1,target:'randomEnemy'}]})
+ assert.equal(trigger.text,'攻击后：对一个随机敌方角色造成1点伤害。')
+ const randomMinion=Forge.applyEffects(card,{target:'',effects:[{when:'play',action:'strike',n:1,target:'randomMinion'}]})
+ assert.equal(randomMinion.text,'登场：对一个随机随从造成1点伤害。')
+ assert.throws(()=>Forge.applyEffects(card,{target:'enemy',effects:[{when:'play',action:'notAnAction',n:1,target:'chosen'}]}))
+ assert(card.effects.length===2&&card.target==='foe','applyEffects 不应改写原卡')
+}
+
 // AI matches over the whole pool
 let wins=[0,0,0],max=0
 const runs=Number(process.argv[2]||4)

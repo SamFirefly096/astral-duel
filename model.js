@@ -219,13 +219,23 @@
   next.text=render(next).text
   return next
  }
+ // Install structured effects returned by an external parser (for example the AI parse API).
+ function applyEffects(card,result){
+  if(!result||!Array.isArray(result.effects))throw Error('缺少效果动作，无法应用到卡牌。')
+  const target=result.target==null?card.target||'':result.target
+  const effects=result.effects.map(row=>({...row}))
+  const next={...card,target,effects}
+  validateCard(next,card)
+  next.text=render(next).text
+  return next
+ }
  function render(c){
   const fmt=t=>t.replace(/\{([^{}]+)\}/g,(_,key)=>c.params[key]??'?')
   const extra=[]
   let previous
   for(const row of c.effects){
    let desc=actions[row.action].replaceAll('{n}',row.n)
-   const name={self:'自身',ownHero:'己方英雄',enemyHero:'敌方英雄',randomEnemy:'一个随机敌方角色',randomEnemyMinion:'一个随机敌方随从',randomAlly:'一个随机友方角色',randomAllyMinion:'一个随机友方随从'}[row.target]
+   const name={self:'自身',ownHero:'己方英雄',enemyHero:'敌方英雄',random:'一个随机角色',randomMinion:'一个随机随从',randomEnemy:'一个随机敌方角色',randomEnemyMinion:'一个随机敌方随从',randomAlly:'一个随机友方角色',randomAllyMinion:'一个随机友方随从',attack:'攻击目标'}[row.target]
    if(name)desc=desc.replace('目标',name)
    else if(needsAim(row)&&targets[playMode(c)])desc=desc.replace('目标',targets[playMode(c)])
    if(c.type==='法'){
@@ -252,5 +262,5 @@
   DB.cards=[]
   for(const c of list)DB.cards[c.id]=render(c)
  }
- globalThis.Forge={passives,aeonActions,aeonText,randomModes,playMode,keywords,skills,createCard,parseEffects,clone,actions,arrival,triggers,allowed,limit,min,validate,validateCard,install,render,rawURL,editURL:address+'/edit/main/cards.json'}
+ globalThis.Forge={passives,aeonActions,aeonText,randomModes,playMode,keywords,skills,createCard,parseEffects,applyEffects,clone,actions,arrival,triggers,allowed,limit,min,validate,validateCard,install,render,targetLabels:targets,targetList,rowTargetList,needsAim,minionOnly,rawURL,editURL:address+'/edit/main/cards.json'}
 })();
