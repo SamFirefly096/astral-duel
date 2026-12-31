@@ -317,17 +317,18 @@ function sourceButtons(c){
 function openEditor(id,scroll=0){
  if(id){draft=clone(DB.source.find(c=>c.id===id));creationBase=clone(draft)}
  const d=draft,creating=!baseOf(d.id)
+ const playWord=d.type==='法'?'施放':'登场'
  const unparsed=id?'':$('#effectInput')?.value||''
  const num=(label,key,value,max=10,min=0)=>'<label>'+label+'<input type="number" inputmode="numeric" data-key="'+key+'" min="'+min+'" max="'+max+'" step="1" value="'+value+'"></label>'
  const choose=(key,dict,v)=>'<select data-key="'+key+'">'+Object.entries(dict).map(([k,label])=>'<option value="'+k+'" '+(v===k?'selected':'')+'>'+label.replaceAll('{n}','X')+'</option>').join('')+'</select>'
- const times=Object.fromEntries(Forge.allowed(d).map(k=>[k,Forge.triggers[k]]))
+ const times=Object.fromEntries(Forge.allowed(d).map(k=>[k,k==='play'?playWord:Forge.triggers[k]]))
  const field=(label,k)=>'<label class="text-label">'+label+'<textarea data-key="'+k+'" rows="3" maxlength="600">'+esc(d[k])+'</textarea></label>'
  const targets={'':'未指定 · 按效果点选',character:'任一角色',any:'任一随从',allies:'友方角色（英雄或随从）',ally:'友方随从',ownHero:'友方英雄',foe:'敌方角色（英雄或随从）',enemy:'敌方随从',enemyHero:'敌方英雄',random:'随机角色',randomMinion:'随机随从',randomAlly:'随机友方角色',randomAllyMinion:'随机友方随从',randomEnemy:'随机敌方角色',randomEnemyMinion:'随机敌方随从',hurt:'受伤的敌方随从',broken:'受伤或有盾的敌方随从'}
  const rows=d.effects.map((r,i)=>{
   const actions=Object.fromEntries(Object.entries(Forge.actions).filter(([k])=>!(k in Forge.arrival)||d.type==='随'&&r.when==='play'))
   const custom=r.action==='custom'
   const amount=Forge.actions[r.action].includes('{n}')?num('','row.'+i+'.n',r.n,r.action==='scry'?5:10,1):'<span></span>'
-  const aim=(Forge.actions[r.action].includes('目标')||custom)?'<label>效果目标 '+choose('row.'+i+'.target',{'':'默认目标',chosen:'登场目标',self:'自身',enemyHero:'敌方英雄',ownHero:'己方英雄',randomEnemy:'随机敌方角色',randomEnemyMinion:'随机敌方随从',randomAlly:'随机友方角色',randomAllyMinion:'随机友方随从',random:'随机角色',randomMinion:'随机随从',attack:'交战目标'},r.target||'')+'</label>':''
+  const aim=(Forge.actions[r.action].includes('目标')||custom)?'<label>效果目标 '+choose('row.'+i+'.target',{'':'默认目标',chosen:playWord+'目标',self:'自身',enemyHero:'敌方英雄',ownHero:'己方英雄',randomEnemy:'随机敌方角色',randomEnemyMinion:'随机敌方随从',randomAlly:'随机友方角色',randomAllyMinion:'随机友方随从',random:'随机角色',randomMinion:'随机随从',attack:'交战目标'},r.target||'')+'</label>':''
   const customText=typeof r.custom==='string'?r.custom:JSON.stringify(r.custom||[],null,2)
   const customEditor=custom?'<div class="custom-effect"><label class="text-label">自定义效果描述<input data-key="row.'+i+'.label" maxlength="120" value="'+esc(r.label||'')+'" placeholder="牌面上显示的说明"></label><details class="custom-path"><summary>路径指令（'+(Array.isArray(r.custom)?r.custom.length:0)+' 条）</summary><label class="text-label">指令 JSON<textarea data-key="row.'+i+'.custom" rows="6" spellcheck="false">'+esc(customText)+'</textarea></label><p class="danger" data-custom-error="'+i+'"></p><p class="muted">支持 if / forEach / repeat / let / add / delay，以及下方动作表里的动作。条件可用 stat、count、变量与比较运算。</p></details></div>':''
   return '<div class="effect-row">'+choose('row.'+i+'.when',times,r.when)+choose('row.'+i+'.action',actions,r.action)+amount+icon('dropEffect:'+i,'close','移除效果')+'</div>'+aim+customEditor
@@ -344,7 +345,7 @@ function openEditor(id,scroll=0){
  (Object.keys(d.params).length?'<div class="numbers">'+Object.entries(d.params).map(([k,v])=>num(k,'params.'+k,v,Forge.limit(k),Forge.min(k))).join('')+'</div>':'<p class="muted">下方动作按顺序结算。选择「赋予己方英雄被动」可替换已有被动。选择友方随从的法术可赋予持续能力。</p>')+
  (!d.native?'<label>打出目标 '+choose('target',targets,d.target||'')+'</label>':'')+
  '<label class="text-label">特性（自定义，用；分隔）<input data-key="traits" maxlength="600" value="'+esc(d.traits||'')+'" placeholder="例如：巡海游侠；星核猎手"></label>'+
- (!d.native?'<details><summary>用文字生成效果</summary><p class="muted">每行一条，支持冰冻、感电、风化、伤害、抽牌等。未指定目标时，指向效果会在登场后等待点选。解析会替换下方动作，请先核对预览。</p><label class="text-label">效果文字<textarea id="effectInput" rows="3" maxlength="600" placeholder="'+(d.type==='法'?'施放：对一个敌方随从造成1点伤害。':'登场：对一个敌方随从造成1点伤害。')+'">'+esc(unparsed)+'</textarea></label><div class="parse-actions">'+btn('parseEffects','解析并预览','plain')+btn('aiParseEffects','AI 解析','gold')+'</div><p class="muted">AI 解析：调用 DeepSeek API 把自然语言转换成动作；现有动作无法表达的会生成「自定义路径」。同样先替换下方动作并预览，不会自动保存。</p><p id="parseStatus" class="muted" role="status" aria-live="polite"></p><p id="parseError" class="danger" role="alert"></p></details>':'')+
+ (!d.native?'<details><summary>用文字生成效果</summary><p class="muted">每行一条，支持冰冻、感电、风化、伤害、抽牌等。未指定目标时，指向效果会在'+playWord+'后等待点选。解析会替换下方动作，请先核对预览。</p><label class="text-label">效果文字<textarea id="effectInput" rows="3" maxlength="600" placeholder="'+(d.type==='法'?'施放：对一个敌方随从造成1点伤害。':'登场：对一个敌方随从造成1点伤害。')+'">'+esc(unparsed)+'</textarea></label><div class="parse-actions">'+btn('parseEffects','解析并预览','plain')+btn('aiParseEffects','AI 解析','gold')+'</div><p class="muted">AI 解析：调用 DeepSeek API 把自然语言转换成动作；现有动作无法表达的会生成「自定义路径」。同样先替换下方动作并预览，不会自动保存。</p><p id="parseStatus" class="muted" role="status" aria-live="polite"></p><p id="parseError" class="danger" role="alert"></p></details>':'')+
  '<div class="effect-head"><h3>自定义效果</h3><div class="effect-tools">'+btn('extraEffect',ic('add')+'添加','plain',d.effects.length>=6?'disabled':'')+btn('extraCustom','自定义路径','plain',d.effects.length>=6?'disabled':'')+'</div></div>'+rows+aeon+
  '<p class="muted" id="previewText"></p>'+
  '<details><summary>关键词与牌面描述</summary><label class="text-label">关键词（用；分隔）<input data-key="kw" value="'+esc(d.kw)+'"></label><p class="muted">嘲讽、冲锋、突进等战斗关键词直接生效。复杂机制由上方参数与动作决定。</p>'+
@@ -429,8 +430,25 @@ async function aiParseEffects(){
  let timedOut=false
  const timer=setTimeout(()=>{timedOut=true;controller.abort()},150000)
  try{
-  const res=await fetch(AI_API.replace(/\/$/,'')+'/parse',{method:'POST',credentials:'omit',headers:{'content-type':'application/json'},body:JSON.stringify({text,card}),signal:controller.signal})
-  const data=await res.json().catch(()=>({}))
+  const url=AI_API.replace(/\/$/,'')+'/parse'
+  const options={method:'POST',credentials:'omit',headers:{'content-type':'application/json'},body:JSON.stringify({text,card}),signal:controller.signal}
+  let res,data
+  for(let attempt=0;attempt<2;attempt++){
+   try{res=await fetch(url,options)}
+   catch(e){
+    if(controller.signal.aborted||attempt===1)throw e
+    if(status)status.textContent='AI 解析服务暂时不可用，正在重试…'
+    await new Promise(r=>setTimeout(r,1500))
+    continue
+   }
+   if([502,503,504].includes(res.status)&&attempt===0){
+    if(status)status.textContent='AI 解析服务暂时不可用，正在重试…'
+    await new Promise(r=>setTimeout(r,1500))
+    continue
+   }
+   break
+  }
+  data=await res.json().catch(()=>({}))
   if(!res.ok)throw Error(data.error||('AI 解析失败 · HTTP '+res.status))
   if(!input.isConnected||draft!==card||input.value.trim()!==text)throw Error('编辑内容已变化，AI 解析结果已取消，请重新点击。')
   if(!Array.isArray(data.effects)||!data.effects.length)throw Error('AI 没有返回可用效果。')

@@ -56,6 +56,7 @@
 - 触发：`play`、`crown`、`start`、`end`、`attack`、`damaged`、`death`、`spell`。
 - 动作：原有的抽牌、直伤、群伤、护盾、治疗、燃烧、推演，以及新增的 `strike`、`splash`、`shieldT`、`healT`、`buffT`、`weakenT`、`burnT`、`erodeT`、`freezeT`、`attackUp`、`healthUp`、`mana`、`summon`、`buffAll`、`shieldAll`、`healAll`、`weakenAll` 等。
 - 目标：`foe`（敌方随从或英雄）、`allies`（己方英雄或随从）、`ally`、`enemy`、`randomEnemy`、`randomAlly` 等。
+- 牌面显示：法术牌的 `play` 触发显示为「施放」，编辑器、卡牌文字与战斗日志一致；其他牌显示为「登场」。
 
 技能改写原则：
 
@@ -166,6 +167,7 @@
 
 - 服务端从 `model.js` 读取当前动作、触发时机与校验函数；模型返回的动作、触发、目标、数值、召唤物 token 以及自定义路径指令都按白名单递归校验；`card` 完整时再经过 `validateCard` 校验。现有动作无法表达的效果会返回 `action:"custom"` 的行（含 `label` 与 `custom`）；只有自定义指令也表达不了时才写入 `warnings`。
 - 该接口公开、不需要令牌；按 IP 限流（当前 20 次 / 10 分钟，最多 2 个并发），避免消耗过多模型额度。错误响应为 `{ "ok": false, "error": "中文原因" }`。
+- 前端遇到网络错误或接口返回 502/503/504 时会自动重试一次；服务端在宿主 `llm` 服务短暂未就绪时会等待约 1.2 秒。仍失败时页面会显示具体错误，可稍后再试。
 - 默认优先使用 DSH 当前默认模型，不可用时回退到 `deepseek-official` / `deepseek-flash`；需要宿主提供 `llm` 服务。
 - GitHub Pages 是静态站点，页面的「AI 解析」会跨域调用上面的公网接口；服务端对此接口返回 `Access-Control-Allow-Origin: *`。如果部署地址不同，可在页面里先设置 `window.__ASTRAL_DUEL_AI__ = "https://你的域名/astral-duel/api"` 覆盖默认接口根地址。
 

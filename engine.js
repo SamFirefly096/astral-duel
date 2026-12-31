@@ -301,17 +301,17 @@ class Duel {
  }
  trigger(p,source,when,ctx={}){
   if(!source)return
-  const e=this.players[1-p.i]
+  const e=this.players[1-p.i],whenText=when==='play'&&C[source.id]?.type==='法'?'施放':Forge.triggers[when]
   for(const row of source.passiveEffect?[source.passiveEffect]:C[source.id]?.effects||[]){
    if(row.when!==when)continue
    if(row.action==='custom'){
     const t=this.pickTarget(p,source,row,ctx)
-    this.log(C[source.id].name+' · '+Forge.triggers[when]+' · '+(row.label||'自定义效果'))
+    this.log(C[source.id].name+' · '+whenText+' · '+(row.label||'自定义效果'))
     this.customEffect(p,source,row,ctx,t)
     continue
    }
    const n=row.n
-   this.log(C[source.id].name+' · '+Forge.triggers[when]+' · '+Forge.actions[row.action].replaceAll('{n}',n))
+   this.log(C[source.id].name+' · '+whenText+' · '+Forge.actions[row.action].replaceAll('{n}',n))
    if(Object.hasOwn(Forge.passives,row.action)){
     p.passive={id:source.id,passiveEffect:{...Forge.passives[row.action],n}}
     continue

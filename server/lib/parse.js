@@ -62,6 +62,7 @@ const TARGET_ALIASES = {
   "受伤或有护盾的敌方随从": "broken",
   "目标": "chosen",
   "登场目标": "chosen",
+  "施放目标": "chosen",
   "打出目标": "chosen",
   "自身": "self",
   "自己": "self",
@@ -145,7 +146,8 @@ function allowedForPrompt(forge, card) {
 }
 
 export function buildParseSystemPrompt({ forge, tokens, card, allowed }) {
-  const playLabel = card.type === "随" ? "登场（play）" : "施放（play）";
+  const playWord = card.type === "法" ? "施放" : "登场";
+  const playLabel = playWord + "（play）";
   const triggerLines = allowed
     .map((key) => {
       if (key === "play") return `- play：${playLabel}`;
@@ -196,7 +198,7 @@ export function buildParseSystemPrompt({ forge, tokens, card, allowed }) {
 - 选择范围（用于 forEach.from 和 count）：enemyMinions、enemyCharacters、allyMinions、allyCharacters、minions、characters；count 还支持 ownHand、enemyHand、ownDeck、enemyDeck、ownGrave、enemyGrave。
 - 值表达式（用于 cond、n、value、where）：数字、true/false、{"stat":"hp"|"max"|"atk"|"sh"|"burn"|"dot"|"shock"|"wind"|"crown"|"mana"|"cap","of":单位引用}、{"count":范围或{"from":范围,"where":值}}、{"var":"变量名"}、{"add":[a,b]}、{"sub":[a,b]}、{"mul":[a,b]}、{"div":[a,b]}、{"min":[a,b]}、{"max":[a,b]}、{"lt":[a,b]}、{"lte":[a,b]}、{"gt":[a,b]}、{"gte":[a,b]}、{"eq":[a,b]}、{"ne":[a,b]}、{"and":[值,...]}、{"or":[值,...]}、{"not":值}、{"exists":单位引用}、{"alive":单位引用}、{"if":值,"then":值,"else":值}。
 - 变量：let/add 声明和修改局部数字或布尔变量（初始有 n）；变量名请用 x、cnt、dmg 等英文标识，避开 target、source、self、myHero、enemyHero、random*、it、n。forEach 的 as 变量不要重名。
-- 示例：登场若目标生命低于 5 则抽 2 张牌 → 行 target="chosen"（牌顶 target 写对应目标类型），label="若目标的生命值低于5，则抽2张牌"，custom=[{"do":"if","cond":{"lt":[{"stat":"hp","of":"target"},5]},"then":[{"do":"draw","n":2}]}]。
+- 示例（play）：若目标生命低于 5 则抽 2 张牌 → 行 target="chosen"（牌顶 target 写对应目标类型），label="若目标的生命值低于5，则抽2张牌"，custom=[{"do":"if","cond":{"lt":[{"stat":"hp","of":"target"},5]},"then":[{"do":"draw","n":2}]}]。
 - 示例：本回合结束时对敌方英雄造成 2 点伤害 → 行 target 省略，label="本回合结束时，对敌方英雄造成2点伤害"，custom=[{"do":"delay","at":"end","body":[{"do":"damage","n":2}]}]。
 - 示例：对每个敌方随从各造成 1 点伤害，并各抽 1 张牌 → 行 target 省略，label="对每个敌方随从造成1点伤害，并各抽1张牌"，custom=[{"do":"forEach","from":"enemyMinions","as":"u","body":[{"do":"strike","to":"u","n":1},{"do":"draw","n":1}]}]。
 - 示例：造成等同于己方手牌数的伤害 → 行 target="chosen"（牌顶写对应目标类型），label="造成等同于己方手牌数的伤害"，custom=[{"do":"strike","to":"target","n":{"count":"ownHand"}}]。
@@ -207,7 +209,8 @@ export function buildParseSystemPrompt({ forge, tokens, card, allowed }) {
 【引擎基础】
 - 进攻方的一次出牌最多 6 条效果；效果按 effects 数组顺序结算。
 - 英雄是玩家本体；随从是场上的非英雄单位；角色 = 英雄 + 随从。己方 = 施放者一方，敌方 = 对手。
-- 卡牌类型：随 = 随从牌（登场时打出），法 = 法术牌（一次性，可以给一个友方随从附加持续触发能力），战 = 战场牌。
+- 卡牌类型：随 = 随从牌（登场时打出），法 = 法术牌（施放时打出，一次性，可以给一个友方随从附加持续触发能力），战 = 战场牌。
+- 法术牌的 play 行在牌面、摘要和标签里一律写「施放」，不要出现「登场」；只有随从和战场的 play 行写「登场」。
 - 牌面文字只是显示；真正结算的是下面这些结构化动作。
 
 【当前卡牌】
@@ -224,7 +227,7 @@ ${triggerLines}
 ${actionLines}
 
 【卡牌级 target】
-只有当登场效果需要玩家在打出时选择目标，或法术需要指定一个友方随从作为持续能力的接收者时，才填写非空 target。
+只有当 play 效果需要玩家在打出时选择目标，或法术需要指定一个友方随从作为持续能力的接收者时，才填写非空 target。
 ${cardTargets}
 - 若没有效果使用 chosen，也不存在“法术把触发能力附加给友方随从”，target 必须写 ""。
 - 法术（法）的 when 若不是 play，必须把 target 设为 "ally"；否则这些触发没有合法载体。
@@ -232,7 +235,7 @@ ${cardTargets}
 
 【效果行 target】
 ${rowTargets}
-- 需要玩家选目标的登场效果（when=play 且动作模板里有“目标”，或 custom 程序引用了 target）：行内 target 写 "chosen"，并在牌顶 target 填写目标类型（如 enemy、foe、ally、any）。
+- 需要玩家选目标的 play 效果（when=play 且动作模板里有“目标”，或 custom 程序引用了 target）：行内 target 写 "chosen"，并在牌顶 target 填写目标类型（如 enemy、foe、ally、any）。
 - 触发效果（when 不是 play）：行内 target 必须明确写 self / enemyHero / ownHero / random* / random / randomMinion / attack，不能依赖 chosen。只有“攻击后指向被攻击者”用 attack。
 - 不需要目标的行不写 target。
 - 数值 n：1–10 的整数；scry（推演）最多 5。没有写数值时按 1 处理。模板不含 {n} 的动作 n 写 1。
@@ -251,7 +254,7 @@ ${customSection}
 {"target":"","effects":[{"when":"","action":"","n":1,"target":""}],"summary":"中文一句话说明生成了什么","warnings":[]}
 - effects 为 1–6 条；summary 不超过 80 字；warnings 是字符串数组，没有就写 []。
 - custom 行额外带 label 与 custom；普通行不要带这两个字段。
-- 例：登场对一个敌方随从造成 2 点伤害 → {"target":"enemy","effects":[{"when":"play","action":"strike","n":2,"target":"chosen"}],"summary":"登场对一个敌方随从造成2点伤害。","warnings":[]}
+- 例：${playWord}对一个敌方随从造成 2 点伤害 → {"target":"enemy","effects":[{"when":"play","action":"strike","n":2,"target":"chosen"}],"summary":"${playWord}对一个敌方随从造成2点伤害。","warnings":[]}
 - 例：攻击后随机对一个敌方随从造成 1 点伤害（随从牌）→ {"target":"","effects":[{"when":"attack","action":"strike","n":1,"target":"randomEnemyMinion"}],"summary":"攻击后对一个随机敌方随从造成1点伤害。","warnings":[]}`;
 }
 
@@ -418,7 +421,7 @@ export function normalizeParseResult(raw, { forge, tokens, card }) {
   });
   if (!rows.length) noRows();
 
-  // 法术带有非登场触发时，必须指定一个友方随从作为持续能力的接收者。
+  // 法术带有非施放（持续）触发时，必须指定一个友方随从作为持续能力的接收者。
   if (card.type === "法" && rows.some((row) => row.when !== "play") && !target) {
     const hasChosenPlay = rows.some((row) => row.when === "play" && row.target === "chosen");
     if (!hasChosenPlay) {
@@ -438,7 +441,7 @@ export function normalizeParseResult(raw, { forge, tokens, card }) {
   let allowed = forge.allowed({ ...base, target });
   const droppedForSpell = rows.filter((row) => !allowed.includes(row.when));
   if (droppedForSpell.length) {
-    warn("法术的非登场触发只能赋予友方随从，相关效果行已忽略。");
+    warn("法术的持续触发能力只能赋予友方随从，相关效果行已忽略。");
     rows = rows.filter((row) => allowed.includes(row.when));
   }
   if (!rows.length) noRows();

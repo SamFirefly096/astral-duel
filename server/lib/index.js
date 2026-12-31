@@ -283,7 +283,11 @@ export function apply(ctx) {
   }
 
   async function askParseModel(system, user) {
-    const llm = ctx.get("llm");
+    let llm = ctx.get("llm");
+    for (let attempt = 0; (!llm || typeof llm.stream !== "function") && attempt < 3; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      llm = ctx.get("llm");
+    }
     if (!llm || typeof llm.stream !== "function") {
       const error = new Error("宿主大模型服务不可用。");
       error.status = 503;

@@ -425,6 +425,16 @@ for(const path of paths){
    assert(g.play(0,enemy))
    assert(!g.opp.board.includes(enemy))
   }
+  // Spells use 施放 in the engine log, never 登场; the local parser suggests 施放 too.
+  {
+   const g=make()
+   cards[137]={...prevSpell,target:'',effects:[{when:'play',action:'draw',n:1}]}
+   g.me.hand.unshift({id:137})
+   assert(g.play(0))
+   assert(g.logs.some(line=>line.includes('锋镝 · 施放 · 抽取 1 张牌')))
+   assert(!g.logs.some(line=>line.includes('锋镝 · 登场')))
+   assert.throws(()=>Forge.parseEffects(cards[137],'缺少冒号'),/例如「施放：/)
+  }
   // Rendering uses the label, and validation rejects unsafe/invalid programs.
   {
    const card=DB.source.find(c=>c.id===121)

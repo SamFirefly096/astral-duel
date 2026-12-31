@@ -342,13 +342,14 @@
  const compact=s=>s.replace(/(\d) (?=[点张个层])/g,'$1').replace(/([\u4e00-\u9fff]) (?=\d)/g,'$1')
  // Only compile known card templates. Do not execute user-supplied code.
  function parseEffects(card,input){
+  const playWord=card.type==='法'?'施放':'登场'
   const lines=input.trim().split(/\n|。/).map(x=>x.replace(/\s+/g,'')).filter(Boolean)
   if(!lines.length||lines.length>6)throw Error('请输入 1 至 6 条效果，每行一条。')
   let target=''
   const effects=lines.map((line,i)=>{
    const fail=msg=>{throw Error('第 '+(i+1)+' 条 · '+msg)}
    const parts=line.match(/^([^:：]+)[:：](.+)$/)
-   if(!parts)fail('请写明触发时机，例如「登场：抽取1张牌。」')
+   if(!parts)fail('请写明触发时机，例如「'+playWord+'：抽取1张牌。」')
    const [,label,desc]=parts
    const when=label==='登场'&&card.type==='随'||label==='施放'&&card.type==='法'?'play':Object.keys(triggers).find(k=>triggers[k]===label)
    if(!allowed({...card,target:''}).includes(when))fail('这张牌不支持该触发时机')
@@ -356,7 +357,7 @@
    if(status){
     const who=status[1],action=status[3]?status[3]==='感电'?'shockT':'windT':'iceT'
     const chosen=who==='目标'?card.target:Object.keys(targets).find(k=>targets[k]===who||targets[k].replace(/^一个/,'')===who)
-    if(when!=='play'||chosen===undefined||target&&chosen!==target)fail('请使用同一登场目标或改用动作编辑器')
+    if(when!=='play'||chosen===undefined||target&&chosen!==target)fail('请使用同一'+playWord+'目标或改用动作编辑器')
     target=chosen||''
     return {when,action,n:Number(status[2]||1),target:'chosen'}
    }
@@ -367,7 +368,7 @@
     if(Object.hasOwn(simple,who))return {when,action:simple[who],n}
     const chosen=(!who||who==='目标')?card.target:Object.keys(targets).find(k=>targets[k]===who||targets[k].replace(/^一个/,'')===who)
     if(chosen===undefined||chosen&&!targets[chosen])fail('未识别的伤害目标')
-    if(when!=='play'||target&&target!==chosen)fail('只有登场能选择目标，各条效果须共用同一目标')
+    if(when!=='play'||target&&target!==chosen)fail('只有'+playWord+'能选择目标，各条效果须共用同一目标')
     target=chosen
     return {when,action:'strike',n,target:'chosen'}
    }
@@ -400,7 +401,7 @@
    const custom=row.action==='custom'
    let desc=custom?(row.label||'自定义效果'):actions[row.action].replaceAll('{n}',row.n)
    if(custom){
-    const own=row.when==='play'?(c.type==='随'?'登场':'施放'):triggers[row.when]
+    const own=row.when==='play'?(c.type==='法'?'施放':'登场'):triggers[row.when]
     for(const prefix of [own,triggers[row.when],'登场','施放']){
      if(prefix&&(desc.startsWith(prefix+'：')||desc.startsWith(prefix+':'))){desc=desc.slice(prefix.length+1);break}
     }

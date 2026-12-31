@@ -123,6 +123,14 @@ Forge.install(require('../cards.json'))
 
   // Markdown-fenced JSON from the model still parses.
   assert.deepEqual(extractJson('```json\n{"target":"","effects":[]}\n```'), { target: '', effects: [] })
+  // A spell's play trigger is 施放, never 登场; the target alias also accepts 施放目标.
+  {
+    const result = normalizeParseResult(
+      { target: 'enemy', effects: [{ when: 'play', action: 'custom', n: 1, target: '施放目标', label: '造成1点伤害', custom: [{ do: 'strike', to: 'target', n: 1 }] }] },
+      context(minion),
+    )
+    assert.equal(result.effects[0].target, 'chosen')
+  }
   // The prompt advertises the current action list and summon tokens.
   const prompt = buildParseSystemPrompt({
     forge: Forge,
@@ -134,6 +142,15 @@ Forge.install(require('../cards.json'))
   assert(prompt.includes(minion.name))
   assert(prompt.includes('【自定义路径 custom】'))
   assert(!prompt.includes('- custom：'))
+  const spellPrompt = buildParseSystemPrompt({
+    forge: Forge,
+    tokens: DB.tokens,
+    card: spell,
+    allowed: Forge.allowed(spell),
+  })
+  assert(spellPrompt.includes('play：施放（play）'))
+  assert(!spellPrompt.includes('play：登场（play）'))
+  assert(spellPrompt.includes('法术牌的 play 行在牌面、摘要和标签里一律写「施放」'))
 
   console.log('OK • AI parse normalization, whitelist, trigger aliases, and prompt catalog')
 })().catch((error) => {
