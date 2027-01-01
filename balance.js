@@ -25,10 +25,10 @@
     effects+=cycles*(c.id===50?3*(r.伤害*.9+r.燃烧*1.2):r.加冕攻击+r.抽牌*1.4)
     notes.push('加冕按 '+(c.id===50?8:4)+' 点累计伤害折算，注意连续触发')
    }
-   if(d.type==='战'){
+   if(d.type==='祝福'){
     effects*=r.次数||2
     effects-=(r.激活||0)*(r.次数||0)*.8
-    notes.push('战场按可用次数或两次触发估计')
+    notes.push('祝福按可用次数或两次触发估计')
    }
    if([32,39,66].includes(d.id))effects+=c.id===66?.8:1.6
    if(boost)effects+=(r.强化抽牌||0)*1.4+(r.强化伤害||0)*.9+(r.强化侵蚀||0)*.65
@@ -63,7 +63,7 @@
   const rows=(c.effects||[]).map((e,i)=>({e,i,value:effectValue(e)})).filter(x=>x.value>0).sort((a,b)=>b.value-a.value)
   if(rows.length){
    const {e,i}=rows[0]
-   const label=(e.when==='play'&&c.type==='法'?'施放':Forge.triggers[e.when])+'·'+Forge.actions[e.action].replaceAll('{n}',e.n)
+   const label=(e.when==='play'&&c.type==='法术'?'施放':Forge.triggers[e.when])+'·'+Forge.actions[e.action].replaceAll('{n}',e.n)
    if(strong){
     if(e.n>1)tips.push('或效果 #'+(i+1)+'（'+label+'）：'+e.n+' → '+(e.n-1))
     else tips.push('或移除效果 #'+(i+1)+'（'+label+'）')

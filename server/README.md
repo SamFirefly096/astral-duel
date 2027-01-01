@@ -41,7 +41,7 @@
 ```json
 {
   "text": "登场：对一个敌方随从造成2点伤害。",
-  "card": { "type": "随", "target": "", "params": {} }
+  "card": { "type": "随从", "target": "", "params": {} }
 }
 ```
 
@@ -62,10 +62,10 @@
 ```
 
 - 当现有动作无法表达条件、计数、重复、延迟等机制时，模型会返回 `action: "custom"` 的行，带 `label` 和自定义指令数组 `custom`；真正结算的是 `custom`。自定义指令不执行 JavaScript，由 `model.js` 的校验器和 `engine.js` 的解释器按白名单执行。
-- 卡牌可选的 `traits`（自定义特性，分号分隔）、`kind`（分类）、`path`（命途）和 `related`（手动关联卡 key 数组）都会随完整卡牌校验并保留；AI 解析只改 `target` 与 `effects`，不会改命途、分类、关联卡牌或规则类型。
+- 卡牌可选的 `traits`（自定义特性，分号分隔）、`path`（命途）、`type`（类型）和 `related`（手动关联卡 key 数组）都会随完整卡牌校验并保留；AI 解析只改 `target` 与 `effects`，不会改命途、类型、关联卡牌或规则类型。
 - 公开接口，不需要令牌；按 IP 每 10 分钟 20 次，最多 2 个并发。
 - 通过 `ctx.get("llm")` 调用宿主 `llm` 服务及当前默认模型，不可用时回退到 `deepseek-official` / `deepseek-flash`。未提供 `llm` 时会短暂等待再返回 503；插件不把 `llm` 声明为必需注入，页面与提交 API 不受影响。
-- 每次请求都会读取最新的 `model.js` / `rules.js`，并读取 `cards.json` 中 `kind` 为「衍生物」的卡牌：召唤 token 白名单同时包含 `rules.js` 的召唤物和这些衍生物卡。模型输出中的字段逐条清洗，自定义指令递归校验；`card` 完整时再调用 `validateCard`。
+- 每次请求都会读取最新的 `model.js` / `rules.js`，并读取 `cards.json` 中 `type` 为「衍生物」的卡牌：召唤 token 白名单同时包含 `rules.js` 的召唤物和这些衍生物卡。模型输出中的字段逐条清洗，自定义指令递归校验；`card` 完整时再调用 `validateCard`。
 - 返回 `Access-Control-Allow-Origin: *` 与 `OPTIONS` 预检响应，供 GitHub Pages 静态入口跨域调用。
 - 错误响应为 `{ "ok": false, "error": "中文原因" }`；失败不会修改任何牌库或本地文件。
 

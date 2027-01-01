@@ -16,7 +16,7 @@ const GH=(()=>{
 const GH_MODE=!!GH,SUBMIT_MODE=SERVER_API?'server':GH_MODE?'github':'',TOKEN_KEY=GH_MODE?'astral.gh-token':'astral.token'
 const GH_API=GH?'https://api.github.com/repos/'+GH.owner+'/'+GH.repo:'',GH_HEADERS={accept:'application/vnd.github+json','x-github-api-version':'2022-11-28'}
 const rawSrc=SERVER_API?'./cards.json':Forge.rawURL
-const types={随:'随从',战:'战场',法:'法术'}
+const types={随从:'随从',法术:'法术',祝福:'祝福',衍生物:'衍生物'}
 const heroes=[68,70,81,82],paths=Object.keys(powers)
 const artIds=[68,70,81,82,93,94,98,100,99,72,50,101,97,71,73,74,1,3,4,5,59,57,65,95,83,84,85,86,87,96,39,19,20,21,24,25,26,27,30,75,32,55,102,103,104,76,77,79,80,67,90,91,92,106,51,41,6,10,60,37,48,53,46,89,105,56,2,7,8,9,11,12,13,14,15,16,17,18,22,23,28,29,31,33,34,35,36,38,40,42,43,44,45,47,49,52,54,58,61,62,63,64,66,69,78,88]
 const faces={毁灭:68,巡猎:94,智识:81,同谐:100,存护:93,丰饶:65,虚无:59,欢愉:57,记忆:66,繁育:32}
@@ -65,12 +65,11 @@ const read=(k,f)=>{try{return JSON.parse(localStorage.getItem('astral.'+k))??f}c
 const save=(k,v)=>{try{localStorage.setItem('astral.'+k,JSON.stringify(v))}catch{toast('浏览器已限制本地保存，当前页面仍可使用')}}
 let custom=read('decks',[]),records=read('records',[])
 const decks=()=>defaults.concat(custom).map(Rail.playableDeck)
-const classicReady=p=>pool.filter(c=>Forge.inPath(c,p)&&Forge.kind(c)!=='衍生物').reduce((n,c)=>n+maxCopies(c.id),0)>=15
+const classicReady=p=>pool.filter(c=>Forge.inPath(c,p)&&c.type!=='衍生物').reduce((n,c)=>n+maxCopies(c.id),0)>=15
 let selected=Math.min(read('selected',0),decks().length-1),enemy=-1,settings=read('settings',{audio:true,fast:false,motion:true})
 let screen='home',timer,g,opponent,off=[],intent=null,sorting=null,answer=null,finished=false
 let edit=null,filters={},popupReturn=null,relatedStack=[]
 const allTraits=()=>[...new Set(pool.flatMap(c=>Forge.traits(c.traits)))].sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}))
-const cardKinds=['角色','光锥','敌人','衍生物','命途工坊']
 let ac,toastTimer,aiBusy=false,aiAbort=null
 function toast(s){
  clearTimeout(toastTimer);$('#toast').textContent=s;$('#toast').classList.add('show')
@@ -128,7 +127,7 @@ function history(){
  dialog('对战记录','<p class="muted">最近 '+records.length+' 局　·　胜利 '+wins+' 局</p><div class="list">'+(records.map(r=>'<div class="item"><b class="'+(r.result?'':'yellow')+'">'+['胜利','战败','平局'][r.result]+'</b><span>'+esc(r.d)+'　vs　'+esc(r.e)+'</span><small>'+r.round+' 回合</small></div>').join('')||'<p>还没有记录，开启你的第一局吧。</p>')+'</div>')
 }
 function help(){
- dialog('对战规则','<div class="article"><h3>赢得对决</h3><p>双方英雄各有 30 点生命。先将对方英雄生命降至 0 即可获胜。先手抓 3 张，后手抓 4 张并在换牌后获得「后手补给」。每回合抽 1 张，战技点上限增加 1 并回满，最多 10 点。空牌库继续抽牌会受到从 1 递增的疲劳伤害。</p><h3>出牌与攻击</h3><p>点手牌查看完整效果并打出，也可以直接将牌拖上场。点亮边随从，再点高亮目标攻击。普通随从登场时不能攻击，双方随从交战会同时对彼此造成伤害。点击英雄查看回响，点回响按钮发动。长按随从查看详情。</p><p>手牌上限 10 张，每方的随从、普通战场和特殊战场共用 7 个位置。普通战场可放多个，特殊战场不可摧毁，每方限一个，新特殊战场可以替换旧的。英雄左侧的被动技能不占位置，每方限一个，新被动替换旧被动。光锥按法术结算。对同一随从施放的增益可以叠加，离场时移除。没有有效目标仍可打出随从，跳过需要目标的登场效果。</p><h3>卡组与命途</h3><p>经典模式需要 15 张职业牌与 15 张中立牌。自由模式保留单命途与 30 张限制，允许自选比例。同名最多 2 张，传说限 1 张。各命途仅通过回响提供技能。</p><h3>关键词</h3>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'</b>　'+esc(v)+'</p>').join('')+'</div>','wide')
+ dialog('对战规则','<div class="article"><h3>赢得对决</h3><p>双方英雄各有 30 点生命。先将对方英雄生命降至 0 即可获胜。先手抓 3 张，后手抓 4 张并在换牌后获得「后手补给」。每回合抽 1 张，战技点上限增加 1 并回满，最多 10 点。空牌库继续抽牌会受到从 1 递增的疲劳伤害。</p><h3>出牌与攻击</h3><p>点手牌查看完整效果并打出，也可以直接将牌拖上场。点亮边随从，再点高亮目标攻击。普通随从登场时不能攻击，双方随从交战会同时对彼此造成伤害。点击英雄查看回响，点回响按钮发动。长按随从查看详情。</p><p>手牌上限 10 张，每方的随从与祝福共用 7 个位置，祝福占用场地；特殊场地效果不占场地，每方限一个，不可摧毁，可由己方新特殊场地效果替换。祝福可放多个。英雄左侧的被动技能不占位置，每方限一个，新被动替换旧被动。光锥归为法术。对同一随从施放的增益可以叠加，离场时移除。没有有效目标仍可打出随从，跳过需要目标的登场效果。</p><h3>卡组与命途</h3><p>经典模式需要 15 张职业牌与 15 张中立牌。自由模式保留单命途与 30 张限制，允许自选比例。同名最多 2 张，传说限 1 张。各命途仅通过回响提供技能。</p><h3>关键词</h3>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'</b>　'+esc(v)+'</p>').join('')+'</div>','wide')
 }
 
 
@@ -147,7 +146,7 @@ function applyCard(raw){
  if(value.traits!=null)value.traits=[...new Set(Forge.traits(value.traits))].join('；')
  if(!value.native&&!value.manualText)value.text=render(value).text
  const summoners=summonersOf(value.key,value.id)
- if(summoners.length&&(value.deleted||Forge.kind(value)!=='衍生物'))throw Error('仍被「'+summoners[0].name+'」的召唤效果引用，请先修改那张牌的召唤效果')
+ if(summoners.length&&(value.deleted||value.type!=='衍生物'))throw Error('仍被「'+summoners[0].name+'」的召唤效果引用，请先修改那张牌的召唤效果')
  if(idx<0){
   DB.source.push(value)
   C[value.id]=render(value)
@@ -159,7 +158,7 @@ function applyCard(raw){
  if(value.deleted&&at>=0)pool.splice(at,1)
  if(!value.deleted&&at<0)pool.push(card)
  if(value.id<10001){const record=catalog.find(d=>d.id===value.id);if(record){record.traits=value.traits;record.path=value.path;record.kind=Forge.kind(value)}}
- DB.derivatives=DB.source.filter(c=>Forge.kind(c)==='衍生物'&&!c.deleted)
+ DB.derivatives=DB.source.filter(c=>c.type==='衍生物'&&!c.deleted)
 }
 function persistPool(){
  try{localStorage.setItem('astral.edits.v1',JSON.stringify(getVersions()));return true}
@@ -204,11 +203,10 @@ function draftSummary(card){
  if((base.expansion||'')!==(card.expansion||''))tags.push('扩展 '+(base.expansion||'未分类')+'→'+(card.expansion||'未分类'))
  if((base.text||'')!==(card.text||''))tags.push('描述')
  if(!!base.manualText!==!!card.manualText)tags.push('描述锁定')
- if(base.type==='战'&&base.field!==card.field)tags.push('战场 '+base.field+'→'+card.field)
+ if(base.type==='祝福'&&base.field!==card.field)tags.push('祝福类型 '+base.field+'→'+card.field)
  if(base.name!==card.name)tags.push('卡名')
  if(base.version!==card.version)tags.push('版本')
  if(base.path!==card.path)tags.push('命途')
- if(Forge.kind(base)!==Forge.kind(card))tags.push('分类')
  if(!card.native&&JSON.stringify(base.effects)!==JSON.stringify(card.effects))tags.push('效果')
  if(JSON.stringify(base.aeonSkills)!==JSON.stringify(card.aeonSkills))tags.push('星神技能')
  if(JSON.stringify(base.params)!==JSON.stringify(card.params))tags.push('参数')
@@ -228,7 +226,7 @@ function removeNewCard(id){
  if(at>=0)pool.splice(at,1)
  delete C[id]
  DB.source.splice(idx,1)
- DB.derivatives=DB.source.filter(c=>Forge.kind(c)==='衍生物'&&!c.deleted)
+ DB.derivatives=DB.source.filter(c=>c.type==='衍生物'&&!c.deleted)
 }
 function draftRowHTML(c){
  const base=baseOf(c.id)
@@ -364,7 +362,7 @@ function expansionTreeDialog(){
 const starFilters={kind:'',version:'',group:'',path:'',trait:'',element:'',rank:'',q:''}
 const starValues=(c,k)=>k==='element'?(c.element||'').split(/[,，、]\s*/).filter(Boolean):k==='trait'?Forge.traits(c.traits):[c[k]].filter(Boolean)
 function starDatabase(){
- const selects=Object.entries({kind:'分类',version:'版本',group:'派系',path:'命途',trait:'特性',element:'属性',rank:'敌人等级'}).map(([k,label])=>{
+ const selects=Object.entries({kind:'来源',version:'版本',group:'派系',path:'命途',trait:'特性',element:'属性',rank:'敌人等级'}).map(([k,label])=>{
   const options=[...new Set(catalog.flatMap(c=>starValues(c,k)))].sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}))
   return '<select aria-label="'+label+'" data-star="'+k+'"><option value="">'+label+'</option>'+options.map(v=>'<option '+(starFilters[k]===v?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select>'
  }).join('')
@@ -390,7 +388,7 @@ function skillList(id){
  const links=baseLinks.map(v=>btn((v.deleted?'restorePrompt:':'relatedCard:')+v.id,esc(v.name)+(v.deleted?' · 已删除':' · #'+v.id),'plain')).join('')+
   extraLinks.map(v=>btn('relatedCard:'+v.id,esc(v.name)+(v.deleted?'（已删除）':'')+' <small>'+esc(v.labels.join('、'))+'</small>','plain')).join('')
  const related=catalog.filter(d=>d.owner?.id===id||c.owner?.id===d.id).map(d=>btn('skills:'+d.id,esc(d.name)+' · '+d.kind,'plain')).join('')
- const meta=[c.kind,c.version,c.path,c.group,c.element,c.rank,c.weak&&'弱点 '+c.weak,c.traits&&'特性 '+c.traits,c.kind==='衍生物'&&c.type==='随'&&c.atk+'/'+c.hp].filter(Boolean).join(' · ')
+ const meta=[c.kind,c.version,c.path,c.group,c.element,c.rank,c.weak&&'弱点 '+c.weak,c.traits&&'特性 '+c.traits,c.kind==='衍生物'&&(c.type==='随从'||c.type==='衍生物')&&c.atk+'/'+c.hp].filter(Boolean).join(' · ')
  dialog(esc(c.name),'<div class="article"><p>'+esc(meta)+'</p>'+(intro?'<h3>角色介绍</h3><p class="profile">'+esc(intro)+'</p>':'')+'<h3>关联卡牌</h3><div class="db-ops">'+(links||'尚未制卡')+'</div>'+(related?'<h3>相关资料</h3><div class="db-ops">'+related+'</div>':'')+(list||'<p>'+esc(c.lore||c.text||'暂无技能说明')+'</p>')+'</div><div class="actions">'+btn('returnStars','返回检索','plain')+gold('newCard:'+id,'据此创建新卡')+'</div>','wide')
 }
 function sourceButtons(c){
@@ -496,14 +494,14 @@ function openEditor(id,scroll=0){
  const secondaryOptions=[...paths,...Forge.extraPaths]
  const secondarySelect=c=>'<label>副命途 <select data-key="secondary"'+(c.path==='中立'?' disabled':'')+'><option value="">无</option>'+secondaryOptions.filter(p=>p!==c.path).map(p=>'<option value="'+p+'"'+(c.paths&&c.paths[1]===p?' selected':'')+'>'+p+'</option>').join('')+'</select></label>'
  const identity=creating?'<div class="numbers"><label>卡名<input data-key="name" maxlength="60" value="'+esc(d.name)+'"></label><label>版本<input data-key="version" maxlength="24" value="'+esc(d.version)+'"></label>'+
-  [['path','命途',[...paths,'中立']],['type','类型',['随','法','战']],['rarity','稀有度',['普通','稀有','史诗','传说']]].map(([k,title,ls])=>'<label>'+title+choose(k,Object.fromEntries(ls.map(v=>[v,k==='type'?types[v]:v])),d[k])+'</label>').join('')+'</div>':''
+  [['path','命途',[...paths,'中立']],['type','类型',['随从','法术','祝福','衍生物']],['rarity','稀有度',['普通','稀有','史诗','传说']]].map(([k,title,ls])=>'<label>'+title+choose(k,Object.fromEntries(ls.map(v=>[v,k==='type'?types[v]:v])),d[k])+'</label>').join('')+'</div>':''
  const metaEdit='<div class="numbers">'+
   (!creating?'<label>命途 '+choose('path',Object.fromEntries([...paths,'中立'].map(v=>[v,v])),d.path)+'</label>':'')+
   (!creating?secondarySelect(d):'')+
   (!creating?'<label>稀有度 '+choose('rarity',Object.fromEntries(['普通','稀有','史诗','传说'].map(v=>[v,v])),d.rarity)+'</label>':'')+
   '<label>扩展 '+choose('expansion',Object.fromEntries(Forge.expansions.map(v=>[v,v])),d.expansion||'黑塔空间站')+'</label>'+
-  '<label>分类 '+choose('kind',Object.fromEntries(cardKinds.map(k=>[k,k])),Forge.kind(d))+'</label></div>'+
-  '<p class="muted">分类为「衍生物」的牌保留在图鉴与星穹数据库，但不能加入卡组构筑。</p>'
+  '</div>'+
+  '<p class="muted">类型为「衍生物」的牌保留在图鉴与星穹数据库，但不能加入卡组构筑。</p>'
  const manualRelated=[...new Set(d.related||[])]
  const relatedPickList=relatedChoices(new Set([d.key,...manualRelated]))
  const relatedEdit='<div class="related-edit"><label class="text-label">关联卡牌（手动）</label>'+
@@ -513,8 +511,8 @@ function openEditor(id,scroll=0){
  const body='<div class="editor-body"><div id="editorPreview"></div><div class="edit-form"><h3>'+esc(d.name)+'　<small>'+d.key+'</small></h3>'+
   '<p class="muted design-note">效果/AI 编辑已收起；本页只维护文字描述与卡牌标签，原有效果与对战引擎保留。</p>'+
   identity+metaEdit+'<div class="numbers">'+
-  num('费用','cost',d.cost)+(d.type==='随'?num('攻击','atk',d.atk,30)+num('生命','hp',d.hp,30,1):'')+
-  (d.type==='战'?'<label>战场类型 '+choose('field',{普通:'普通 · 可同时存在多个',特殊:'特殊 · 每方限一个，不可摧毁'},d.field)+'</label>':'')+'</div>'+
+  num('费用','cost',d.cost)+(d.type==='随从'||d.type==='衍生物'?num('攻击','atk',d.atk,30)+num('生命','hp',d.hp,30,1):'')+
+  (d.type==='祝福'?'<label>祝福类型 '+choose('field',{普通:'祝福 · 占用场地',特殊:'特殊场地效果 · 不占场地'},d.field)+'</label>':'')+'</div>'+
   '<label class="text-label">牌面描述<textarea data-key="text" rows="7" maxlength="600">'+esc(shownText)+'</textarea></label>'+
   '<p class="muted">直接改写牌面文字；保存后该卡描述固定为当前文本，效果数据不会被改动。</p>'+
   '<label class="text-label">特性（自定义，用；分隔）<input data-key="traits" maxlength="600" value="'+esc(d.traits||'')+'" placeholder="例如：巡海游侠；星核猎手"></label>'+
@@ -533,7 +531,7 @@ function openEditor(id,scroll=0){
   if(k==='path'){const old=d.paths&&d.paths[1];d.path=value;if(value==='中立'||!old||old===value)delete d.paths;else d.paths=[value,old];openEditor(null,form.scrollTop);return}
   if(k==='type'){
    delete d.aeonSkills
-   Object.assign(d,{type:value,field:value==='战'?'普通':'无',atk:value==='随'?3:0,hp:value==='随'?3:0,kw:'',params:{},target:'',effects:[{when:'play',action:'draw',n:1}]})
+   Object.assign(d,{type:value,field:value==='祝福'?'普通':'无',atk:value==='随从'||value==='衍生物'?3:0,hp:value==='随从'||value==='衍生物'?3:0,kw:'',params:{},target:'',effects:[{when:'play',action:'draw',n:1}]})
    openEditor(null,form.scrollTop);return
   }
   d[k]=value
@@ -818,13 +816,13 @@ function balanceTips(){
 }
 function card(id,cost=C[id].cost,d=C[id]){
  const text=d.text.replaceAll('\n','')+(!d.manualText&&d.extra?' 爆能 '+d.extra+'：'+d.boost:'')
- return '<span class="card r'+d.rarity+'">'+art(id,'',d.path)+'<span class="cost '+(cost<d.cost?'cheap':'')+'">'+cost+'</span><span class="card-name '+(d.name.length>7?'long':'')+'">'+d.name+'</span><span class="card-bottom"><span class="gem"></span><span class="desc '+(text.length>42?'dense':'')+'">'+esc(text.length>66?text.slice(0,62)+'…':text)+'</span><span class="type">'+types[d.type]+'</span></span>'+(d.type==='随'?'<span class="atk">'+d.atk+'</span><span class="hp">'+d.hp+'</span>':'')+'</span>'
+ return '<span class="card r'+d.rarity+'">'+art(id,'',d.path)+'<span class="cost '+(cost<d.cost?'cheap':'')+'">'+cost+'</span><span class="card-name '+(d.name.length>7?'long':'')+'">'+d.name+'</span><span class="card-bottom"><span class="gem"></span><span class="desc '+(text.length>42?'dense':'')+'">'+esc(text.length>66?text.slice(0,62)+'…':text)+'</span><span class="type">'+types[d.type]+'</span></span>'+(d.type==='随从'||d.type==='衍生物'?'<span class="atk">'+d.atk+'</span><span class="hp">'+d.hp+'</span>':'')+'</span>'
 }
 function detail(id,actions='',more='',cost,back=false,related=false){
  const d=C[id]
  const allActions=(back?btn('relatedBack',ic('back')+'返回','plain'):'')+actions
  const keys=d.manualText?[]:Object.keys(keywords).filter(k=>d.kw?.includes(k)||['冰冻','感电','风化'].includes(k)&&d.text.includes(k))
- const meta=[Forge.kind(d),d.expansion,d.paths?.length>1?d.paths.join(' / '):d.path,types[d.type]+'牌',d.rarity,d.version?'星铁 '+d.version:'',d.set,d.traits?'特性 '+d.traits:''].filter(Boolean).join('　·　')
+ const meta=[d.expansion,d.paths?.length>1?d.paths.join(' / '):d.path,types[d.type]+'牌',d.rarity,d.version?'星铁 '+d.version:'',d.set,d.traits?'特性 '+d.traits:''].filter(Boolean).join('　·　')
  const lore=d.lore?'<details class="lore"><summary>星穹铁道原技能</summary><p>'+esc(d.lore).replaceAll('\n','<br>')+'</p></details>':''
  dialog('', '<div class="detail"><div class="large-card">'+card(id,cost)+'</div><div class="info"><h2>'+d.name+'</h2><small>'+meta+'</small><p>'+esc(d.text).replaceAll('\n','<br>')+'</p>'+(!d.manualText?(d.aeonSkills||[]).map(s=>'<p><b class="yellow">'+esc(s.name)+'</b>　'+Forge.aeonText(s)+'</p>').join(''):'')+(related?relatedHTML(id):'')+lore+(!d.manualText&&d.extra?'<p class="yellow">爆能强化（+'+d.extra+'）　'+esc(d.boost)+'</p>':'')+more+(keys.length?'<div class="definitions">'+keys.map(k=>'<p><b>'+k+'</b>　'+keywords[k]+'</p>').join('')+'</div>':'')+'</div></div>'+(allActions?'<div class="actions">'+allActions+'</div>':''),'wide inspect')
 }
@@ -879,11 +877,11 @@ function filterBarHTML(){
  const versions=[...new Set(pool.map(c=>c.version).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))
  const dropdown=(key,title,ls)=>'<select aria-label="'+title+'" data-f="'+key+'"><option value="">'+title+'</option>'+ls.map(v=>'<option'+(filters[key]===v?' selected':'')+'>'+v+'</option>').join('')+'</select>'
  return '<input id="search" placeholder="搜索卡名 / 特性 / 关键词" maxlength="30" type="search" value="'+esc(filters.q||'')+'">'+
-  dropdown('version','版本',versions)+dropdown('expansion','扩展',Forge.expansions)+dropdown('path','命途',edit?[edit.path,'中立']:[...paths,'中立'])+dropdown('kind','分类',cardKinds)+dropdown('trait','特性',allTraits())+dropdown('type','类型',Object.values(types))+dropdown('cost','费用',['0','1','2','3','4','5','6+'])+
+  dropdown('version','版本',versions)+dropdown('expansion','扩展',Forge.expansions)+dropdown('path','命途',edit?[edit.path,'中立']:[...paths,'中立'])+dropdown('trait','特性',allTraits())+dropdown('type','类型',Object.values(types))+dropdown('cost','费用',['0','1','2','3','4','5','6+'])+
   '<select aria-label="稀有度" data-f="rarity">'+rarityOptionsHTML(filters.rarity,filters)+'</select>'
 }
 function draftsView(){
- const carried=(screen==='library'&&!edit)?{...filters}:{q:'',kind:'',path:'',type:'',cost:'',rarity:'',trait:'',expansion:''}
+ const carried=(screen==='library'&&!edit)?{...filters}:{q:'',path:'',type:'',cost:'',rarity:'',trait:'',expansion:''}
  screen='drafts';modal.innerHTML='';app.className='library';edit=null;filters=carried
  app.innerHTML='<header>'+icon('back','back','返回图鉴')+'<h2>草稿箱</h2><span id="draftTopActions">'+draftTopActionsHTML()+'</span><span id="amount"></span><div class="filters">'+filterBarHTML()+'</div></header><div class="draft-page">'+(SUBMIT_MODE?'':'<p class="muted">当前页面没有连接推送服务，只能本地编辑或导出。</p>')+'<div class="list draft-list" id="draftList"></div></div>'
  $('#search').oninput=e=>{filters.q=e.target.value.trim().toLowerCase();refresh(true)}
@@ -892,11 +890,11 @@ function draftsView(){
 }
 function library(d=null,idx=-1,preset=null){
  screen='library';modal.innerHTML='';app.className='library'
- edit=d?{...d,cards:[...d.cards],idx}:null;filters={q:'',kind:'',path:'',type:'',cost:'',rarity:'',trait:'',expansion:''}
- if(preset)for(const k of ['q','kind','path','type','cost','rarity','trait','expansion'])if(preset[k]!=null)filters[k]=preset[k]
+ edit=d?{...d,cards:[...d.cards],idx}:null;filters={q:'',path:'',type:'',cost:'',rarity:'',trait:'',expansion:''}
+ if(preset)for(const k of ['q','path','type','cost','rarity','trait','expansion'])if(preset[k]!=null)filters[k]=preset[k]
  const dropdown=(key,title,ls)=>'<select aria-label="'+title+'" data-f="'+key+'"><option value="">'+title+'</option>'+ls.map(v=>'<option'+(filters[key]===v?' selected':'')+'>'+v+'</option>').join('')+'</select>'
  const versions=[...new Set(pool.map(c=>c.version).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))
- app.innerHTML='<header>'+icon('back','back','返回大厅')+(edit?'<h2>构筑卡组</h2>':btn('stars','星穹数据库','plain db-button')+btn('expansionTree','版本树','plain db-button')+btn('newCard','＋新卡','plain db-button'))+(edit?'':btn('data',ic('deck')+'牌库','plain db-button')+btn('draftBox',draftBadgeText(),'plain db-button','id="draftButton"'))+'<span id="amount"></span><div class="filters"><input id="search" placeholder="搜索卡名 / 特性 / 关键词" maxlength="30" type="search">'+dropdown('version','版本',versions)+dropdown('expansion','扩展',Forge.expansions)+dropdown('path','命途',edit?[edit.path,'中立']:[...paths,'中立'])+dropdown('kind','分类',cardKinds)+dropdown('trait','特性',allTraits())+dropdown('type','类型',Object.values(types))+dropdown('cost','费用',['0','1','2','3','4','5','6+'])+'<select aria-label="稀有度" data-f="rarity">'+rarityOptionsHTML(filters.rarity,filters)+'</select>'+'</div></header><div class="shelves"><div id="grid"></div>'+(edit?'<aside><div class="edit-top"><input id="deckName" value="'+esc(edit.name)+'" placeholder="输入卡组名" maxlength="12">'+btn('format',edit.free?'自由':'经典','plain','id="format"')+'</div><div id="summary"></div><div id="deckList"></div><div class="edit-bottom">'+btn('clear','清空','plain')+btn('fill','补齐','plain')+gold('save','保存')+'</div></aside>':'')+'</div>'
+ app.innerHTML='<header>'+icon('back','back','返回大厅')+(edit?'<h2>构筑卡组</h2>':btn('stars','星穹数据库','plain db-button')+btn('expansionTree','版本树','plain db-button')+btn('newCard','＋新卡','plain db-button'))+(edit?'':btn('data',ic('deck')+'牌库','plain db-button')+btn('draftBox',draftBadgeText(),'plain db-button','id="draftButton"'))+'<span id="amount"></span><div class="filters"><input id="search" placeholder="搜索卡名 / 特性 / 关键词" maxlength="30" type="search">'+dropdown('version','版本',versions)+dropdown('expansion','扩展',Forge.expansions)+dropdown('path','命途',edit?[edit.path,'中立']:[...paths,'中立'])+dropdown('trait','特性',allTraits())+dropdown('type','类型',Object.values(types))+dropdown('cost','费用',['0','1','2','3','4','5','6+'])+'<select aria-label="稀有度" data-f="rarity">'+rarityOptionsHTML(filters.rarity,filters)+'</select>'+'</div></header><div class="shelves"><div id="grid"></div>'+(edit?'<aside><div class="edit-top"><input id="deckName" value="'+esc(edit.name)+'" placeholder="输入卡组名" maxlength="12">'+btn('format',edit.free?'自由':'经典','plain','id="format"')+'</div><div id="summary"></div><div id="deckList"></div><div class="edit-bottom">'+btn('clear','清空','plain')+btn('fill','补齐','plain')+gold('save','保存')+'</div></aside>':'')+'</div>'
  $('#search').oninput=e=>{filters.q=e.target.value.trim().toLowerCase();refresh(true)}
  if(edit)$('#deckName').oninput=e=>edit.name=e.target.value
  document.querySelectorAll('[data-f]').forEach(el=>el.onchange=()=>{filters[el.dataset.f]=el.value;refresh(true)})
@@ -909,7 +907,7 @@ function refresh(reset=false){
   if(filters.trait&&!list.includes(filters.trait))filters.trait=''
   traitSelect.innerHTML='<option value="">特性</option>'+list.map(t=>'<option value="'+esc(t)+'"'+(filters.trait===t?' selected':'')+'>'+esc(t)+'</option>').join('')
  }
- const baseMatch=c=>(!edit||(Forge.kind(c)!=='衍生物'&&(c.path==='中立'||Forge.inPath(c,edit.path))))&&(!filters.kind||Forge.kind(c)===filters.kind)&&(!filters.version||c.version===filters.version)&&(!filters.expansion||c.expansion===filters.expansion)&&(!filters.path||Forge.inPath(c,filters.path))&&(!filters.trait||Forge.traits(c.traits).includes(filters.trait))&&(!filters.type||types[c.type]===filters.type)&&(!filters.cost||(filters.cost==='6+'?c.cost>=6:c.cost===+filters.cost))&&[c.name,c.kw,c.traits,c.text,c.group,c.tags,c.set,c.source,c.version,c.expansion,c.lore,Forge.kind(c)].join(' ').toLowerCase().includes(filters.q)
+ const baseMatch=c=>(!edit||(c.type!=='衍生物'&&(c.path==='中立'||Forge.inPath(c,edit.path))))&&(!filters.version||c.version===filters.version)&&(!filters.expansion||c.expansion===filters.expansion)&&(!filters.path||Forge.inPath(c,filters.path))&&(!filters.trait||Forge.traits(c.traits).includes(filters.trait))&&(!filters.type||types[c.type]===filters.type)&&(!filters.cost||(filters.cost==='6+'?c.cost>=6:c.cost===+filters.cost))&&[c.name,c.kw,c.traits,c.text,c.group,c.tags,c.set,c.source,c.version,c.expansion,c.lore,types[c.type]||''].join(' ').toLowerCase().includes(filters.q)
  const matches=pool.filter(c=>baseMatch(c)&&(!filters.rarity||filters.rarity===c.rarity))
  const rarityCounts={}
  for(const c of pool)if(baseMatch(c))rarityCounts[c.rarity]=(rarityCounts[c.rarity]||0)+1
@@ -944,7 +942,7 @@ function refresh(reset=false){
  $('#deckList').innerHTML=Array.from(new Set(ls)).map(id=>btn('remove:'+id,'<i>'+C[id].cost+'</i>'+art(id)+'<span>'+C[id].name+'</span><b>×'+count(ls,id)+'</b> −','row')).join('')||'<p class="muted">点击左侧卡牌下方的 + 加入卡组，点击这里的牌可移除。</p>'
 }
 function canAdd(id){
- if(Forge.kind(C[id])==='衍生物')return '衍生物不能加入卡组'
+ if(C[id].type==='衍生物')return '衍生物不能加入卡组'
  if(edit.cards.length>=30)return '卡组已满'
  if(count(edit.cards,id)>=maxCopies(id))return '同名牌已达上限'
  if(!edit.free){const role=x=>C[x].path==='中立'?'中立':'职业';if(edit.cards.filter(j=>role(j)===role(id)).length>=15)return '经典模式每类限 15 张'}
@@ -1007,7 +1005,7 @@ function board(){
  }).join('')+(a.i?'':staged)+'</div>'
  const fields=a=>{
   const tile=(f,special)=>btn(special?'specialField:'+a.i:'boardField:'+f.id,
-   '<small>'+(special?'特殊战场':'普通战场')+'</small>'+(f.id?art(f.id):'<strong>✧</strong>')+'<b>'+esc(f.id?C[f.id].name:'传送门')+'</b>',
+   '<small>'+(special?'特殊场地效果':'祝福')+'</small>'+(f.id?art(f.id):'<strong>✧</strong>')+'<b>'+esc(f.id?C[f.id].name:'传送门')+'</b>',
    'field-tile'+(special?' special-field':''))
   return (a.specialField?tile(a.specialField,true):'')+a.fields.map(f=>tile(f,false)).join('')
  }
@@ -1125,7 +1123,7 @@ function hand(k){
  const opts=g.options(id)
  const button=(b,boost,t)=>gold('play:'+k+':'+b+':'+Number(boost),t,!!message||boost&&!!g.allowed(k,true)||!!(opts&&mode(id,b)&&!g.targets(mode(id,b)).length))
  const buttons=message?'<p class="muted">'+message+'</p>':opts?opts.map((t,b)=>button(b,false,t)).join(''):button(0,false,'打出 · '+price)+(d.extra?button(0,true,'爆能强化 · '+(price+d.extra)):'')
- const skip=mode(id)&&!g.targets(mode(id)).length&&d.type==='随'
+ const skip=mode(id)&&!g.targets(mode(id)).length&&(d.type==='随从'||d.type==='衍生物')
  detail(id,btn('close','收起','plain')+buttons,skip?'<p class="yellow">没有合适的目标，登场的指向效果将跳过。</p>':'',price)
 }
 function play(k,b=0,boost=false){
@@ -1329,7 +1327,7 @@ function act(v){
   case 'specialField':{
    const f=g.players[i].specialField
    if(f?.id)detail(f.id)
-   else if(f)dialog(f.name,'<p>特殊战场 · '+(i?'敌方':'我方')+'控制</p><p>每方限一个，占一个场上位置。无法摧毁，可由己方新特殊战场替换。</p><p>每个己方回合结束时，随机召唤一个反物质军团随从（星神除外）。场上已满时跳过。</p>')
+   else if(f)dialog(f.name,'<p>特殊场地效果 · '+(i?'敌方':'我方')+'控制</p><p>每方限一个，不占场上位置。无法摧毁，可由己方新特殊场地效果替换。</p><p>每个己方回合结束时，随机召唤一个反物质军团随从（星神除外）。</p>')
    break
   }
   case 'skill':case 'field':skillInfo(i,a==='field');break

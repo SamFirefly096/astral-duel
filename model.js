@@ -4,8 +4,8 @@
  const rawURL='https://raw.githubusercontent.com/SamFirefly096/astral-duel/main/cards.json'
  const triggers={play:'登场',death:'谢幕',start:'己方回合开始',end:'己方回合结束',spell:'己方施法后',attack:'攻击后',damaged:'受到攻击后',wounded:'每回合首次受伤并存活后',crown:'每次加冕'}
  const arrival={
-  annihilate:'摧毁所有其他随从和双方普通战场',
-  purgeCreated:'摧毁双方场上、手牌、牌库和弃牌堆中所有非初始牌，包括衍生随从和普通战场，特殊战场除外',
+  annihilate:'摧毁所有其他随从和双方祝福',
+  purgeCreated:'摧毁双方场上、手牌、牌库和弃牌堆中所有非初始牌，包括衍生物和祝福，特殊场地效果除外',
   melt:'移除双方所有护盾与屏障。每有一个角色失去保护，此随从获得 +1 攻击，最多 +{n}',
   dissonance:'移除所有随从的额外攻防和法术赋予的能力，保留已受伤害',
   ignite:'清除全场燃烧和侵蚀。每清除一层，对敌方英雄造成 1 点伤害，最多 {n} 点',
@@ -47,20 +47,34 @@
  }
  const keywords=s=>s.split(/[；;、]/).map(k=>k.trim()).filter(Boolean)
  const traitList=s=>String(s??'').split(/[；;、,，\r\n]/).map(k=>k.trim()).filter(Boolean)
- const migrateCard=card=>card&&card.path==='开拓'?{...card,path:'中立'}:card
- const CARD_KINDS=['角色','光锥','敌人','衍生物','命途工坊']
+ const TYPES=['随从','法术','祝福','衍生物']
+ const isMinion=c=>c?.type==='随从'||c?.type==='衍生物'
+ const isSpell=c=>c?.type==='法术'
+ const isBlessing=c=>c?.type==='祝福'
+ const migrateCard=card=>{
+  if(!card)return card
+  const c={...card}
+  if(c.path==='开拓')c.path='中立'
+  if(c.type==='随')c.type='随从';else if(c.type==='法')c.type='法术';else if(c.type==='战')c.type='祝福'
+  if(c.kind==='衍生物'){c.type='衍生物';c.field='无'}
+  if(c.type==='法术'&&c.rarity==='传说'&&c.tags==='echo'){c.type='祝福';c.field='普通'}
+  delete c.kind
+  if(c.type==='祝福'&&!['普通','特殊'].includes(c.field))c.field='普通'
+  if(c.type!=='祝福')c.field='无'
+  return c
+ }
  const EXPANSIONS=['黑塔空间站','模拟宇宙','雅利洛-VI号','仙舟罗浮','匹诺康尼','差分宇宙','翁法洛斯','二相乐园']
  const EXTRA_PATHS=['繁育','神秘','纯美','均衡','不朽','终末','开拓']
  const pathList=c=>c?.paths?.length?c.paths:(c?.path?[c.path]:[])
  const inPath=(c,path)=>!!c&&(c.path===path||(c.paths||[]).includes(path))
- const kindOf=c=>c?.kind||(c?.key?.startsWith('hsr-c-')?'角色':c?.key?.startsWith('hsr-lc-')?'光锥':c?.key?.startsWith('hsr-e-')?'敌人':'命途工坊')
+ const kindOf=c=>c?.type==='衍生物'?'衍生物':(c?.key?.startsWith('hsr-c-')?'角色':c?.key?.startsWith('hsr-lc-')?'光锥':c?.key?.startsWith('hsr-e-')?'敌人':'命途工坊')
  const summonable=key=>(DB.tokens||[]).find(t=>t.key===key)||(DB.derivatives||[]).find(t=>t.key===key)||(DB.source||[]).find(c=>c.key===key&&kindOf(c)==='衍生物')
  const rowTargetList=[...targetList,'chosen','self','enemyHero','ownHero','randomEnemy','randomEnemyMinion','randomAlly','randomAllyMinion']
  function allowed(c){
-  if(c.type==='法')return c.target==='ally'?['play','start','end','attack','damaged','death']:['play']
+  if(isSpell(c))return c.target==='ally'?['play','start','end','attack','damaged','death']:['play']
   const list=['play','start','end','spell']
-  if(c.type==='随')list.push('death','attack','damaged','wounded')
-  if(c.type==='随'&&c.params?.里程)list.push('crown')
+  if(isMinion(c))list.push('death','attack','damaged','wounded')
+  if(isMinion(c)&&c.params?.里程)list.push('crown')
   return list
  }
  const CUSTOM_UNIT_REFS=new Set(['source','self','target','myHero','enemyHero','random','randomMinion','randomEnemy','randomEnemyMinion','randomAlly','randomAllyMinion'])
@@ -226,19 +240,21 @@
  function createCard(list,hero,skill){
   const id=1+Math.max(10000,...list.map(c=>c.id))
   const source=skill?.body||''
+  const baseType=skill?'法术':(hero?.type||'随从')
   const card={id,key:'custom-'+id,name:skill?.name||hero?.name||'新卡牌',version:hero?.version||'1.0',
-   type:skill?'法':'随',path:hero?.path||'毁灭',rarity:hero?.rarity||'普通',cost:skill?2:3,
-   atk:skill?0:3,hp:skill?0:3,group:hero?.group||'自制',set:'自制卡牌',source:'命途工坊',expansion:hero?.expansion||'黑塔空间站',
+   type:baseType,path:hero?.path||'毁灭',rarity:hero?.rarity||'普通',cost:skill?2:3,
+   atk:baseType==='法术'||baseType==='祝福'?0:3,hp:baseType==='法术'||baseType==='祝福'?0:3,group:hero?.group||'自制',set:'自制卡牌',source:'命途工坊',expansion:hero?.expansion||'黑塔空间站',
    tags:hero?[hero.name,skill?.kind].filter(Boolean).join('、'):'',lore:skill?'【'+skill.kind+'】'+skill.name+'：'+source:hero?.lore||'',
-   kw:'',traits:'',text:'',extra:0,boost:'',field:'无',uses:0,params:{},native:false,target:'',effects:[{when:'play',action:'draw',n:1}]}
+   kw:'',traits:'',text:'',extra:0,boost:'',field:baseType==='祝福'?'普通':'无',uses:0,params:{},native:false,target:'',effects:[{when:'play',action:'draw',n:1}]}
   if(hero){
    card.sourceKey=hero.key
    if(skill)card.sourceSkill=skill.name
   }
   if(hero&&!skill&&hero.effects?.length){
-   for(const k of ['type','cost','atk','hp','kw','target','effects','params'])card[k]=clone(hero[k]??'')
+   for(const k of ['type','cost','atk','hp','kw','target','effects','params','field'])card[k]=clone(hero[k]??'')
   }else if(hero&&!skill){
-   card.atk=hero.atk||1;card.hp=hero.hp||1;card.cost=Math.max(1,Math.ceil((card.atk+card.hp-1)/2))
+   if(hero.type==='随从'||hero.type==='衍生物'){card.atk=hero.atk||1;card.hp=hero.hp||1;card.cost=Math.max(1,Math.ceil((card.atk+card.hp-1)/2))}
+   else{if(hero.manualText){card.text=hero.text;card.manualText=true;card.effects=[]};if(hero.cost!=null)card.cost=hero.cost}
    card.kw=hero.kw||''
   }else if(skill){
    const act=/护盾/.test(source)?'shieldT':/治疗|恢复.{0,12}生命|回复.{0,12}生命/.test(source)?'healT':/造成.{0,80}伤害/.test(source)?(/敌方全体|所有敌方/.test(source)?'area':'strike'):'draw'
@@ -249,10 +265,10 @@
   return card
  }
  const aeonActions={
-  annihilate:'摧毁所有其他随从和双方普通战场',
+  annihilate:'摧毁所有其他随从和双方祝福',
   halve:'摧毁双方各自牌库顶一半的牌（向下取整）',
   sweep:'对所有敌人造成 {n} 点伤害',
-  portal:'开启不可摧毁的特殊战场，每个己方回合结束时随机召唤一个非星神反物质军团随从',
+  portal:'开启不可摧毁的特殊场地效果，每个己方回合结束时随机召唤一个非星神反物质军团随从',
   blood:'己方英雄受到 {n} 点伤害，抽 {n} 张牌',
   strike:'对一个敌方随从造成 {n} 点伤害',
   quake:'对所有其他随从造成 {n} 点伤害',
@@ -263,10 +279,10 @@
  function validateCard(c,base){
   const fail=s=>{throw Error('第 '+(c?.id||'?')+' 张牌 · '+s)}
   const int=(n,a,b,label)=>{if(!Number.isInteger(n)||n<a||n>b)fail(label+' 应为 '+a+' 至 '+b+' 的整数')}
-  if(!c||!Number.isInteger(c.id)||!['随','法','战'].includes(c.type)||typeof c.native!=='boolean')fail('卡牌格式不正确')
-  for(const k of ['name','key','path','type','kind','kw','traits','text','boost','set','rarity','field','source','group','tags','expansion']){
+  if(!c||!Number.isInteger(c.id)||!TYPES.includes(c.type)||typeof c.native!=='boolean')fail('卡牌格式不正确')
+  for(const k of ['name','key','path','type','kw','traits','text','boost','set','rarity','field','source','group','tags','expansion']){
    const v=c[k]
-   if(v==null&&['source','group','tags','traits','kind','expansion'].includes(k))continue
+   if(v==null&&['source','group','tags','traits','expansion'].includes(k))continue
    if(typeof v!=='string'||v.length>600||/[<>&"']/.test(v))fail(k+' 内容无效')
   }
   for(const k of ['lore','version','element','weak','rank']){
@@ -279,7 +295,6 @@
    if(list.length>16)fail('特性不能超过 16 个')
    if(list.some(t=>t.length>24))fail('单个特性不能超过 24 字')
   }
-  if(c.kind!=null&&(!c.kind.trim()||!CARD_KINDS.includes(c.kind)))fail('卡牌分类不合法')
   if(c.expansion!=null&&!EXPANSIONS.includes(c.expansion))fail('扩展归属不合法')
   if(![...Object.keys(DB.powers),'中立'].includes(c.path))fail('命途不合法')
   if(c.paths!=null){
@@ -292,7 +307,7 @@
   }
   if(c.aeonSkills!==undefined){
    const list=c.aeonSkills
-   if(c.type!=='随'||!Array.isArray(list)||list.length!==4)fail('星神随从需要四个技能')
+   if(c.type!=='随从'||!Array.isArray(list)||list.length!==4)fail('星神随从需要四个技能')
    for(const skill of list){
     if(typeof skill?.name!=='string'||!skill.name.trim()||skill.name.length>16||/[<>&"']/.test(skill.name))fail('请填写有效的星神技能名')
     if(!Object.hasOwn(aeonActions,skill.action))fail('星神技能效果无效')
@@ -314,7 +329,7 @@
    }
   }
   if(c.id>=10001){
-   if(c.id>99999||c.key!=='custom-'+c.id||c.native||!['随','法','战'].includes(c.type))fail('自制牌编号或类型不合法')
+   if(c.id>99999||c.key!=='custom-'+c.id||c.native||!TYPES.includes(c.type))fail('自制牌编号或类型不合法')
    if(!c.name.trim()||c.name.length>60||!c.version?.trim()||c.version.length>24)fail('请填写名称和版本')
    if(!['普通','稀有','史诗','传说'].includes(c.rarity))fail('稀有度不合法')
   }
@@ -324,9 +339,10 @@
   int(c.cost,0,10,'费用')
   int(c.extra,0,10-c.cost,'爆能消耗')
   if(c.extra&&![55,59].includes(c.id))fail('这张牌没有原生爆能')
-  int(c.atk,0,c.type==='随'?30:0,'攻击')
-  int(c.hp,c.type==='随'?1:0,c.type==='随'?30:0,'生命')
-  if(c.type==='战'&&!['无','普通','特殊'].includes(c.field))fail('请选择普通或特殊战场')
+  int(c.atk,0,isMinion(c)?30:0,'攻击')
+  int(c.hp,isMinion(c)?1:0,isMinion(c)?30:0,'生命')
+  if(isBlessing(c)&&!['普通','特殊'].includes(c.field))fail('请选择祝福或特殊场地效果')
+  if(isBlessing(c)&&c.rarity!=='传说')fail('祝福暂只使用传说稀有度')
   if(c.target!=null&&!targetList.includes(c.target))fail('目标类型无效')
   if(['energy','equipAtk','equipHp'].some(k=>Object.hasOwn(c,k)))fail('请先转换旧版牌库格式')
   for(const [k,v] of Object.entries(c.params)){
@@ -339,7 +355,7 @@
    if(!row||!allowed(c).includes(row.when)||!Object.hasOwn(actions,row.action))fail('无法使用该触发时机或动作')
    if(row.action==='custom')checkCustomRow(row,fail)
    if(Object.hasOwn(arrival,row.action)){
-    if(row.when!=='play'||c.type!=='随')fail('此效果只能用于随从登场')
+    if(row.when!=='play'||!isMinion(c))fail('此效果只能用于随从登场')
     if(['betray','swallow'].includes(row.action)&&(c.target!=='enemy'||row.target!=='chosen'))fail('这个登场效果需要指定一个敌方随从')
    }
    if(row.action==='rallySurvivor'&&(row.when!=='play'||!['ally','any'].includes(c.target)))fail('此动作须在登场选择任一随从或友方随从')
@@ -374,7 +390,7 @@
  const compact=s=>s.replace(/(\d) (?=[点张个层])/g,'$1').replace(/([\u4e00-\u9fff]) (?=\d)/g,'$1')
  // Only compile known card templates. Do not execute user-supplied code.
  function parseEffects(card,input){
-  const playWord=card.type==='法'?'施放':'登场'
+  const playWord=isSpell(card)?'施放':'登场'
   const lines=input.trim().split(/\n|。/).map(x=>x.replace(/\s+/g,'')).filter(Boolean)
   if(!lines.length||lines.length>6)throw Error('请输入 1 至 6 条效果，每行一条。')
   let target=''
@@ -383,7 +399,7 @@
    const parts=line.match(/^([^:：]+)[:：](.+)$/)
    if(!parts)fail('请写明触发时机，例如「'+playWord+'：抽取1张牌。」')
    const [,label,desc]=parts
-   const when=label==='登场'&&card.type==='随'||label==='施放'&&card.type==='法'?'play':Object.keys(triggers).find(k=>triggers[k]===label)
+   const when=label==='登场'&&isMinion(card)||label==='施放'&&isSpell(card)?'play':Object.keys(triggers).find(k=>triggers[k]===label)
    if(!allowed({...card,target:''}).includes(when))fail('这张牌不支持该触发时机')
    const status=desc.match(/^对(.+?)施加(\d+)层(感电|风化)$/)||desc.match(/^冰冻(.+)$/)
    if(status){
@@ -435,7 +451,7 @@
    let desc=custom?(row.label||'自定义效果'):actions[row.action].replaceAll('{n}',row.n)
    if(row.action==='summon'){const target=summonable(row.token);if(target)desc='召唤'+row.n+'个「'+target.name+'」'}
    if(custom){
-    const own=row.when==='play'?(c.type==='法'?'施放':'登场'):triggers[row.when]
+    const own=row.when==='play'?(isSpell(c)?'施放':'登场'):triggers[row.when]
     for(const prefix of [own,triggers[row.when],'登场','施放']){
      if(prefix&&(desc.startsWith(prefix+'：')||desc.startsWith(prefix+':'))){desc=desc.slice(prefix.length+1);break}
     }
@@ -443,7 +459,7 @@
    const name=custom?null:{self:'自身',ownHero:'己方英雄',enemyHero:'敌方英雄',random:'一个随机角色',randomMinion:'一个随机随从',randomEnemy:'一个随机敌方角色',randomEnemyMinion:'一个随机敌方随从',randomAlly:'一个随机友方角色',randomAllyMinion:'一个随机友方随从',attack:'攻击目标'}[row.target]
    if(name)desc=desc.replace('目标',name)
    else if(!custom&&needsAim(row)&&targets[playMode(c)])desc=desc.replace('目标',targets[playMode(c)])
-   if(c.type==='法'){
+   if(isSpell(c)){
     const statPair=previous?.action==='attackUp'&&row.action==='healthUp'&&row.when==='play'&&previous.when==='play'&&row.target===previous.target&&c.target==='ally'
     if(statPair)extra[extra.length-1]='施放：使一个友方随从获得 +'+previous.n+'/+'+row.n+'。'
     else if(row.when==='play'){
@@ -453,13 +469,13 @@
    }else if(previous?.when===row.when){
     extra[extra.length-1]=extra.at(-1).slice(0,-1)+'，然后'+desc+'。'
    }else{
-    extra.push((row.when==='play'&&c.type==='随'?'登场':triggers[row.when])+'：'+desc+'。')
+    extra.push((row.when==='play'&&isMinion(c)?'登场':triggers[row.when])+'：'+desc+'。')
    }
    previous=row
   }
   if(c.params?.里程&&c.effects.some(r=>r.when==='crown'))extra.unshift('加冕条件：每累计对敌方造成 '+c.params.里程+' 点伤害，加冕一次。')
   const kw=c.native?c.kw:keywords(c.kw).filter(k=>keywordList.includes(k)).join('；')
-  return {...c,kw,text:[c.native?fmt(c.text):kw,c.type==="战"&&c.field==="特殊"?"特殊战场：不可摧毁，每方限一个。":"",c.aeonSkills?"星神：每回合可用两项技能，四项各用一次，从下个己方回合起可攻击。":"",...extra.map(compact)].filter(Boolean).join('\n'),uses:c.native?(c.params.次数||0):0,extra:c.native?c.extra:0,boost:c.native?fmt(c.boost):''}
+  return {...c,kw,text:[c.native?fmt(c.text):kw,isBlessing(c)&&c.field==="特殊"?"特殊场地效果：不可摧毁，每方限一个，不占场地。":"",c.aeonSkills?"星神：每回合可用两项技能，四项各用一次，从下个己方回合起可攻击。":"",...extra.map(compact)].filter(Boolean).join('\n'),uses:c.native?(c.params.次数||0):0,extra:c.native?c.extra:0,boost:c.native?fmt(c.boost):''}
  }
  function install(list){
   if(Array.isArray(list))list=list.map(migrateCard)
@@ -470,5 +486,5 @@
   DB.cards=[]
   for(const c of list)DB.cards[c.id]=render(c)
  }
- globalThis.Forge={expansions:EXPANSIONS,extraPaths:EXTRA_PATHS,passives,aeonActions,aeonText,randomModes,playMode,keywords,traits:traitList,kind:kindOf,paths:pathList,inPath,migrateCard,skills,createCard,parseEffects,applyEffects,clone,actions,arrival,triggers,allowed,limit,min,validate,validateCard,validateCustomRow,customProgramUsesTarget,install,render,targetLabels:targets,targetList,rowTargetList,needsAim,minionOnly,rawURL,editURL:address+'/edit/main/cards.json'}
+ globalThis.Forge={expansions:EXPANSIONS,extraPaths:EXTRA_PATHS,types:TYPES,isMinion,isSpell,isBlessing,passives,aeonActions,aeonText,randomModes,playMode,keywords,traits:traitList,kind:kindOf,paths:pathList,inPath,migrateCard,skills,createCard,parseEffects,applyEffects,clone,actions,arrival,triggers,allowed,limit,min,validate,validateCard,validateCustomRow,customProgramUsesTarget,install,render,targetLabels:targets,targetList,rowTargetList,needsAim,minionOnly,rawURL,editURL:address+'/edit/main/cards.json'}
 })();

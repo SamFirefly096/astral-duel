@@ -28,13 +28,17 @@ assert(newCards.every(c=>c.native===false&&c.version&&c.lore&&c.source==='星铁
 assert.equal(Forge.kind({key:'hsr-e-1'}),'敌人')
 assert.equal(Forge.kind({key:'hsr-c-1'}),'角色')
 assert.equal(Forge.kind({key:'custom-1'}),'命途工坊')
-assert.equal(Forge.kind({key:'hsr-e-1',kind:'衍生物'}),'衍生物')
+assert.equal(Forge.kind({key:'hsr-e-1',type:'衍生物'}),'衍生物')
 {
  const base=cards[121]
- assert.doesNotThrow(()=>Forge.validateCard({...base,path:'毁灭',kind:'衍生物'},base))
+ assert.doesNotThrow(()=>Forge.validateCard({...base,path:'毁灭'},base))
  assert.throws(()=>Forge.validateCard({...base,path:'开拓'},base),/命途不合法/)
- assert.throws(()=>Forge.validateCard({...base,kind:'不存在'}),/卡牌分类不合法/)
- assert.throws(()=>Forge.validateCard({...base,type:'法'},base),/卡牌身份/)
+ assert.throws(()=>Forge.validateCard({...base,type:'法术'},base),/卡牌身份/)
+ assert(DB.source.every(c=>!('kind' in c)),'卡牌不再保留 kind 分类')
+ assert.deepEqual([...new Set(DB.source.map(c=>c.type))].sort(),['法术','祝福','衍生物','随从'].sort(),'卡牌类型只有四类')
+ assert.equal(DB.source.filter(c=>c.type==='祝福').length,36,'祝福先只放 36 张金色终极祝福')
+ assert(DB.source.filter(c=>c.type==='祝福').every(c=>c.rarity==='传说'&&c.tags==='echo'&&c.field==='普通'),'祝福必须是金色终极祝福并占用场地')
+ assert.equal(DB.source.filter(c=>c.type==='衍生物').length,4,'衍生物类型应为 4 张')
 }
 // Expansion groups and manual descriptions are metadata; rarity/path can be rebalanced separately.
 assert.deepEqual(Forge.expansions,['黑塔空间站','模拟宇宙','雅利洛-VI号','仙舟罗浮','匹诺康尼','差分宇宙','翁法洛斯','二相乐园'])
@@ -60,14 +64,14 @@ assert(!DB.source.some(c=>c.rarity==='精良'),'旧稀有度标签应已迁移')
 }
 // A derivative card cannot enter a deck; playableDeck replaces it for existing saves.
 {
- const d=decks[0],id=d.cards[0],prev=cards[id].kind
- cards[id].kind='衍生物'
+ const d=decks[0],id=d.cards[0],prev=cards[id].type
+ cards[id].type='衍生物'
  try{
   assert.match(validate(d),/衍生物不能加入卡组/)
   const playable=Rail.playableDeck(d)
   assert(!playable.cards.includes(id))
   assert.equal(playable.cards.length,30)
- }finally{if(prev===undefined)delete cards[id].kind;else cards[id].kind=prev}
+ }finally{cards[id].type=prev}
 }
 // Neutral enemies are all buildable under the renamed path, and legacy drafts can be migrated.
 // 反物质引擎（2.4） is now a 毁灭 derivative summoned by 末日兽, so one enemy no longer carries 中立.
@@ -94,7 +98,7 @@ assert.deepEqual(Forge.traits('巡海游侠； 星核猎手, 巡海游侠'),['�
 {
  const hero=cards[111],skill=Forge.skills(hero)[1]
  const spell=Forge.createCard(DB.source,hero,skill)
- assert.deepEqual([spell.name,spell.path,spell.version,spell.type],[skill.name,hero.path,hero.version,'法'])
+ assert.deepEqual([spell.name,spell.path,spell.version,spell.type],[skill.name,hero.path,hero.version,'法术'])
  const parsed=Forge.parseEffects(spell,'施放：对一个敌方随从造成1点伤害。')
  assert.deepEqual(parsed.effects,[{when:'play',action:'strike',n:1,target:'chosen'}])
  assert.equal(parsed.target,'enemy')
@@ -118,10 +122,10 @@ function put(g,id,t=null,b=0,boost=false){
  g.me.hand.unshift({id})
  assert(g.play(0,t,b,boost),'无法打出 '+cards[id].name)
 }
-const dummy=pool.find(c=>c.id>110&&c.type==='随'&&c.cost<=2)||newCards.find(c=>c.type==='随')
+const dummy=pool.find(c=>c.id>110&&c.type==='随从'&&c.cost<=2)||newCards.find(c=>c.type==='随从')
 
 assert(pool.every(c=>!('energy' in c)&&c.type!=='装'&&c.effects.every(r=>r.action!=='energy'&&r.when!=='ult')))
-assert(pool.filter(c=>c.key.startsWith('hsr-lc-')).every(c=>c.type==='法'))
+assert(pool.filter(c=>c.key.startsWith('hsr-lc-')).every(c=>c.type==='法术'))
 // Every card can be cast once in an ordinary game.
 for(const c of pool.filter(c=>c.id<10001)){
  const g=fixture(c.path==='中立'?'智识':c.path)
@@ -132,7 +136,7 @@ for(const c of pool.filter(c=>c.id<10001)){
  g.me.hand.unshift({id:c.id})
  assert(g.play(0,t,0,false),'无法打出 '+c.name+' · '+JSON.stringify(c.effects))
  settle(g)
- if(c.type==='法')assert(g.me.grave.some(v=>v.id===c.id)&&g.me.spells===1)
+ if(c.type==='法术')assert(g.me.grave.some(v=>v.id===c.id)&&g.me.spells===1)
  if(g.result===null){
   assert(g.end());settle(g)
   assert(g.end());settle(g)
@@ -236,20 +240,22 @@ for(const path of paths){
 {
  const g=fixture(),p=g.me,e=g.opp
  const temp=(id,type,field,action,when='play')=>{
-  const d={...Forge.createCard(DB.source),id,key:'custom-'+id,type,field,cost:0,hp:0,atk:0,effects:[{when,action,n:1}]}
+  const d={...Forge.createCard(DB.source),id,key:'custom-'+id,type,field,rarity:type==='祝福'?'传说':'普通',cost:0,hp:0,atk:0,effects:[{when,action,n:1}]}
   Forge.validateCard(d)
   cards[id]=Forge.render(d)
  }
  const size=cards.length,prev=cards[689]
  cards[689]={...prev,aeonSkills:['annihilate','halve','sweep','portal'].map(action=>({name:action,action,n:5}))}
- temp(99001,'战','普通','shield','end')
- temp(99002,'战','特殊','shield','end')
- temp(99003,'法','无','passive_end_damage')
- temp(99004,'法','无','passive_end_shield')
+ temp(99001,'祝福','普通','shield','end')
+ temp(99002,'祝福','特殊','shield','end')
+ temp(99003,'法术','无','passive_end_damage')
+ temp(99004,'法术','无','passive_end_shield')
  const god=unit(g,689),other=unit(g,689,e)
  assert(g.useAeon(god,3))
  put(g,99001);put(g,99001)
  for(let k=0;k<3;k++)unit(g,111)
+ assert.equal(g.slots(p),6)
+ assert(unit(g,111))
  assert.equal(g.slots(p),7)
  assert(!unit(g,111))
  p.hand.push({id:99001})
@@ -267,8 +273,8 @@ for(const path of paths){
  assert.equal(p.specialField.id,99002)
  assert.equal(e.specialField.kind,'portal')
  assert(g.useAeon(god,0))
- assert.equal(g.slots(p),2)
- assert.equal(g.slots(e),1)
+ assert.equal(g.slots(p),1)
+ assert.equal(g.slots(e),0)
  assert(p.passive)
  cards[689]=prev
  cards.length=size

@@ -41,6 +41,7 @@ RANK_STATS = {
 }
 # 令使/星神级战力与已确认的特殊角色升为传说；流萤沿用传说。
 LEGENDARY_CHARACTERS = {"飞霄", "黄泉", "景元", "大黑塔", "爻光", "昔涟", "绯英", "星神★阿哈", "流萤"}
+DERIVATIVE_ENEMIES = {"反物质引擎（1.0）", "灾虐的右手（1.0）", "黎明的左手（1.0）", "反物质引擎（2.4）"}
 RANK_DAMAGE = {"周本BOSS": 5, "剧情BOSS": 4, "模拟宇宙首领": 4, "末日幻影首领": 4, "末日幻影周本": 5,
                "活动首领": 4, "强敌": 3, "模拟宇宙精英": 3, "普通": 2, "模拟宇宙普通": 2, "召唤物": 1}
 PATH_ALL = ["毁灭", "巡猎", "智识", "同谐", "虚无", "存护", "丰饶", "记忆", "欢愉", "中立"]
@@ -92,7 +93,7 @@ def render_text(card):
         effect = ACTIONS[row["action"]].replace("{n}", str(row["n"]))
         if row.get("target") == "randomEnemy":
             effect = effect.replace("目标", "一个随机敌方角色")
-        if card["type"] == "法":
+        if card["type"] == "法术":
             if row["when"] == "play":
                 lines.append("施放：" + effect.replace("目标", "一个友方随从") + "。")
             else:
@@ -201,7 +202,7 @@ def enemy_token(owner_id, name, path, rarity, tokens):
     key = "hsr-t-%s-%s" % (owner_id, hashlib.md5(str(name).encode("utf-8")).hexdigest()[:8])
     if key not in tokens:
         tokens[key] = {
-            "key": key, "name": clean_name(name) or "召唤物", "type": "随", "path": "中立",
+            "key": key, "name": clean_name(name) or "召唤物", "type": "随从", "path": "中立",
             "rarity": "普通", "cost": 0, "atk": 3 if rarity == 5 else 2, "hp": 3 if rarity == 5 else 2,
             "group": "召唤物", "tags": "召唤物", "kw": "", "text": "召唤物。", "extra": 0, "boost": "",
             "field": "无", "uses": 0, "set": "衍生牌", "source": "", "params": {}, "native": False,
@@ -214,7 +215,7 @@ def ensure_token(owner_id, name, path, rarity, tokens):
     key = "hsr-t-%s-%s" % (owner_id, hashlib.md5(str(name).encode("utf-8")).hexdigest()[:8])
     if key not in tokens:
         tokens[key] = {
-            "key": key, "name": clean_name(name) or "召唤物", "type": "随", "path": path if path in PATH_ALL else "中立",
+            "key": key, "name": clean_name(name) or "召唤物", "type": "随从", "path": path if path in PATH_ALL else "中立",
             "rarity": "普通", "cost": 0, "atk": 3 if rarity == 5 else 2, "hp": 3 if rarity == 5 else 2,
             "group": "召唤物", "tags": "召唤物", "kw": "", "text": "召唤物。", "extra": 0, "boost": "",
             "field": "无", "uses": 0, "set": "衍生牌", "source": "", "params": {}, "native": False,
@@ -585,7 +586,7 @@ def build_characters(conn, tokens):
             base_atk, base_hp = max(1, base_atk - 1), base_hp + 1
         cost = 6 if rarity == 5 else 4
         char_rarity = "传说" if name in LEGENDARY_CHARACTERS else ("史诗" if rarity == 5 else "稀有")
-        c = base_fields(name, "随", r["path"], char_rarity, cost, base_atk, base_hp,
+        c = base_fields(name, "随从", r["path"], char_rarity, cost, base_atk, base_hp,
                         r["camp"] or "无", "、".join([x for x in (r["element"], r["path"]) if x]))
         c.update({
             "_kind": "character", "_version": r["version"], "_sid": str(r["id"]),
@@ -644,7 +645,7 @@ def build_light_cones(conn):
         else:
             eq_a, eq_h = (1, 1)
             cost = 1
-        c = base_fields(r["name"], "法", r["path"], {5: "史诗", 4: "稀有", 3: "普通"}.get(rarity, "普通"), cost, 0, 0,
+        c = base_fields(r["name"], "法术", r["path"], {5: "史诗", 4: "稀有", 3: "普通"}.get(rarity, "普通"), cost, 0, 0,
                         "星穹铁道", "光锥")
         c.update({
             "_kind": "lc", "_version": r["version"], "_sid": str(r["id"]),
@@ -703,7 +704,8 @@ def build_enemies(conn, wiki_rows, tokens):
         card_name = name
         if name_count[w["name"]] > 1:
             card_name = name + "（" + version + "）"
-        c = base_fields(card_name, "随", "中立", rarity, cost, atk, hp, w.get("p1") or "无",
+        enemy_type = "衍生物" if card_name in DERIVATIVE_ENEMIES else "随从"
+        c = base_fields(card_name, enemy_type, "中立", rarity, cost, atk, hp, w.get("p1") or "无",
                         "、".join(x for x in (w.get("p3"), w.get("p2")) if x))
         c.update({
             "_kind": "enemy", "_version": version, "_sid": str(chosen["id"]), "_order": idx,

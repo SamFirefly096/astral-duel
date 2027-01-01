@@ -138,7 +138,7 @@ function actionRequiresTarget(forge, action) {
 
 function allowedForPrompt(forge, card) {
   const base = { type: card.type, target: card.target || "", params: card.params || {} };
-  if (card.type === "法") {
+  if (card.type === "法术") {
     // The AI may decide that a spell grants an ally minion a persistent ability.
     return [...new Set(["play", ...forge.allowed({ ...base, target: "ally" })])];
   }
@@ -146,7 +146,7 @@ function allowedForPrompt(forge, card) {
 }
 
 export function buildParseSystemPrompt({ forge, tokens, card, allowed }) {
-  const playWord = card.type === "法" ? "施放" : "登场";
+  const playWord = card.type === "法术" ? "施放" : "登场";
   const playLabel = playWord + "（play）";
   const triggerLines = allowed
     .map((key) => {
@@ -209,8 +209,8 @@ export function buildParseSystemPrompt({ forge, tokens, card, allowed }) {
 【引擎基础】
 - 进攻方的一次出牌最多 6 条效果；效果按 effects 数组顺序结算。
 - 英雄是玩家本体；随从是场上的非英雄单位；角色 = 英雄 + 随从。己方 = 施放者一方，敌方 = 对手。
-- 卡牌类型：随 = 随从牌（登场时打出），法 = 法术牌（施放时打出，一次性，可以给一个友方随从附加持续触发能力），战 = 战场牌。
-- 法术牌的 play 行在牌面、摘要和标签里一律写「施放」，不要出现「登场」；只有随从和战场的 play 行写「登场」。
+- 卡牌类型：随从 = 随从牌（登场时打出），法术 = 法术牌（施放时打出，一次性，可以给一个友方随从附加持续触发能力），祝福 = 祝福牌（占场地，当前仅传说；特殊场地效果不占场地），衍生物 = 衍生物牌。
+- 法术牌的 play 行在牌面、摘要和标签里一律写「施放」，不要出现「登场」；随从、祝福和衍生物的 play 行写「登场」。
 - 牌面文字只是显示；真正结算的是下面这些结构化动作。
 
 【当前卡牌】
@@ -338,7 +338,7 @@ export function normalizeParseResult(raw, { forge, tokens, card }) {
       warn(`第 ${index + 1} 条效果的动作无效，已忽略。`);
       return;
     }
-    if (forge.arrival[action] && !(when === "play" && card.type === "随")) {
+    if (forge.arrival[action] && !(when === "play" && ["随从","衍生物"].includes(card.type))) {
       warn(`第 ${index + 1} 条效果是仅随从登场可用的动作，已忽略。`);
       return;
     }
@@ -422,7 +422,7 @@ export function normalizeParseResult(raw, { forge, tokens, card }) {
   if (!rows.length) noRows();
 
   // 法术带有非施放（持续）触发时，必须指定一个友方随从作为持续能力的接收者。
-  if (card.type === "法" && rows.some((row) => row.when !== "play") && !target) {
+  if (card.type === "法术" && rows.some((row) => row.when !== "play") && !target) {
     const hasChosenPlay = rows.some((row) => row.when === "play" && row.target === "chosen");
     if (!hasChosenPlay) {
       target = "ally";
@@ -448,7 +448,7 @@ export function normalizeParseResult(raw, { forge, tokens, card }) {
 
   // 两个只能指向敌方随从的特殊登场动作，需要 enemy + chosen。
   if (rows.some((row) => ["betray", "swallow"].includes(row.action))) {
-    if (card.type === "随" && target !== "enemy") {
+    if (["随从","衍生物"].includes(card.type) && target !== "enemy") {
       target = "enemy";
       warn("吞噬/背叛需要选择一个敌方随从，已把打出目标设为 enemy。");
     }
@@ -463,7 +463,7 @@ export function normalizeParseResult(raw, { forge, tokens, card }) {
   if (!rows.length) noRows();
 
   const needsChosen = rows.some((row) => row.when === "play" && row.target === "chosen");
-  const needsGrant = card.type === "法" && rows.some((row) => row.when !== "play");
+  const needsGrant = card.type === "法术" && rows.some((row) => row.when !== "play");
   if (target && !needsChosen && !needsGrant) {
     warn("这张牌的描述不需要选择打出目标，已清除多余的目标设置。");
     target = "";

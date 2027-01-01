@@ -2,16 +2,19 @@
 globalThis.RailInit = function RailInit(){
 const {cards:C,powers} = DB
 const pool = C.slice(1).filter(c=>c&&!c.deleted)
-const derivative=c=>c?.kind==='衍生物'
+const derivative=c=>c?.kind==='衍生物'||c?.type==='衍生物'
+const isMinion=c=>c?.type==='随从'||c?.type==='衍生物'
+const isSpell=c=>c?.type==='法术'
+const isBlessing=c=>c?.type==='祝福'
 const summonable=key=>(DB.tokens||[]).find(x=>x.key===key)||(DB.derivatives||[]).find(x=>x.key===key)
 const native = x=>C[x?.id]?.native===false?0:x?.id
 const val = x=>C[x.id].params
 const token = (id,name,type,text,kw='') => C[id]={id,kind:'衍生物',name,type,text,kw,cost:0,atk:1,hp:1,path:'中立',rarity:'普通',set:'衍生牌',extra:0}
 for(const t of DB.tokens||[])C[t.id]={...t,kind:t.kind||'衍生物',field:t.field||'无',uses:0,extra:0,boost:'',params:t.params||{},native:false,effects:t.effects||[]}
-token(107,'后手补给','法','仅在本回合获得 1 点战技点。')
-token(108,'虫群','随','虫群。','虫群')
-token(109,'猫猫糕','随','谢幕：恢复你的英雄 1 点生命。','谢幕')
-token(110,'忆灵','随','谢幕：抽 1 张牌。','忆灵、谢幕')
+token(107,'后手补给','法术','仅在本回合获得 1 点战技点。')
+token(108,'虫群','随从','虫群。','虫群')
+token(109,'猫猫糕','随从','谢幕：恢复你的英雄 1 点生命。','谢幕')
+token(110,'忆灵','随从','谢幕：抽 1 张牌。','忆灵、谢幕')
 const pick = a=>a[Math.floor(Math.random()*a.length)]
 function shuffle(arr) {
  for(let i=arr.length-1;i>0;i--){
@@ -172,7 +175,7 @@ class Duel {
  }
  discover(p,n){
   while(n-->0)this.later(()=>{
-   const cards=shuffle(pool.filter(c=>c.type==='法'&&Forge.inPath(c,p.path)&&!derivative(c))).slice(0,3)
+   const cards=shuffle(pool.filter(c=>isSpell(c)&&Forge.inPath(c,p.path)&&!derivative(c))).slice(0,3)
    if(cards.length)this.choice={kind:'discover',i:p.i,cards,done:k=>this.gain(p,{id:cards[k].id,gen:true})}
   })
  }
@@ -314,7 +317,7 @@ class Duel {
  }
  trigger(p,source,when,ctx={}){
   if(!source)return
-  const e=this.players[1-p.i],whenText=when==='play'&&C[source.id]?.type==='法'?'施放':Forge.triggers[when]
+  const e=this.players[1-p.i],whenText=when==='play'&&isSpell(C[source.id])?'施放':Forge.triggers[when]
   for(const row of source.passiveEffect?[source.passiveEffect]:C[source.id]?.effects||[]){
    if(row.when!==when)continue
    if(row.action==='custom'){
@@ -630,7 +633,7 @@ class Duel {
   const [a,b]=this.players.map(p=>p.hero.hp<=0)
   if(a||b){this.result=a&&b?2:a?1:0;this.choice=null}
  }
- slots(p){return p.board.length+p.fields.length+Number(!!p.specialField)}
+ slots(p){return p.board.length+p.fields.length}
  full(p){return this.slots(p)>=7}
  setSpecial(p,f){
   if(p.specialField?.id)p.grave.push(p.specialField)
@@ -650,7 +653,6 @@ class Duel {
  aeonError(u,k){
   if(!Number.isInteger(k)||!u?.rites||!C[u.id].aeonSkills[k]||!this.me.board.includes(u)||!this.active||u.hp<=0)return '不可用'
   if(u.rites.includes(k))return '已使用'
-  if(C[u.id].aeonSkills[k].action==='portal'&&!this.me.specialField&&this.full(this.me))return '场上已满'
   if(u.freeze)return '禁锢中'
   if(u.casts>=2)return '本回合已满'
   return ''
@@ -735,7 +737,7 @@ class Duel {
    default:return []
   }
  }
- cost(c){return Math.max(0,C[c.id].cost-(c.cut||0)-(C[c.id].type==='法'?this.me.cut:0))}
+ cost(c){return Math.max(0,C[c.id].cost-(c.cut||0)-(isSpell(C[c.id])?this.me.cut:0))}
  options(id){
   if(!C[id].native||id===4&&this.me.unique)return null
   const r=C[id].params
@@ -750,8 +752,8 @@ class Duel {
   const d=C[c.id]
   if(this.cost(c)+(boost?d.extra:0)>p.mana)return '战技点不足'
   if(boost&&!d.extra)return '无法强化'
-  if(this.full(p)&&(d.type==='随'||d.type==='战'&&!(d.field==='特殊'&&p.specialField)))return '场上七个位置已满'
-  if(d.type!=='随'&&mode(c.id)&&!this.targets(mode(c.id)).length)return targetLabels[mode(c.id)]+' · 当前无目标'
+  if(this.full(p)&&(isMinion(d)||isBlessing(d)&&d.field!=='特殊'))return '场上七个位置已满'
+  if(!isMinion(d)&&mode(c.id)&&!this.targets(mode(c.id)).length)return targetLabels[mode(c.id)]+' · 当前无目标'
   if(c.id===107&&p.mana>=10)return '战技点已满'
   return ''
  }
@@ -767,13 +769,13 @@ class Duel {
   p.hand.splice(k,1)
   this.log(this.label(p)+'打出「'+d.name+'」'+(boost?' · 爆能强化':''))
   this.event('play',{id,i:p.i})
-  if(d.type==='战'){
+  if(isBlessing(d)){
    const field={...c,uses:d.uses,cd:0,used:false}
    if(d.field==='特殊')this.setSpecial(p,field)
    else p.fields.push(field)
    this.trigger(p,c,'play',{target:t})
   }else{
-   const u=d.type==='随'?this.summon(p,c):null
+   const u=isMinion(d)?this.summon(p,c):null
    if(!u){p.grave.push(c);p.cut=0;p.spells++}
    if(d.native!==false)this.effect(id,t,u,b,boost)
    if(!u){const before=p.passive;this.later(()=>this.spellTriggers(p,before))}
@@ -851,7 +853,7 @@ class Duel {
     break
    case 60:this.gift(p);break
    case 61:{
-    const card=pick(e.hand.filter(c=>C[c.id].type==='随'))
+    const card=pick(e.hand.filter(c=>isMinion(C[c.id])))
     if(card&&!this.full(e))this.buff(this.summon(e,e.hand.splice(e.hand.indexOf(card),1)[0]),r.攻击,r.生命)
     break
    }
@@ -899,7 +901,7 @@ class Duel {
   if(!this.active)return '请等待你的回合'
   if(field){
    if(!f?.uses)return '没有可用次数'
-   if(f.cd)return '战场冷却中'
+   if(f.cd)return '祝福冷却中'
   }else if(p.power)return '本回合已使用'
   if(p.mana<(field?(val(f).激活??0):2))return '战技点不足'
   if(!field&&p.path==='繁育'&&this.full(p))return '场上七个位置已满'
@@ -998,7 +1000,7 @@ class Duel {
   }
   this.zoneTriggers(p,'end')
   if(p.specialField?.kind==='portal'){
-   const ally=pick(pool.filter(c=>c.type==='随'&&c.group==='反物质军团'&&!c.aeonSkills&&!derivative(c)))
+   const ally=pick(pool.filter(c=>isMinion(c)&&c.group==='反物质军团'&&!c.aeonSkills&&!derivative(c)))
    if(ally&&this.summon(p,{id:ally.id,gen:true}))this.log('传送门召唤了「'+ally.name+'」')
    else this.log('传送门未能召唤 · '+(ally?'场上七个位置已满':'没有可用随从'))
   }
@@ -1018,7 +1020,7 @@ class Duel {
    const a=this.players[q.i]
    const score=k=>{
     const d=C[q.cards[k].id]
-    return (d.cost<=a.cap+1?5:0)+d.cost*.45+(d.type==='随'?2:0)-(q.kind==='discard'&&d.id===107?10:0)
+    return (d.cost<=a.cap+1?5:0)+d.cost*.45+(isMinion(d)?2:0)-(q.kind==='discard'&&d.id===107?10:0)
    }
    const indices=q.cards.map((_,k)=>k)
    if(q.kind==='scry')this.resolve(indices.sort((x,y)=>score(y)-score(x)),indices.filter(k=>score(k)>=5).length)
@@ -1054,19 +1056,19 @@ class Duel {
    if(this.allowed(k))continue
    const {id}=c,d=C[id]
    if(id===107){
-    if(p.hand.some(v=>this.cost(v)===p.mana+1&&!(C[v.id].type==='随'&&this.full(p))))acts.push([9,()=>this.play(k)])
+    if(p.hand.some(v=>this.cost(v)===p.mana+1&&!(isMinion(C[v.id])&&this.full(p))))acts.push([9,()=>this.play(k)])
     continue
    }
    const foe=this.targets('enemy')
    const b=id===101?+!foe.length:id===72?+!!foe.length:id===4?+this.all(p).some(v=>v.max-v.hp>=3):0
    const m=mode(id,b),t=choose(m,id)
    const boost=!!d.extra&&!this.allowed(k,true)
-   let score=2+this.cost(c)+(d.type==='随'?2:0)+(t?1:0)
+   let score=2+this.cost(c)+(isMinion(d)?2:0)+(t?1:0)
    if([77,90,17,45].includes(id))score=e.board.length?e.board.length*3+2:-1
    if([20,74,70,76,77].includes(id)&&p.hero.hp<=2)score=-1
    if(id===76&&p.hand.length>=7||id===39&&this.full(p))score=-1
-   if(d.type==='战'&&d.field==='特殊'&&p.specialField?.id===id)score=-1
-   if(id===98&&p.hand.some(v=>C[v.id].type==='法'))score+=3
+   if(isBlessing(d)&&d.field==='特殊'&&p.specialField?.id===id)score=-1
+   if(id===98&&p.hand.some(v=>isSpell(C[v.id])))score+=3
    if(id===298&&!e.board.length||id===139&&t?.i===p.i&&t.hp+t.sh<=1&&!t.barrier)continue
    if(d.effects?.some(r=>r.action==='self'&&r.n>=p.hero.hp+p.hero.sh))continue
    if(d.effects?.some(r=>r.action==='annihilate')&&p.board.length>e.board.length+1)continue

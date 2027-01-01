@@ -248,7 +248,7 @@ async function loadForgeRuntime() {
   let derivatives=[];
   try{
     const cards=JSON.parse((await readFile(CARDS_FILE,"utf8")).replace(/^\uFEFF/,""));
-    if(Array.isArray(cards))derivatives=cards.filter(c=>c&&c.kind==="衍生物"&&!c.deleted);
+    if(Array.isArray(cards))derivatives=cards.filter(c=>c&&c.type==="衍生物"&&!c.deleted);
   }catch{
     derivatives=[];
   }
@@ -370,7 +370,7 @@ export function apply(ctx) {
       sendJson(res, 400, { ok: false, error: "缺少当前卡牌信息。" }, headers);
       return;
     }
-    if (!["随", "法", "战"].includes(card.type)) {
+    if (!["随从", "法术", "祝福", "衍生物"].includes(card.type)) {
       sendJson(res, 400, { ok: false, error: "卡牌类型无效。" }, headers);
       return;
     }
