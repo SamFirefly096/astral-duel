@@ -822,6 +822,12 @@ function manage(){
 function newDeck(){
  dialog('选择命途','<p class="muted">职业牌足够的命途可组经典卡组，全部命途可自由构筑。</p><div class="paths">'+paths.map(p=>btn('build:'+p,art(faces[p])+'<b>'+p+'</b>')).join('')+'</div>','wide')
 }
+function rarityOptionsHTML(selected, expansion){
+ return '<option value="">稀有度</option>'+EXPANSION_RARITIES.map(([rarity,target])=>{
+  const count=expansion?target:target*EXPANSION_PLAN.length
+  return '<option value="'+rarity+'"'+(selected===rarity?' selected':'')+'>'+rarity+'（目标'+count+'）</option>'
+ }).join('')
+}
 function targetForFilters(f){
  const findPath=plan=>plan.paths.find(([k])=>k===f.path)
  if(f.expansion){
@@ -843,7 +849,7 @@ function library(d=null,idx=-1,preset=null){
  if(preset)for(const k of ['q','kind','path','type','cost','rarity','trait','expansion'])if(preset[k]!=null)filters[k]=preset[k]
  const dropdown=(key,title,ls)=>'<select aria-label="'+title+'" data-f="'+key+'"><option value="">'+title+'</option>'+ls.map(v=>'<option'+(filters[key]===v?' selected':'')+'>'+v+'</option>').join('')+'</select>'
  const versions=[...new Set(pool.map(c=>c.version).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))
- app.innerHTML='<header>'+icon('back','back','返回大厅')+(edit?'<h2>构筑卡组</h2>':btn('stars','星穹数据库','plain db-button')+btn('expansionTree','版本树','plain db-button')+btn('newCard','＋新卡','plain db-button'))+(edit?'':btn('data',ic('deck')+'牌库','plain db-button')+btn('draftBox',draftBadgeText(),'plain db-button','id="draftButton"'))+'<span id="amount"></span><div class="filters"><input id="search" placeholder="搜索卡名 / 特性 / 关键词" maxlength="30" type="search">'+dropdown('version','版本',versions)+dropdown('expansion','扩展',Forge.expansions)+dropdown('path','命途',edit?[edit.path,'中立']:[...paths,'中立'])+dropdown('kind','分类',cardKinds)+dropdown('trait','特性',allTraits())+dropdown('type','类型',Object.values(types))+dropdown('cost','费用',['0','1','2','3','4','5','6+'])+dropdown('rarity','稀有度',['普通','稀有','史诗','传说'])+'</div></header><div class="shelves"><div id="grid"></div>'+(edit?'<aside><div class="edit-top"><input id="deckName" value="'+esc(edit.name)+'" placeholder="输入卡组名" maxlength="12">'+btn('format',edit.free?'自由':'经典','plain','id="format"')+'</div><div id="summary"></div><div id="deckList"></div><div class="edit-bottom">'+btn('clear','清空','plain')+btn('fill','补齐','plain')+gold('save','保存')+'</div></aside>':'')+'</div>'
+ app.innerHTML='<header>'+icon('back','back','返回大厅')+(edit?'<h2>构筑卡组</h2>':btn('stars','星穹数据库','plain db-button')+btn('expansionTree','版本树','plain db-button')+btn('newCard','＋新卡','plain db-button'))+(edit?'':btn('data',ic('deck')+'牌库','plain db-button')+btn('draftBox',draftBadgeText(),'plain db-button','id="draftButton"'))+'<span id="amount"></span><div class="filters"><input id="search" placeholder="搜索卡名 / 特性 / 关键词" maxlength="30" type="search">'+dropdown('version','版本',versions)+dropdown('expansion','扩展',Forge.expansions)+dropdown('path','命途',edit?[edit.path,'中立']:[...paths,'中立'])+dropdown('kind','分类',cardKinds)+dropdown('trait','特性',allTraits())+dropdown('type','类型',Object.values(types))+dropdown('cost','费用',['0','1','2','3','4','5','6+'])+'<select aria-label="稀有度" data-f="rarity">'+rarityOptionsHTML(filters.rarity,filters.expansion)+'</select>'+'</div></header><div class="shelves"><div id="grid"></div>'+(edit?'<aside><div class="edit-top"><input id="deckName" value="'+esc(edit.name)+'" placeholder="输入卡组名" maxlength="12">'+btn('format',edit.free?'自由':'经典','plain','id="format"')+'</div><div id="summary"></div><div id="deckList"></div><div class="edit-bottom">'+btn('clear','清空','plain')+btn('fill','补齐','plain')+gold('save','保存')+'</div></aside>':'')+'</div>'
  $('#search').oninput=e=>{filters.q=e.target.value.trim().toLowerCase();refresh(true)}
  if(edit)$('#deckName').oninput=e=>edit.name=e.target.value
  document.querySelectorAll('[data-f]').forEach(el=>el.onchange=()=>{filters[el.dataset.f]=el.value;refresh(true)})
@@ -856,6 +862,8 @@ function refresh(reset=false){
   if(filters.trait&&!list.includes(filters.trait))filters.trait=''
   traitSelect.innerHTML='<option value="">特性</option>'+list.map(t=>'<option value="'+esc(t)+'"'+(filters.trait===t?' selected':'')+'>'+esc(t)+'</option>').join('')
  }
+ const raritySelect=$('[data-f="rarity"]')
+ if(raritySelect)raritySelect.innerHTML=rarityOptionsHTML(filters.rarity,filters.expansion)
  const matches=pool.filter(c=>(!edit||(Forge.kind(c)!=='衍生物'&&[edit.path,'中立'].includes(c.path)))&&(!filters.kind||Forge.kind(c)===filters.kind)&&(!filters.version||c.version===filters.version)&&(!filters.expansion||c.expansion===filters.expansion)&&(!filters.path||c.path===filters.path)&&(!filters.trait||Forge.traits(c.traits).includes(filters.trait))&&(!filters.type||types[c.type]===filters.type)&&(!filters.cost||(filters.cost==='6+'?c.cost>=6:c.cost===+filters.cost))&&(!filters.rarity||filters.rarity===c.rarity)&&[c.name,c.kw,c.traits,c.text,c.group,c.tags,c.set,c.source,c.version,c.expansion,c.lore,Forge.kind(c)].join(' ').toLowerCase().includes(filters.q))
  const target=edit?null:targetForFilters(filters)
  $('#amount').textContent=target==null?matches.length+' 张':'现有 '+matches.length+' 张 · 目标 '+target+' 张'
