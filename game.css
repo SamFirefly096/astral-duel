@@ -449,5 +449,7 @@ aside{width:max(29vw,226px);padding:2rem;display:flex;flex-direction:column;back
 .tree-expand .tree-label{font-weight:700;color:var(--gold)}
 .tree-label{white-space:pre;flex:none}
 .tree-meta{color:#b1c1da;white-space:normal}
+.tree-go{margin-left:auto;color:#9db0ca;font:12px/1.6 var(--sans);opacity:.7}
+.tree-link:hover .tree-go{color:var(--gold);opacity:1}
 .tree-info{padding:.1rem .45rem;color:#b1c1da;white-space:pre-wrap}
 .tree-summary{margin:1rem 1rem !important;color:#d7e2f2;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap}

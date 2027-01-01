@@ -33,10 +33,13 @@ try {
   const source = JSON.parse(fs.readFileSync(path.join(root, 'cards.json'), 'utf8'));
   if (!Array.isArray(cards) || cards.length !== source.length) throw new Error('Pages 产物的 cards.json 与源牌库不一致');
   const html = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
+  const build = html.match(/<meta name="astral-build" content="([a-f0-9]+)">/);
+  if (!build) throw new Error('index.html 缺少资源版本标记');
+  const version = build[1];
   for (const script of ['rules.js', 'model.js', 'balance.js', 'engine.js', 'ui.js', 'cards.js']) {
-    if (!html.includes('<script src="' + script + '"></script>')) throw new Error('index.html 缺少脚本：' + script);
+    if (!html.includes('<script src="' + script + '?v=' + version + '"></script>')) throw new Error('index.html 缺少脚本：' + script);
   }
-  if (!html.includes('<link rel="stylesheet" href="game.css">')) throw new Error('index.html 缺少 game.css');
+  if (!html.includes('<link rel="stylesheet" href="game.css?v=' + version + '">')) throw new Error('index.html 缺少 game.css');
   console.log('Pages 产物检查通过：' + cards.length + ' 张牌，' + assets.length + ' 个资源，' + files.length + ' 个入口文件');
 } catch (error) {
   console.error(error.message);

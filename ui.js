@@ -317,7 +317,7 @@ function expansionTreeDialog(){
   target.total+=135; target.class+=90; target.neutral+=p.neutral
   for(const [r,n] of EXPANSION_RARITIES)targetR[r]=(targetR[r]||0)+n
  }
- const node=(action,label,meta,cls='')=>'<button type="button" data-a="'+action+'" class="tree-link '+cls+'"><span class="tree-label">'+esc(label)+'</span><span class="tree-meta">'+esc(meta)+'</span></button>'
+ const node=(action,label,meta,cls='')=>'<button type="button" data-a="'+action+'" class="tree-link '+cls+'" title="点击跳到图鉴并按此行筛选"><span class="tree-label">'+esc(label)+'</span><span class="tree-meta">'+esc(meta)+'</span><span class="tree-go" aria-hidden="true">↗</span></button>'
  const gap=(tn,cn)=>tn-cn>=0?'待补 '+(tn-cn):'超出 '+(cn-tn)
  const blocks=[]
  for(let ei=0;ei<EXPANSION_PLAN.length;ei++){
