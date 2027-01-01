@@ -41,7 +41,7 @@ for(const p of PLAN){
 }
 assert.equal(cards.filter(c=>c.key?.startsWith('hsr-c-')&&c.rarity==='传说').length,78,'5★角色应全部为传说')
 assert.equal(cards.filter(c=>c.key?.startsWith('hsr-c-')&&c.rarity==='稀有').length,23,'4★角色应为稀有')
-assert.equal(cards.filter(c=>c.key?.startsWith('hsr-s-')).length,399,'5★技能牌应为 399 张')
+assert.equal(cards.filter(c=>c.key?.startsWith('hsr-s-')).length,78,'5★终结技牌应为 78 张')
 const byExpansion={};
 for(const c of cards){
  const e=c.expansion||'未分类';
@@ -61,7 +61,7 @@ out.push('目标合计：职业 720、中立 360、总 1080；目标稀有度 39
 out.push('');
 out.push('命途内稀有度目标：职业命途每包合计 27 普通 / 27 稀有 / 18 史诗 / 18 传说，中立 22 普通 / 9 稀有 / 9 史诗 / 5 传说；各命途的完整目标见下方每个命途标题。');
 out.push('');
-out.push('当前 '+cards.length+' 张（旧目标 1080 张）：78 名 5★角色全部为传说、399 张 5★技能牌（普攻/战技/终结技/天赋/秘技/欢愉技）为史诗法术牌；原有 493 张模拟宇宙/差分宇宙牌、64 张中立转职与 29 张双命途光锥保留。六包超过旧目标，模拟宇宙/差分宇宙仍各 135 张。分类口径：1.0/1.1 标准光锥暂归黑塔空间站；1.0/1.1 角色与敌人按派系/地区归入黑塔、雅利洛或仙舟；1.2–1.6 与 2.4–2.7 归仙舟罗浮；2.0–2.3 归匹诺康尼；3.x 归翁法洛斯；4.x 归二相乐园；9 张无版本命途工坊（毁灭星神/绝灭大君）8 张归翁法洛斯、幻胧归仙舟罗浮。');
+out.push('当前 '+cards.length+' 张（旧目标 1080 张）：78 名 5★角色全部为传说、78 张 5★终结技牌为史诗法术牌；原有 493 张模拟宇宙/差分宇宙牌、64 张中立转职与 29 张双命途光锥保留。六包超过旧目标，模拟宇宙/差分宇宙仍各 135 张。分类口径：1.0/1.1 标准光锥暂归黑塔空间站；1.0/1.1 角色与敌人按派系/地区归入黑塔、雅利洛或仙舟；1.2–1.6 与 2.4–2.7 归仙舟罗浮；2.0–2.3 归匹诺康尼；3.x 归翁法洛斯；4.x 归二相乐园；9 张无版本命途工坊（毁灭星神/绝灭大君）8 张归翁法洛斯、幻胧归仙舟罗浮。');
 out.push('');
 for(const p of PLAN){
  const cur=byExpansion[p.name]||[];

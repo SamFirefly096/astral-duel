@@ -5597,37 +5597,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1003-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1003-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1003-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1003-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1003-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1004-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1004-skill",
       "法术",
       ""
     ],
@@ -5637,47 +5607,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1004-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1004-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1005-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1005-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1005-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1005-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1005-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1006-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1006-skill",
       "法术",
       ""
     ],
@@ -5687,47 +5617,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1006-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1006-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1014-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1014-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1014-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1014-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1014-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1015-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1015-skill",
       "法术",
       ""
     ],
@@ -5737,47 +5627,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1015-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1015-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1101-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1101-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1101-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1101-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1101-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1102-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1102-skill",
       "法术",
       ""
     ],
@@ -5787,47 +5637,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1102-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1102-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1104-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1104-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1104-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1104-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1104-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1107-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1107-skill",
       "法术",
       ""
     ],
@@ -5837,47 +5647,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1107-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1107-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1112-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1112-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1112-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1112-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1112-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1203-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1203-skill",
       "法术",
       ""
     ],
@@ -5887,47 +5657,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1203-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1203-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1204-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1204-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1204-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1204-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1204-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1205-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1205-skill",
       "法术",
       ""
     ],
@@ -5937,47 +5667,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1205-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1205-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1208-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1208-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1208-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1208-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1208-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1209-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1209-skill",
       "法术",
       ""
     ],
@@ -5987,47 +5677,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1209-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1209-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1211-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1211-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1211-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1211-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1211-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1212-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1212-skill",
       "法术",
       ""
     ],
@@ -6037,47 +5687,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1212-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1212-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1213-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1213-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1213-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1213-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1213-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1217-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1217-skill",
       "法术",
       ""
     ],
@@ -6087,47 +5697,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1217-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1217-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1218-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1218-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1218-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1218-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1218-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1220-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1220-skill",
       "法术",
       ""
     ],
@@ -6137,47 +5707,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1220-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1220-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1221-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1221-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1221-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1221-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1221-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1222-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1222-skill",
       "法术",
       ""
     ],
@@ -6187,47 +5717,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1222-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1222-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1225-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1225-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1225-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1225-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1225-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1302-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1302-skill",
       "法术",
       ""
     ],
@@ -6237,47 +5727,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1302-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1302-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1303-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1303-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1303-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1303-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1303-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1304-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1304-skill",
       "法术",
       ""
     ],
@@ -6287,47 +5737,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1304-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1304-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1305-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1305-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1305-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1305-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1305-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1306-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1306-skill",
       "法术",
       ""
     ],
@@ -6337,47 +5747,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1306-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1306-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1307-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1307-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1307-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1307-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1307-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1308-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1308-skill",
       "法术",
       ""
     ],
@@ -6387,47 +5757,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1308-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1308-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1309-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1309-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1309-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1309-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1309-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1310-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1310-skill",
       "法术",
       ""
     ],
@@ -6437,47 +5767,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1310-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1310-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1313-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1313-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1313-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1313-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1313-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1314-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1314-skill",
       "法术",
       ""
     ],
@@ -6487,47 +5777,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1314-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1314-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1315-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1315-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1315-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1315-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1315-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1317-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1317-skill",
       "法术",
       ""
     ],
@@ -6537,47 +5787,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1317-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1317-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1321-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1321-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1321-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1321-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1321-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1401-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1401-skill",
       "法术",
       ""
     ],
@@ -6587,47 +5797,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1401-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1401-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1402-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1402-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1402-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1402-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1402-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1403-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1403-skill",
       "法术",
       ""
     ],
@@ -6637,47 +5807,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1403-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1403-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1404-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1404-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1404-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1404-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1404-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1405-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1405-skill",
       "法术",
       ""
     ],
@@ -6687,47 +5817,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1405-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1405-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1406-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1406-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1406-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1406-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1406-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1407-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1407-skill",
       "法术",
       ""
     ],
@@ -6737,47 +5827,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1407-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1407-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1408-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1408-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1408-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1408-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1408-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1409-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1409-skill",
       "法术",
       ""
     ],
@@ -6787,47 +5837,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1409-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1409-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1410-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1410-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1410-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1410-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1410-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1412-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1412-skill",
       "法术",
       ""
     ],
@@ -6837,47 +5847,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1412-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1412-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1413-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1413-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1413-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1413-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1413-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1414-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1414-skill",
       "法术",
       ""
     ],
@@ -6887,47 +5857,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1414-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1414-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1415-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1415-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1415-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1415-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1415-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1501-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1501-skill",
       "法术",
       ""
     ],
@@ -6937,57 +5867,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1501-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1501-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1501-elation",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1502-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1502-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1502-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1502-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1502-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1502-elation",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1503-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1503-skill",
       "法术",
       ""
     ],
@@ -6997,52 +5877,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1503-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1503-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1503-elation",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1504-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1504-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1504-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1504-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1504-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1505-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1505-skill",
       "法术",
       ""
     ],
@@ -7052,57 +5887,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1505-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1505-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1505-elation",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1506-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1506-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1506-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1506-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1506-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1506-elation",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1507-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1507-skill",
       "法术",
       ""
     ],
@@ -7112,47 +5897,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1507-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1507-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1508-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1508-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1508-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1508-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1508-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1509-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1509-skill",
       "法术",
       ""
     ],
@@ -7162,47 +5907,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1509-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1509-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1510-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1510-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1510-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1510-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1510-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1511-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1511-skill",
       "法术",
       ""
     ],
@@ -7212,52 +5917,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1511-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1511-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1511-elation",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1512-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1512-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1512-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1512-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1512-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1513-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1513-skill",
       "法术",
       ""
     ],
@@ -7267,52 +5927,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1513-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1513-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1513-elation",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1514-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1514-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-1514-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1514-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1514-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1515-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1515-skill",
       "法术",
       ""
     ],
@@ -7322,47 +5937,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-1515-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-1515-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8001-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8001-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-8001-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8001-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8001-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8002-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8002-skill",
       "法术",
       ""
     ],
@@ -7372,47 +5947,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-8002-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8002-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8003-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8003-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-8003-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8003-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8003-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8004-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8004-skill",
       "法术",
       ""
     ],
@@ -7422,47 +5957,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-8004-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8004-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8005-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8005-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-8005-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8005-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8005-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8006-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8006-skill",
       "法术",
       ""
     ],
@@ -7472,47 +5967,7 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-8006-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8006-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8007-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8007-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-8007-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8007-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8007-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8008-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8008-skill",
       "法术",
       ""
     ],
@@ -7522,72 +5977,12 @@ globalThis.DB = {
       ""
     ],
     [
-      "hsr-s-8008-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8008-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8009-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8009-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-8009-ultimate",
       "法术",
       ""
     ],
     [
-      "hsr-s-8009-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8009-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8009-elation",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8010-basic",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8010-skill",
-      "法术",
-      ""
-    ],
-    [
       "hsr-s-8010-ultimate",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8010-talent",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8010-technique",
-      "法术",
-      ""
-    ],
-    [
-      "hsr-s-8010-elation",
       "法术",
       ""
     ]
