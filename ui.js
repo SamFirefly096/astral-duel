@@ -337,7 +337,7 @@ function expansionTreeDialog(){
  lines.push('合计：职业 现有 '+now.class+' → 目标 '+target.class+'；中立 现有 '+now.neutral+' → 目标 '+target.neutral+'；总卡 '+now.total+' → '+target.total)
  lines.push('稀有度：现有 '+EXPANSION_RARITIES.map(([r])=>nowR[r]||0).join(' / ')+' → 目标 '+EXPANSION_RARITIES.map(([r])=>targetR[r]).join(' / '))
  lines.push('说明：现有 1.0/1.1 标准光锥统一归入初始「黑塔空间站」；1.0/1.1 角色与敌人按派系/地区归入贝洛伯格、仙舟或黑塔；其余按版本/剧情归入。目标树尚需补 223 张命途牌，并做 32 张中立转职与稀有度重排。')
- const body='<div class="article"><p class="muted">目标树按 6×135、全部保留、7→8→9、炉石稀有度模板生成；当前数据只做分类，不自动编造新增卡。</p><pre class="expansion-tree">'+esc(lines.join('\n'))+'</pre></div>'
+ const body='<div class="article"><p class="muted">目标树按 6×135、全部保留、7→8→9、炉石稀有度模板生成；当前数据只做分类，不自动编造新增卡。</p><pre class="expansion-tree">'+esc(lines.join('\n'))+'</pre><p class="muted"><a href="https://github.com/SamFirefly096/astral-duel/blob/main/design/expansion-tree.md" target="_blank" rel="noreferrer">查看完整卡名树（含 587 张卡名）</a></p></div>'
  dialog('版本树',body,'wide')
 }
 const starFilters={kind:'',version:'',group:'',path:'',trait:'',element:'',rank:'',q:''}
