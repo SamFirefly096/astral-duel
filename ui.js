@@ -1092,6 +1092,7 @@ function openEditor(id,scroll=0){
  const identity=creating?'<div class="numbers"><label>卡名<input data-key="name" maxlength="60" value="'+esc(d.name)+'"></label><label>版本<input data-key="version" maxlength="24" value="'+esc(d.version)+'"></label>'+
   [['path','命途',[...paths,'中立']],['type','类型',['随从','法术','祝福','衍生物']],['rarity','稀有度',['普通','稀有','史诗','传说']]].map(([k,title,ls])=>'<label>'+title+choose(k,Object.fromEntries(ls.map(v=>[v,k==='type'?types[v]:v])),d[k])+'</label>').join('')+'</div>':''
  const metaEdit='<div class="numbers">'+
+  (!creating?'<label>卡名 <input data-key="name" maxlength="60" value="'+esc(d.name)+'"></label>':'')+
   (!creating?'<label>命途 '+choose('path',Object.fromEntries([...paths,'中立'].map(v=>[v,v])),d.path)+'</label>':'')+
   (!creating?secondarySelect(d):'')+
   (!creating?'<label>稀有度 '+choose('rarity',Object.fromEntries(['普通','稀有','史诗','传说'].map(v=>[v,v])),d.rarity)+'</label>':'')+
@@ -1104,7 +1105,7 @@ function openEditor(id,scroll=0){
   '<div class="related-chips">'+(manualRelated.length?manualRelated.map(key=>btn('unlinkRelated:'+key,esc(relatedTargetName(key))+' ×','plain')).join(''):'<span class="muted">暂未手动关联</span>')+'</div>'+
   (relatedPickList.length?'<div class="related-pick"><select id="relatedPick">'+relatedPickList.map(x=>'<option value="'+esc(x.key)+'">'+esc(x.label)+'</option>').join('')+'</select>'+btn('linkRelated','添加关联','plain')+'</div>':'<p class="muted">没有还可手动关联的卡牌。</p>')+
   '<p class="muted">召唤关系会自动互链；这里维护额外的手动关联，关联会在双方详情中互相显示。</p></div>'
- const body='<div class="editor-body"><div id="editorPreview"></div><div class="edit-form"><h3>'+esc(d.name)+'　<small>'+d.key+'</small></h3>'+
+ const body='<div class="editor-body"><div id="editorPreview"></div><div class="edit-form"><h3><span id="editorName">'+esc(d.name)+'</span>　<small>'+d.key+'</small></h3>'+
   '<p class="muted design-note">效果/AI 编辑已收起；本页只维护文字描述与卡牌标签，原有效果与对战引擎保留。</p>'+
   identity+metaEdit+'<div class="numbers">'+
   num('费用','cost',d.cost)+(d.type==='随从'||d.type==='衍生物'?num('攻击','atk',d.atk,30)+num('生命','hp',d.hp,30,1):'')+
@@ -1123,6 +1124,7 @@ function openEditor(id,scroll=0){
   if(!k)return
   const value=el.type==='number'?el.valueAsNumber:el.value
   if(k==='text'){d.text=value;d.manualText=true;showDraft();return}
+  if(k==='name'){const el=$('#editorName');if(el)el.textContent=value}
   if(k==='secondary'){if(value&&d.path!=='中立'&&value!==d.path)d.paths=[d.path,value];else delete d.paths;showDraft();return}
   if(k==='path'){const old=d.paths&&d.paths[1];d.path=value;if(value==='中立'||!old||old===value)delete d.paths;else d.paths=[value,old];openEditor(null,form.scrollTop);return}
   if(k==='type'){

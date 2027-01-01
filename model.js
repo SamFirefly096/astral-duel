@@ -329,12 +329,13 @@
     related.add(key)
    }
   }
+  if(!c.name.trim()||c.name.length>60)fail('请填写卡牌名称（不超过60字）')
   if(c.id>=10001){
    if(c.id>99999||c.key!=='custom-'+c.id||c.native||!TYPES.includes(c.type))fail('自制牌编号或类型不合法')
-   if(!c.name.trim()||c.name.length>60||!c.version?.trim()||c.version.length>24)fail('请填写名称和版本')
+   if(!c.version?.trim()||c.version.length>24)fail('请填写版本')
    if(!['普通','稀有','史诗','传说'].includes(c.rarity))fail('稀有度不合法')
   }
-  if(base&&['id','key','type','name'].some(k=>c[k]!==base[k]))fail('卡牌身份与版本不匹配')
+  if(base&&['id','key','type'].some(k=>c[k]!==base[k]))fail('卡牌身份与版本不匹配')
   if(!c.params||Array.isArray(c.params)||typeof c.params!=='object')fail('缺少参数')
   if(base&&Object.keys(base.params).sort().join()!==Object.keys(c.params).sort().join())fail('参数名不匹配')
   int(c.cost,0,10,'费用')
