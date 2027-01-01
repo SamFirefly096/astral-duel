@@ -29,7 +29,7 @@
   actions[key]='赋予己方英雄被动「'+triggers[when]+'：'+actions[action]+'」'
  }
  const clone=x=>JSON.parse(JSON.stringify(x))
- const keywordList=['嘲讽','突进','冲锋','屏障','隐匿','汲取','致命','反击','锁敌','燃魂','猎杀','虫群','加冕']
+ const keywordList=[...new Set([...Object.keys(DB.keywords),...Object.keys(DB.legacyKeywords||{})])]
  const randomModes={random:'character',randomMinion:'any',randomAlly:'allies',randomAllyMinion:'ally',randomEnemy:'foe',randomEnemyMinion:'enemy'}
  const targetList=['','foe','enemy','ally','allies','any','hurt','broken','attack','character','ownHero','enemyHero',...Object.keys(randomModes)]
  const minionOnly=['iceT','freezeT','attackUp','healthUp','buffT','weakenT','rallySurvivor']
@@ -368,7 +368,7 @@
   }
   if(c.effects.some(r=>r.action==='iceT'&&(['ownHero','enemyHero'].includes(r.target)||needsAim(r)&&['ownHero','enemyHero'].includes(c.target))))fail('冰冻只能选择随从')
   if(!c.native&&!c.effects.length&&!c.aeonSkills&&!c.manualText)fail('替换原效果时请先添加一条效果')
-  if(c.kw&&keywords(c.kw).some(k=>!Object.hasOwn(DB.keywords,k)))fail('未知关键词，请用分号分隔')
+  if(c.kw&&keywords(c.kw).some(k=>!Object.hasOwn(DB.keywords,k)&&!Object.hasOwn(DB.legacyKeywords||{},k)))fail('未知关键词，请用分号分隔')
   return c
  }
  function validate(list,base){

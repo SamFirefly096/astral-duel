@@ -100,7 +100,7 @@ small{font-size:max(10px,1.75rem)}
 
 /* Common panels and the collection */
 .veil{position:absolute;inset:0;display:grid;place-items:center;background:#020818ae;backdrop-filter:blur(.6rem);pointer-events:auto}
-.window{position:relative;display:flex;flex-direction:column;gap:2.8rem;width:min(73rem,86vw);max-height:93%;padding:4.6rem 5rem;background:radial-gradient(ellipse at top,#253858cc,transparent 65%),linear-gradient(150deg,#0c1c36f7,#071126fa);border:1px solid #efcf92;box-shadow:0 1rem 7rem #000a,inset 0 0 0 .55rem #0e1828,inset 0 0 0 .65rem #c29956a1;border-radius:1.55rem;text-align:center;animation:panel .15s ease-out}
+.window{position:relative;display:flex;flex-direction:column;gap:2.8rem;width:min(73rem,86vw);max-height:93%;padding:4.6rem 5rem;background:radial-gradient(ellipse at top,#253858cc,transparent 65%),linear-gradient(150deg,#0c1c36f7,#071126fa);border:1px solid #efcf92;box-shadow:0 1rem 7rem #000a,inset 0 0 0 .55rem #0e1828,inset 0 0 0 .65rem #c29956a1;border-radius:1.55rem;text-align:center;overflow:hidden;animation:panel .15s ease-out}
 @keyframes panel{from{opacity:.4;scale:.98}}
 .window.wide{width:min(108rem,90vw)}
 .window>.icon{position:absolute;top:1.8rem;right:1.8rem;width:max(27px,4.6rem);z-index:2}
@@ -110,6 +110,9 @@ small{font-size:max(10px,1.75rem)}
 .article p,.info p{margin:1.4rem 0;white-space:pre-line}
 .article h3,.info small{color:var(--gold)}
 .article h3{margin-top:2rem}
+.article .rules-table{margin:1.2rem 0;border-collapse:collapse;width:100%;font-size:.95em}
+.article .rules-table th,.article .rules-table td{border:1px solid #a5b7dd40;padding:.45rem 1rem;text-align:center}
+.article .rules-table th{color:var(--gold);background:#6f8db214}
 .muted,.definitions{color:#b1c1da;font-size:max(11px,1.91rem)}
 .settings,.list{display:flex;flex-direction:column;gap:1.3rem}
 .settings{gap:1.8rem}

@@ -23,6 +23,24 @@ const all=[...decks.map(Rail.playableDeck),...paths.map(path=>{
 const newCards=pool.filter(c=>c.key.startsWith('hsr-'))
 assert(newCards.length>0,'需要星穹铁道新卡')
 assert(newCards.every(c=>c.native===false&&c.version&&c.lore&&c.source==='星铁 '+c.version))
+// Keyword table: new official entries, legacy compatibility, and toughness rules data.
+{
+ const official=['嘲讽','冲锋','突进','锁敌','屏障','隐匿','汲取','致命','反击','加冕','登场','谢幕','推演','宇宙','冻结','护盾','感电','灼烧','风化','爆能强化','追击','再动','扩散','净化','击破','超击破','逆击破']
+ assert.deepEqual(Object.keys(DB.keywords),official,'规则关键词表应只保留指定 27 个词条')
+ assert.equal(DB.keywords['锁敌'],'只能攻击敌方英雄，无视嘲讽。')
+ for(const k of ['长生','过愈','侵蚀','禁锢','再生','惊喜','虫群','忆灵','燃魂','猎杀','冰冻','燃烧'])assert(!Object.hasOwn(DB.keywords,k)&&Object.hasOwn(DB.legacyKeywords,k),'旧词应只留在兼容表：'+k)
+ assert.equal(DB.keywordTitles['追击'],'追击X')
+ assert.equal(DB.keywordTitles['净化'],'净化X')
+ assert.equal(DB.toughness.values.hero,3)
+ assert.equal(DB.toughness.values.cap,5)
+ assert.equal(DB.toughness.values.breakStacks,3)
+ assert.equal(DB.toughness.sections.length,9)
+ const base=cards[121]
+ assert.doesNotThrow(()=>Forge.validateCard({...base,kw:'追击'}))
+ assert.doesNotThrow(()=>Forge.validateCard({...base,kw:'燃魂'}))
+ assert.equal(Forge.render({...base,kw:'追击'}).kw,'追击')
+ assert.throws(()=>Forge.validateCard({...base,kw:'不存在的关键词'}),/未知关键词/)
+}
 
 // Classification and path editing for base cards; rules type remains identity-locked.
 assert.equal(Forge.kind({key:'hsr-e-1'}),'敌人')

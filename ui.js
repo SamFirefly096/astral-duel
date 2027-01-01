@@ -1,7 +1,8 @@
 'use strict';
 globalThis.DuelUI = function DuelUI(){
 const $=s=>document.querySelector(s), app=$('#app'),modal=$('#modal'),fx=$('#fx')
-const {cards:C,decks:defaults,powers,keywords}=DB
+const {cards:C,decks:defaults,powers,keywords,toughness}=DB
+const legacyKeywords=DB.legacyKeywords||{},keywordTitles=DB.keywordTitles||{}
 const {Duel,mode,pool,kw,validate,fillDeck,classCount,sortDeck,count,maxCopies,pick}=Rail
 const SERVER_API=window.__ASTRAL_DUEL_API__||'',SERVER_REV=window.__ASTRAL_DUEL_REV__||''
 const AI_API=window.__ASTRAL_DUEL_AI__||SERVER_API||'https://123.56.96.19:8080/astral-duel/api'
@@ -126,8 +127,27 @@ function history(){
  const wins=records.filter(r=>r.result===0).length
  dialog('对战记录','<p class="muted">最近 '+records.length+' 局　·　胜利 '+wins+' 局</p><div class="list">'+(records.map(r=>'<div class="item"><b class="'+(r.result?'':'yellow')+'">'+['胜利','战败','平局'][r.result]+'</b><span>'+esc(r.d)+'　vs　'+esc(r.e)+'</span><small>'+r.round+' 回合</small></div>').join('')||'<p>还没有记录，开启你的第一局吧。</p>')+'</div>')
 }
+const keywordDefinition=k=>keywords[k]??legacyKeywords[k]??''
+const keywordTitle=k=>keywordTitles[k]||k
+function cardKeywords(d){
+ const list=[],seen=new Set()
+ const add=k=>{if(seen.has(k)||!keywordDefinition(k))return;seen.add(k);list.push(k)}
+ for(const k of Forge.keywords(d.kw||''))add(k)
+ if(d.extra)add('爆能强化')
+ if(!d.manualText)for(const k of ['冻结','冰冻','护盾','感电','灼烧','燃烧','风化','禁锢','侵蚀'])if((d.text||'').includes(k))add(k)
+ return list
+}
+function toughnessRulesHTML(){
+ if(!toughness||typeof toughness!=='object')return ''
+ const body=(Array.isArray(toughness.sections)?toughness.sections:[]).map(section=>{
+  if(!section)return ''
+  if(Array.isArray(section.table))return '<table class="rules-table">'+section.table.map((row,i)=>'<tr>'+row.map(cell=>'<'+(i?'td':'th')+'>'+esc(cell)+'</'+(i?'td':'th')+'>').join('')+'</tr>').join('')+'</table>'
+  return '<p>'+esc(section.text||'')+'</p>'
+ }).join('')
+ return (toughness.title?'<h3>'+esc(toughness.title)+'</h3>':'')+body
+}
 function help(){
- dialog('对战规则','<div class="article"><h3>赢得对决</h3><p>双方英雄各有 30 点生命。先将对方英雄生命降至 0 即可获胜。先手抓 3 张，后手抓 4 张并在换牌后获得「后手补给」。每回合抽 1 张，战技点上限增加 1 并回满，最多 10 点。空牌库继续抽牌会受到从 1 递增的疲劳伤害。</p><h3>出牌与攻击</h3><p>点手牌查看完整效果并打出，也可以直接将牌拖上场。点亮边随从，再点高亮目标攻击。普通随从登场时不能攻击，双方随从交战会同时对彼此造成伤害。点击英雄查看回响，点回响按钮发动。长按随从查看详情。</p><p>手牌上限 10 张，每方的随从与祝福共用 7 个位置，祝福占用场地；特殊场地效果不占场地，每方限一个，不可摧毁，可由己方新特殊场地效果替换。祝福可放多个。英雄左侧的被动技能不占位置，每方限一个，新被动替换旧被动。光锥归为法术。对同一随从施放的增益可以叠加，离场时移除。没有有效目标仍可打出随从，跳过需要目标的登场效果。</p><h3>卡组与命途</h3><p>经典模式需要 15 张职业牌与 15 张中立牌。自由模式保留单命途与 30 张限制，允许自选比例。同名最多 2 张，传说限 1 张。各命途仅通过回响提供技能。</p><h3>关键词</h3>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+k+'</b>　'+esc(v)+'</p>').join('')+'</div>','wide')
+ dialog('对战规则','<div class="article"><h3>赢得对决</h3><p>双方英雄各有 30 点生命和 3 点韧性。先将对方英雄生命降至 0 即可获胜。先手抓 3 张，后手抓 4 张并在换牌后获得「后手补给」。每回合抽 1 张，战技点上限增加 1 并回满，最多 10 点。空牌库继续抽牌会受到从 1 递增的疲劳伤害。</p><h3>出牌与攻击</h3><p>点手牌查看完整效果并打出，也可以直接将牌拖上场。点亮边随从，再点高亮目标攻击。普通随从登场时不能攻击，双方随从交战会同时对彼此造成伤害。点击英雄查看回响，点回响按钮发动。长按随从查看详情。</p><p>手牌上限 10 张，每方的随从与祝福共用 7 个位置，祝福占用场地；特殊场地效果不占场地，每方限一个，不可摧毁，可由己方新特殊场地效果替换。祝福可放多个。英雄左侧的被动技能不占位置，每方限一个，新被动替换旧被动。光锥归为法术。对同一随从施放的增益可以叠加，离场时移除。没有有效目标仍可打出随从，跳过需要目标的登场效果。</p>'+toughnessRulesHTML()+'<h3>卡组与命途</h3><p>经典模式需要 15 张职业牌与 15 张中立牌。自由模式保留单命途与 30 张限制，允许自选比例。同名最多 2 张，传说限 1 张。各命途仅通过回响提供技能。</p><h3>关键词</h3>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+esc(keywordTitle(k))+'</b>　'+esc(v)+'</p>').join('')+'</div>','wide')
 }
 
 
@@ -1420,10 +1440,10 @@ function card(id,cost=C[id].cost,d=C[id]){
 function detail(id,actions='',more='',cost,back=false,related=false){
  const d=C[id]
  const allActions=(back?btn('relatedBack',ic('back')+'返回','plain'):'')+actions
- const keys=d.manualText?[]:Object.keys(keywords).filter(k=>d.kw?.includes(k)||['冰冻','感电','风化'].includes(k)&&d.text.includes(k))
+ const keys=cardKeywords(d)
  const meta=[d.expansion,d.paths?.length>1?d.paths.join(' / '):d.path,types[d.type]+'牌',d.rarity,d.version?'星铁 '+d.version:'',d.set,d.traits?'特性 '+d.traits:''].filter(Boolean).join('　·　')
  const lore=d.lore?'<details class="lore"><summary>星穹铁道原技能</summary><p>'+esc(d.lore).replaceAll('\n','<br>')+'</p></details>':''
- dialog('', '<div class="detail"><div class="large-card">'+card(id,cost)+'</div><div class="info"><h2>'+d.name+'</h2><small>'+meta+'</small><p>'+esc(d.text).replaceAll('\n','<br>')+'</p>'+(!d.manualText?(d.aeonSkills||[]).map(s=>'<p><b class="yellow">'+esc(s.name)+'</b>　'+Forge.aeonText(s)+'</p>').join(''):'')+(related?relatedHTML(id):'')+lore+(!d.manualText&&d.extra?'<p class="yellow">爆能强化（+'+d.extra+'）　'+esc(d.boost)+'</p>':'')+more+(keys.length?'<div class="definitions">'+keys.map(k=>'<p><b>'+k+'</b>　'+keywords[k]+'</p>').join('')+'</div>':'')+'</div></div>'+(allActions?'<div class="actions">'+allActions+'</div>':''),'wide inspect')
+ dialog('', '<div class="detail"><div class="large-card">'+card(id,cost)+'</div><div class="info"><h2>'+d.name+'</h2><small>'+meta+'</small><p>'+esc(d.text).replaceAll('\n','<br>')+'</p>'+(!d.manualText?(d.aeonSkills||[]).map(s=>'<p><b class="yellow">'+esc(s.name)+'</b>　'+Forge.aeonText(s)+'</p>').join(''):'')+(related?relatedHTML(id):'')+lore+(!d.manualText&&d.extra?'<p class="yellow">爆能强化（+'+d.extra+'）　'+esc(d.boost)+'</p>':'')+more+(keys.length?'<div class="definitions">'+keys.map(k=>'<p><b>'+esc(keywordTitle(k))+'</b>　'+esc(keywordDefinition(k))+'</p>').join('')+'</div>':'')+'</div></div>'+(allActions?'<div class="actions">'+allActions+'</div>':''),'wide inspect')
 }
 function manage(){
  const row=(d,i)=>'<div class="item">'+art(portrait(d))+'<b>'+esc(pathLabel(d))+'</b><span>'+ (d.free?'自由':'经典')+'</span>'+btn('edit:'+i,ic('edit')+(i<4?'复制编辑':'编辑'),'plain')+(i<4?'':icon('delete:'+i,'close','删除卡组'))+'</div>'
