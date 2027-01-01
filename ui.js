@@ -840,9 +840,10 @@ function pathRarityTarget(plan,path,rarity){
  return arr?arr[i]:0
 }
 function rarityOptionsHTML(selected,f){
+ const scope=f.expansion?(f.path?(f.path==='中立'?'本包中立':'本包命途'):'本包'):(f.path?(f.path==='中立'?'六包中立':'六包命途'):'六包')
  return '<option value="">稀有度</option>'+EXPANSION_RARITIES.map(([rarity])=>{
   const target=targetForFilters({...f,rarity})
-  return '<option value="'+rarity+'"'+(selected===rarity?' selected':'')+'>'+rarity+'（目标'+target+'）</option>'
+  return '<option value="'+rarity+'"'+(selected===rarity?' selected':'')+'>'+rarity+'（'+scope+'目标'+target+'）</option>'
  }).join('')
 }
 function targetForFilters(f){
