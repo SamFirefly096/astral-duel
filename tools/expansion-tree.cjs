@@ -2,17 +2,37 @@
 // Generate design/expansion-tree.md from cards.json and the six-pack target plan.
 const fs=require('fs');
 const path=require('path');
+const assert=require('node:assert/strict');
 const cards=JSON.parse(fs.readFileSync(path.join(__dirname,'..','cards.json'),'utf8'));
 const RARITIES=['普通','稀有','史诗','传说'];
 const TARGET_RARITIES=[49,36,27,23];
 const PLAN=[
- {name:'黑塔空间站',paths:[['毁灭',13],['巡猎',13],['智识',13],['同谐',13],['存护',13],['丰饶',13],['虚无',12]],neutral:45},
- {name:'雅利洛-VI号',paths:[['毁灭',13],['巡猎',13],['智识',13],['同谐',13],['存护',12],['丰饶',13],['虚无',13]],neutral:45},
- {name:'仙舟罗浮',paths:[['毁灭',13],['巡猎',13],['智识',13],['同谐',13],['存护',13],['丰饶',12],['虚无',13]],neutral:45},
- {name:'匹诺康尼',paths:[['毁灭',13],['巡猎',13],['智识',13],['同谐',12],['存护',13],['丰饶',13],['虚无',13]],neutral:45},
- {name:'翁法洛斯',paths:[['毁灭',11],['巡猎',11],['智识',11],['同谐',12],['存护',12],['丰饶',11],['虚无',11],['记忆',11]],neutral:45},
- {name:'二相乐园',paths:[['毁灭',10],['巡猎',10],['智识',10],['同谐',10],['存护',10],['丰饶',10],['虚无',10],['记忆',10],['欢愉',10]],neutral:45}
+ {name:'黑塔空间站',paths:[['毁灭',13],['巡猎',13],['智识',13],['同谐',13],['存护',13],['丰饶',13],['虚无',12]],neutral:45,neutralRarity:[22,9,9,5],
+  rarity:{毁灭:[4,4,3,2],巡猎:[4,4,2,3],智识:[4,4,3,2],同谐:[4,4,2,3],存护:[4,4,3,2],丰饶:[4,4,2,3],虚无:[3,3,3,3]}},
+ {name:'雅利洛-VI号',paths:[['毁灭',13],['巡猎',13],['智识',13],['同谐',13],['存护',12],['丰饶',13],['虚无',13]],neutral:45,neutralRarity:[22,9,9,5],
+  rarity:{毁灭:[4,4,3,2],巡猎:[4,4,3,2],智识:[4,4,2,3],同谐:[4,4,2,3],存护:[3,3,3,3],丰饶:[4,4,3,2],虚无:[4,4,2,3]}},
+ {name:'仙舟罗浮',paths:[['毁灭',13],['巡猎',13],['智识',13],['同谐',13],['存护',13],['丰饶',12],['虚无',13]],neutral:45,neutralRarity:[22,9,9,5],
+  rarity:{毁灭:[4,4,3,2],巡猎:[4,4,2,3],智识:[4,4,3,2],同谐:[4,4,2,3],存护:[4,4,3,2],丰饶:[3,3,3,3],虚无:[4,4,2,3]}},
+ {name:'匹诺康尼',paths:[['毁灭',13],['巡猎',13],['智识',13],['同谐',12],['存护',13],['丰饶',13],['虚无',13]],neutral:45,neutralRarity:[22,9,9,5],
+  rarity:{毁灭:[4,4,3,2],巡猎:[4,4,2,3],智识:[4,4,3,2],同谐:[3,3,3,3],存护:[4,4,2,3],丰饶:[4,4,3,2],虚无:[4,4,2,3]}},
+ {name:'翁法洛斯',paths:[['毁灭',11],['巡猎',11],['智识',11],['同谐',12],['存护',12],['丰饶',11],['虚无',11],['记忆',11]],neutral:45,neutralRarity:[22,9,9,5],
+  rarity:{毁灭:[4,3,2,2],巡猎:[3,4,2,2],智识:[4,3,2,2],同谐:[4,3,3,2],存护:[3,4,2,3],丰饶:[3,4,2,2],虚无:[3,3,3,2],记忆:[3,3,2,3]}},
+ {name:'二相乐园',paths:[['毁灭',10],['巡猎',10],['智识',10],['同谐',10],['存护',10],['丰饶',10],['虚无',10],['记忆',10],['欢愉',10]],neutral:45,neutralRarity:[22,9,9,5],
+  rarity:{毁灭:[3,3,2,2],巡猎:[3,3,2,2],智识:[3,3,2,2],同谐:[3,3,2,2],存护:[3,3,2,2],丰饶:[3,3,2,2],虚无:[3,3,2,2],记忆:[3,3,2,2],欢愉:[3,3,2,2]}}
 ];
+for(const p of PLAN){
+ const totals=[0,0,0,0]
+ for(const [path,count] of p.paths){
+  const arr=p.rarity[path]
+  assert(Array.isArray(arr),p.name+'/'+path+' 缺少稀有度目标')
+  assert.equal(arr.reduce((n,x)=>n+x,0),count,p.name+'/'+path+' 稀有度目标与命途目标不一致')
+  for(let i=0;i<4;i++)totals[i]+=arr[i]
+ }
+ assert.deepEqual(totals,[27,27,18,18],p.name+' 职业稀有度目标合计错误')
+ for(let i=0;i<4;i++)totals[i]+=p.neutralRarity[i]
+ assert.deepEqual(totals,[49,36,27,23],p.name+' 扩展稀有度目标合计错误')
+ assert.equal(p.neutralRarity.reduce((n,x)=>n+x,0),45,p.name+' 中立目标错误')
+}
 const byExpansion={};
 for(const c of cards){
  const e=c.expansion||'未分类';
@@ -29,6 +49,8 @@ out.push('');
 out.push('当前卡牌总数：**'+cards.length+'**；职业命途牌 '+cards.filter(c=>c.path!=='中立').length+' 张，中立 '+cards.filter(c=>c.path==='中立').length+' 张。');
 out.push('');
 out.push('目标合计：职业 540、中立 270、总 810；目标稀有度 294 普通 / 216 稀有 / 162 史诗 / 138 传说。当前稀有度：'+RARITIES.map(r=>r+' '+cards.filter(c=>c.rarity===r).length).join(' / ')+'。');
+out.push('');
+out.push('命途内稀有度目标：职业命途每包合计 27 普通 / 27 稀有 / 18 史诗 / 18 传说，中立 22 普通 / 9 稀有 / 9 史诗 / 5 传说；各命途的完整目标见下方每个命途标题。');
 out.push('');
 out.push('目标树尚需补 223 张命途牌，并做 32 张中立转职与稀有度重排；下表只做当前分类，不包含尚未编写的新卡。分类口径：1.0/1.1 标准光锥暂归黑塔空间站；1.0/1.1 角色与敌人按派系/地区归入黑塔、雅利洛或仙舟；1.2–1.6 与 2.4–2.7 归仙舟罗浮；2.0–2.3 归匹诺康尼；3.x 归翁法洛斯；4.x 归二相乐园；9 张无版本毁灭试作归黑塔空间站。');
 out.push('');
@@ -48,7 +70,8 @@ for(const p of PLAN){
  for(const path of [...paths,...extraPaths]){
   const list=cur.filter(c=>c.path===path);
   const target=path==='中立'?p.neutral:(targetPaths.get(path)||0);
-  out.push('### '+path+'（目标 '+target+' / 当前 '+list.length+'）');
+  const targetRarity=path==='中立'?p.neutralRarity:(p.rarity[path]||[0,0,0,0]);
+  out.push('### '+path+'（目标 '+target+' / 当前 '+list.length+'；目标稀有度 '+RARITIES.map((r,i)=>r+' '+targetRarity[i]).join(' / ')+'）');
   out.push('');
   for(const rarity of RARITIES){
    const items=list.filter(c=>c.rarity===rarity).sort((a,b)=>a.name.localeCompare(b.name,'zh',{numeric:true}));
