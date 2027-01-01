@@ -441,3 +441,13 @@ aside{width:max(29vw,226px);padding:2rem;display:flex;flex-direction:column;back
 .aeon-grid b{overflow-wrap:anywhere}
 .expansion-tree{white-space:pre-wrap;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#d7e2f2;padding:0 1rem 2rem;margin:0}
 .design-note{border-left:2px solid var(--gold);padding-left:1rem}
+.tree-view{font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#d7e2f2;padding:0 1rem 1rem}
+.tree-group{margin:0 0 1.2rem}
+.tree-line{display:flex;align-items:stretch;min-height:1.6em}
+.tree-link{display:flex;width:100%;justify-content:flex-start;align-items:baseline;gap:1rem;text-align:left;padding:.12rem .45rem;border-radius:.35rem;font:inherit;line-height:1.6;color:inherit}
+.tree-link:hover{background:#ffffff10;color:#ffe6a8}
+.tree-expand .tree-label{font-weight:700;color:var(--gold)}
+.tree-label{white-space:pre;flex:none}
+.tree-meta{color:#b1c1da;white-space:normal}
+.tree-info{padding:.1rem .45rem;color:#b1c1da;white-space:pre-wrap}
+.tree-summary{margin:1rem 1rem !important;color:#d7e2f2;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap}

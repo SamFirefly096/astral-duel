@@ -317,27 +317,30 @@ function expansionTreeDialog(){
   target.total+=135; target.class+=90; target.neutral+=p.neutral
   for(const [r,n] of EXPANSION_RARITIES)targetR[r]=(targetR[r]||0)+n
  }
- const lines=[]
- lines.push('命途对决 · 六扩展目标树（现有 '+now.total+' / 目标 '+target.total+'，待补 '+(target.total-now.total)+'）')
- lines.push('炉石模板：49普通 / 36精良 / 27稀有 / 23传说；命途随版本开放 7→8→9')
- lines.push('')
- for(const plan of EXPANSION_PLAN){
+ const node=(action,label,meta,cls='')=>'<button type="button" data-a="'+action+'" class="tree-link '+cls+'"><span class="tree-label">'+esc(label)+'</span><span class="tree-meta">'+esc(meta)+'</span></button>'
+ const gap=(tn,cn)=>tn-cn>=0?'待补 '+(tn-cn):'超出 '+(cn-tn)
+ const blocks=[]
+ for(let ei=0;ei<EXPANSION_PLAN.length;ei++){
+  const plan=EXPANSION_PLAN[ei]
   const cur=current[plan.name]||{total:0,class:0,neutral:0,paths:{},rarity:{}}
-  lines.push('├─ '+plan.name+'　目标 135 ｜ 现有 '+cur.total+' ｜ 待补 '+(135-cur.total))
-  lines.push('│  职业：目标 90 ｜ 现有 '+cur.class+' ｜ 中立：目标 45 ｜ 现有 '+cur.neutral)
-  for(const [path,tn] of plan.paths){
+  blocks.push('<div class="tree-group">')
+  blocks.push('<div class="tree-line">'+node('treeJump:'+ei+':-1','├─ '+plan.name,'目标 135 ｜ 现有 '+cur.total+' ｜ '+gap(135,cur.total),'tree-expand')+'</div>')
+  blocks.push('<div class="tree-line tree-info"><span>│  职业：目标 90 ｜ 现有 '+cur.class+' ｜ 中立：目标 45 ｜ 现有 '+cur.neutral+'</span></div>')
+  plan.paths.forEach(([path,tn],pi)=>{
    const cn=cur.paths[path]||0
-   lines.push('│  ├─ '+path+'：目标 '+tn+' ｜ 现有 '+cn+' ｜ '+(tn-cn>=0?'待补 '+(tn-cn):'超出 '+(cn-tn)))
-  }
+   blocks.push('<div class="tree-line">'+node('treeJump:'+ei+':'+pi,'│  ├─ '+path,'目标 '+tn+' ｜ 现有 '+cn+' ｜ '+gap(tn,cn),'tree-path')+'</div>')
+  })
   const cnNeutral=cur.paths['中立']||0
-  lines.push('│  ├─ 中立：目标 '+plan.neutral+' ｜ 现有 '+cnNeutral+' ｜ '+(plan.neutral-cnNeutral>=0?'待补 '+(plan.neutral-cnNeutral):'超出 '+(cnNeutral-plan.neutral)))
-  lines.push('│  └─ 稀有度：目标 49/36/27/23 ｜ 现有 '+EXPANSION_RARITIES.map(([r])=>cur.rarity[r]||0).join('/'))
-  lines.push('')
+  blocks.push('<div class="tree-line">'+node('treeJump:'+ei+':-2','│  ├─ 中立','目标 '+plan.neutral+' ｜ 现有 '+cnNeutral+' ｜ '+gap(plan.neutral,cnNeutral),'tree-neutral')+'</div>')
+  blocks.push('<div class="tree-line tree-info"><span>│  └─ 稀有度：目标 49/36/27/23 ｜ 现有 '+EXPANSION_RARITIES.map(([r])=>cur.rarity[r]||0).join('/')+'</span></div>')
+  blocks.push('</div>')
  }
- lines.push('合计：职业 现有 '+now.class+' → 目标 '+target.class+'；中立 现有 '+now.neutral+' → 目标 '+target.neutral+'；总卡 '+now.total+' → '+target.total)
- lines.push('稀有度：现有 '+EXPANSION_RARITIES.map(([r])=>nowR[r]||0).join(' / ')+' → 目标 '+EXPANSION_RARITIES.map(([r])=>targetR[r]).join(' / '))
- lines.push('说明：现有 1.0/1.1 标准光锥统一归入初始「黑塔空间站」；1.0/1.1 角色与敌人按派系/地区归入贝洛伯格、仙舟或黑塔；其余按版本/剧情归入。目标树尚需补 223 张命途牌，并做 32 张中立转职与稀有度重排。')
- const body='<div class="article"><p class="muted">目标树按 6×135、全部保留、7→8→9、炉石稀有度模板生成；当前数据只做分类，不自动编造新增卡。</p><pre class="expansion-tree">'+esc(lines.join('\n'))+'</pre><p class="muted"><a href="https://github.com/SamFirefly096/astral-duel/blob/main/design/expansion-tree.md" target="_blank" rel="noreferrer">查看完整卡名树（含 587 张卡名）</a></p></div>'
+ const summary='现有 '+now.total+' / 目标 '+target.total+'，待补 '+(target.total-now.total)+'；职业 '+now.class+' → '+target.class+'，中立 '+now.neutral+' → '+target.neutral+'；稀有度 '+EXPANSION_RARITIES.map(([r])=>nowR[r]||0).join('/')+' → '+EXPANSION_RARITIES.map(([r])=>targetR[r]).join('/')
+ const body='<div class="article"><p class="muted">目标树按 6×135、全部保留、7→8→9、炉石 49/36/27/23 稀有度模板生成；当前数据只做分类，不自动编造新增卡。</p>'+
+  '<p class="muted">点击扩展、命途或中立行跳转到图鉴并自动筛选；筛选后的标题会显示目标数量。</p>'+
+  '<p class="tree-summary">'+esc(summary)+'</p><div class="tree-view">'+blocks.join('')+'</div>'+
+  '<p class="muted">说明：现有 1.0/1.1 标准光锥统一归入初始「黑塔空间站」；1.0/1.1 角色与敌人按派系/地区归入贝洛伯格、仙舟或黑塔；其余按版本/剧情归入。目标树尚需补 223 张命途牌，并做 32 张中立转职与稀有度重排。</p>'+
+  '<p class="muted"><a href="https://github.com/SamFirefly096/astral-duel/blob/main/design/expansion-tree.md" target="_blank" rel="noreferrer">查看完整卡名树（含 587 张卡名）</a></p></div>'
  dialog('版本树',body,'wide')
 }
 const starFilters={kind:'',version:'',group:'',path:'',trait:'',element:'',rank:'',q:''}
@@ -809,10 +812,26 @@ function manage(){
 function newDeck(){
  dialog('选择命途','<p class="muted">职业牌足够的命途可组经典卡组，全部命途可自由构筑。</p><div class="paths">'+paths.map(p=>btn('build:'+p,art(faces[p])+'<b>'+p+'</b>')).join('')+'</div>','wide')
 }
-function library(d=null,idx=-1){
+function targetForFilters(f){
+ const findPath=plan=>plan.paths.find(([k])=>k===f.path)
+ if(f.expansion){
+  const plan=EXPANSION_PLAN.find(p=>p.name===f.expansion)
+  if(!plan)return null
+  if(f.path)return f.path==='中立'?plan.neutral:((findPath(plan)||[])[1]??0)
+  if(f.rarity){const row=EXPANSION_RARITIES.find(([k])=>k===f.rarity);return row?row[1]:0}
+  return 135
+ }
+ if(f.path){
+  return EXPANSION_PLAN.reduce((n,plan)=>n+(f.path==='中立'?plan.neutral:((findPath(plan)||[])[1]??0)),0)
+ }
+ if(f.rarity){const row=EXPANSION_RARITIES.find(([k])=>k===f.rarity);return row?row[1]*EXPANSION_PLAN.length:0}
+ return null
+}
+function library(d=null,idx=-1,preset=null){
  screen='library';modal.innerHTML='';app.className='library'
  edit=d?{...d,cards:[...d.cards],idx}:null;filters={q:'',kind:'',path:'',type:'',cost:'',rarity:'',trait:'',expansion:''}
- const dropdown=(key,title,ls)=>'<select aria-label="'+title+'" data-f="'+key+'"><option value="">'+title+'</option>'+ls.map(v=>'<option>'+v+'</option>').join('')+'</select>'
+ if(preset)for(const k of ['q','kind','path','type','cost','rarity','trait','expansion'])if(preset[k]!=null)filters[k]=preset[k]
+ const dropdown=(key,title,ls)=>'<select aria-label="'+title+'" data-f="'+key+'"><option value="">'+title+'</option>'+ls.map(v=>'<option'+(filters[key]===v?' selected':'')+'>'+v+'</option>').join('')+'</select>'
  const versions=[...new Set(pool.map(c=>c.version).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))
  app.innerHTML='<header>'+icon('back','back','返回大厅')+(edit?'<h2>构筑卡组</h2>':btn('stars','星穹数据库','plain db-button')+btn('expansionTree','版本树','plain db-button')+btn('newCard','＋新卡','plain db-button'))+(edit?'':btn('data',ic('deck')+'牌库','plain db-button')+btn('draftBox',draftBadgeText(),'plain db-button','id="draftButton"'))+'<span id="amount"></span><div class="filters"><input id="search" placeholder="搜索卡名 / 特性 / 关键词" maxlength="30" type="search">'+dropdown('version','版本',versions)+dropdown('expansion','扩展',Forge.expansions)+dropdown('path','命途',edit?[edit.path,'中立']:[...paths,'中立'])+dropdown('kind','分类',cardKinds)+dropdown('trait','特性',allTraits())+dropdown('type','类型',Object.values(types))+dropdown('cost','费用',['0','1','2','3','4','5','6+'])+dropdown('rarity','稀有度',['普通','精良','稀有','传说'])+'</div></header><div class="shelves"><div id="grid"></div>'+(edit?'<aside><div class="edit-top"><input id="deckName" value="'+esc(edit.name)+'" placeholder="输入卡组名" maxlength="12">'+btn('format',edit.free?'自由':'经典','plain','id="format"')+'</div><div id="summary"></div><div id="deckList"></div><div class="edit-bottom">'+btn('clear','清空','plain')+btn('fill','补齐','plain')+gold('save','保存')+'</div></aside>':'')+'</div>'
  $('#search').oninput=e=>{filters.q=e.target.value.trim().toLowerCase();refresh(true)}
@@ -828,7 +847,8 @@ function refresh(reset=false){
   traitSelect.innerHTML='<option value="">特性</option>'+list.map(t=>'<option value="'+esc(t)+'"'+(filters.trait===t?' selected':'')+'>'+esc(t)+'</option>').join('')
  }
  const matches=pool.filter(c=>(!edit||(Forge.kind(c)!=='衍生物'&&[edit.path,'中立'].includes(c.path)))&&(!filters.kind||Forge.kind(c)===filters.kind)&&(!filters.version||c.version===filters.version)&&(!filters.expansion||c.expansion===filters.expansion)&&(!filters.path||c.path===filters.path)&&(!filters.trait||Forge.traits(c.traits).includes(filters.trait))&&(!filters.type||types[c.type]===filters.type)&&(!filters.cost||(filters.cost==='6+'?c.cost>=6:c.cost===+filters.cost))&&(!filters.rarity||filters.rarity===c.rarity)&&[c.name,c.kw,c.traits,c.text,c.group,c.tags,c.set,c.source,c.version,c.expansion,c.lore,Forge.kind(c)].join(' ').toLowerCase().includes(filters.q))
- $('#amount').textContent=matches.length+' 张'
+ const target=targetForFilters(filters)
+ $('#amount').textContent=matches.length+' 张'+(target==null?'':' · 目标 '+target+' 张')
  const grid=$('#grid')
  grid.innerHTML=sortDeck(matches.map(c=>c.id)).map(id=>'<div class="tile">'+btn('view:'+id,card(id),'tile-face','aria-label="'+C[id].name+'"')+(edit?btn('add:'+id,ic('add')+count(edit.cards,id)+' / '+maxCopies(id),'insert',canAdd(id)?'disabled':''):'')+'</div>').join('')||'<p class="muted">没有符合条件的卡牌</p>'
  if(reset)grid.scrollTop=0
@@ -1140,6 +1160,14 @@ function act(v){
    break
   case 'aiParseEffects':aiParseEffects();break
   case 'expansionTree':expansionTreeDialog();break
+  case 'treeJump':{
+   const plan=EXPANSION_PLAN[i]
+   const preset={expansion:Forge.expansions[i]||''}
+   if(j>=0&&plan?.paths[j])preset.path=plan.paths[j][0]
+   else if(j===-2)preset.path='中立'
+   library(null,-1,preset)
+   break
+  }
   case 'draftBox':draftDialog();break
   case 'draftEdit':openEditor(i);break
   case 'revertDraft':revertDraft(i);break
