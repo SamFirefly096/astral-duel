@@ -40,7 +40,6 @@ RANK_STATS = {
     "普通": (2, 2, 2, "普通"), "模拟宇宙普通": (2, 2, 2, "普通"), "召唤物": (1, 1, 1, "普通"),
 }
 # 令使/星神级战力与已确认的特殊角色升为传说；流萤沿用传说。
-LEGENDARY_CHARACTERS = {"飞霄", "黄泉", "景元", "大黑塔", "爻光", "昔涟", "绯英", "星神★阿哈", "流萤"}
 DERIVATIVE_ENEMIES = {"反物质引擎（1.0）", "灾虐的右手（1.0）", "黎明的左手（1.0）", "反物质引擎（2.4）"}
 RANK_DAMAGE = {"周本BOSS": 5, "剧情BOSS": 4, "模拟宇宙首领": 4, "末日幻影首领": 4, "末日幻影周本": 5,
                "活动首领": 4, "强敌": 3, "模拟宇宙精英": 3, "普通": 2, "模拟宇宙普通": 2, "召唤物": 1}
@@ -585,7 +584,18 @@ def build_characters(conn, tokens):
         elif r["path"] in ("同谐", "丰饶", "存护"):
             base_atk, base_hp = max(1, base_atk - 1), base_hp + 1
         cost = 6 if rarity == 5 else 4
-        char_rarity = "传说" if name in LEGENDARY_CHARACTERS else ("史诗" if rarity == 5 else "稀有")
+        char_rarity = "传说" if rarity == 5 else "稀有"
+        skill_data = []
+        for label, slot in (("普攻", "basic"), ("战技", "skill"), ("终结技", "ultimate"),
+                            ("天赋", "talent"), ("秘技", "technique"), ("欢愉技", "elation")):
+            s = slots.get(slot)
+            if s and s.get("description") and s.get("type") != "固有行迹":
+                skill_data.append({"kind": label, "name": clean_name(s.get("name", "")),
+                                   "body": clean_text(s.get("description", ""))})
+        for t in traces[:3]:
+            if t.get("description"):
+                skill_data.append({"kind": "额外能力", "name": clean_name(t.get("name", "")),
+                                   "body": clean_text(t.get("description", ""))})
         c = base_fields(name, "随从", r["path"], char_rarity, cost, base_atk, base_hp,
                         r["camp"] or "无", "、".join([x for x in (r["element"], r["path"]) if x]))
         c.update({
@@ -594,6 +604,7 @@ def build_characters(conn, tokens):
             "key": "hsr-c-%s" % r["id"], "source": "星铁 " + r["version"], "version": r["version"],
             "element": r["element"], "target": target or "",
             "effects": (play_rows)[:6], "lore": character_lore(slots, traces, skills),
+            "skills": skill_data,
         })
         if not c["effects"]:
             c["effects"] = [{"when": "play", "action": "strike", "n": 1, "target": "chosen"}]
@@ -810,6 +821,19 @@ def main():
         legacy = [c for c in existing if c["id"] <= 106]
         final_cards = legacy + [c for c in cards if vkey(c["_version"]) <= vkey(args.through)]
         final_cards.sort(key=lambda c: c["id"])
+    # Preserve expansion assignment from the live card database for regenerated cards.
+    existing_by_key = {c["key"]: c for c in existing}
+    for c in final_cards:
+        ex = existing_by_key.get(c["key"])
+        if not ex:
+            continue
+        if not c.get("expansion") and ex.get("expansion"):
+            c["expansion"] = ex["expansion"]
+        # Preserve manual path conversions (for example neutral-to-path enemy rebalances).
+        if ex.get("path"):
+            c["path"] = ex["path"]
+        if ex.get("paths"):
+            c["paths"] = ex["paths"]
     # strip private markers and sort
     final_cards = [clean_card(c) for c in final_cards]
     final_cards.sort(key=lambda c: c["id"])

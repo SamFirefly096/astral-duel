@@ -351,12 +351,13 @@ function expansionTreeDialog(){
   })
   blocks.push('</div>')
  }
- const summary='现有 '+now.total+' / 目标 '+target.total+'，不足 '+(target.total-now.total)+'；职业 '+now.class+' → '+target.class+'，中立 '+now.neutral+' → '+target.neutral+'；稀有度（普通/稀有/史诗/传说） '+EXPANSION_RARITIES.map(([r])=>nowR[r]||0).join('/')+' → '+EXPANSION_RARITIES.map(([r])=>targetR[r]).join('/')
- const body='<div class="article"><p class="muted">目标树按 8×135、全部保留、7→8→9、炉石 49普通/36稀有/27史诗/23传说稀有度模板生成；当前数据为八包 1080 张，含新增 493 张模拟宇宙/差分宇宙牌、64 张中立转职与 29 张双命途光锥。</p>'+
+ const diff=target.total-now.total
+ const summary='现有 '+now.total+' / 目标 '+target.total+'，'+(diff>0?'不足 '+diff:diff<0?'超出 '+(-diff):'已达标')+'；职业 现有 '+now.class+' / 目标 '+target.class+'，中立 现有 '+now.neutral+' / 目标 '+target.neutral+'；稀有度（普通/稀有/史诗/传说） '+EXPANSION_RARITIES.map(([r])=>nowR[r]||0).join('/')+' / 目标 '+EXPANSION_RARITIES.map(([r])=>targetR[r]).join('/')
+ const body='<div class="article"><p class="muted">目标树按 8×135、全部保留、7→8→9、炉石 49普通/36稀有/27史诗/23传说稀有度模板生成；当前数据为 1479 张：在 1080 张基础上，78 名 5★角色全部为传说、399 张 5★技能牌设为史诗法术牌；旧目标 8×135/49/36/27/23 保留，现有六包超过旧目标。</p>'+
   '<p class="muted">点击扩展、命途、中立或稀有度行跳转到图鉴并自动筛选；筛选后的标题会显示目标数量。</p>'+
   '<p class="tree-summary">'+esc(summary)+'</p><div class="tree-view">'+blocks.join('')+'</div>'+
   '<p class="muted">说明：现有 1.0/1.1 标准光锥统一归入初始「黑塔空间站」；1.0/1.1 角色与敌人按派系/地区归入贝洛伯格、仙舟或黑塔；其余按版本/剧情归入。新增牌按模拟宇宙/差分宇宙内容补足；9 张无版本命途工坊（毁灭星神/绝灭大君）8 张归翁法洛斯、幻胧归仙舟罗浮。</p>'+
-  '<p class="muted"><a href="https://github.com/SamFirefly096/astral-duel/blob/main/design/expansion-tree.md" target="_blank" rel="noreferrer">查看完整卡名树（含 1080 张卡名）</a></p></div>'
+  '<p class="muted"><a href="https://github.com/SamFirefly096/astral-duel/blob/main/design/expansion-tree.md" target="_blank" rel="noreferrer">查看完整卡名树（含 1479 张卡名）</a></p></div>'
  dialog('版本树',body,'wide')
 }
 const starFilters={kind:'',version:'',group:'',path:'',trait:'',element:'',rank:'',q:''}

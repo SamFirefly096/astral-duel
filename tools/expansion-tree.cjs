@@ -39,8 +39,9 @@ for(const p of PLAN){
  assert.deepEqual(totals,[49,36,27,23],p.name+' 扩展稀有度目标合计错误')
  assert.equal(p.neutralRarity.reduce((n,x)=>n+x,0),45,p.name+' 中立目标错误')
 }
-assert.equal(cards.length,1080,'当前卡牌总数应为 1080')
-assert.deepEqual(RARITIES.map(r=>cards.filter(c=>c.rarity===r).length),[392,288,216,184],'当前全局稀有度应为 392/288/216/184')
+assert.equal(cards.filter(c=>c.key?.startsWith('hsr-c-')&&c.rarity==='传说').length,78,'5★角色应全部为传说')
+assert.equal(cards.filter(c=>c.key?.startsWith('hsr-c-')&&c.rarity==='稀有').length,23,'4★角色应为稀有')
+assert.equal(cards.filter(c=>c.key?.startsWith('hsr-s-')).length,399,'5★技能牌应为 399 张')
 const byExpansion={};
 for(const c of cards){
  const e=c.expansion||'未分类';
@@ -60,7 +61,7 @@ out.push('目标合计：职业 720、中立 360、总 1080；目标稀有度 39
 out.push('');
 out.push('命途内稀有度目标：职业命途每包合计 27 普通 / 27 稀有 / 18 史诗 / 18 传说，中立 22 普通 / 9 稀有 / 9 史诗 / 5 传说；各命途的完整目标见下方每个命途标题。');
 out.push('');
-out.push('当前八包均为 135 张，职业 90 / 中立 45；本轮新增 493 张模拟宇宙/差分宇宙牌（祝福、方程、奇物、事件、临界/回响），64 张中立转职为命途牌，29 张光锥改为双命途（主命途 + 原命途）。分类口径：1.0/1.1 标准光锥暂归黑塔空间站；1.0/1.1 角色与敌人按派系/地区归入黑塔、雅利洛或仙舟；1.2–1.6 与 2.4–2.7 归仙舟罗浮；2.0–2.3 归匹诺康尼；3.x 归翁法洛斯；4.x 归二相乐园；9 张无版本命途工坊（毁灭星神/绝灭大君）8 张归翁法洛斯、幻胧归仙舟罗浮。');
+out.push('当前 '+cards.length+' 张（旧目标 1080 张）：78 名 5★角色全部为传说、399 张 5★技能牌（普攻/战技/终结技/天赋/秘技/欢愉技）为史诗法术牌；原有 493 张模拟宇宙/差分宇宙牌、64 张中立转职与 29 张双命途光锥保留。六包超过旧目标，模拟宇宙/差分宇宙仍各 135 张。分类口径：1.0/1.1 标准光锥暂归黑塔空间站；1.0/1.1 角色与敌人按派系/地区归入黑塔、雅利洛或仙舟；1.2–1.6 与 2.4–2.7 归仙舟罗浮；2.0–2.3 归匹诺康尼；3.x 归翁法洛斯；4.x 归二相乐园；9 张无版本命途工坊（毁灭星神/绝灭大君）8 张归翁法洛斯、幻胧归仙舟罗浮。');
 out.push('');
 for(const p of PLAN){
  const cur=byExpansion[p.name]||[];
@@ -95,13 +96,14 @@ for(const p of PLAN){
 }
 out.push('## 目标配额明细');
 out.push('');
-out.push('| 扩展 | 目标总数 | 普通 | 稀有 | 史诗 | 传说 | 命途牌 | 中立 | 不足 |');
+out.push('| 扩展 | 目标总数 | 普通 | 稀有 | 史诗 | 传说 | 命途牌 | 中立 | 目标差额 |');
 out.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
 for(const p of PLAN){
  const cur=(byExpansion[p.name]||[]).length;
- out.push('| '+p.name+' | 135 | 49 | 36 | 27 | 23 | 90 | 45 | '+(135-cur)+' |');
+ const gap=135-cur
+ out.push('| '+p.name+' | 135 | 49 | 36 | 27 | 23 | 90 | 45 | '+(gap>0?'不足 '+gap:gap<0?'超出 '+(-gap):'已达标')+' |');
 }
-out.push('| **合计** | **1080** | **392** | **288** | **216** | **184** | **720** | **360** | **'+(1080-cards.length)+'** |');
+out.push('| **合计** | **1080** | **392** | **288** | **216** | **184** | **720** | **360** | **'+(cards.length>=1080?'超出 '+(cards.length-1080):'不足 '+(1080-cards.length))+'** |');
 out.push('');
 out.push('炉石模板参考：普通/稀有/史诗/传说；常规 135 张扩展为 49/36/27/23。本项目九命途对应九职业；前六包沿用 7 命途、翁法洛斯 8 命途、二相乐园 9 命途，故前六包职业牌在 7 命途间分摊。');
 const target=path.join(__dirname,'..','design','expansion-tree.md');

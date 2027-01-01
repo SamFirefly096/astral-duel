@@ -67,7 +67,7 @@
  const EXTRA_PATHS=['繁育','神秘','纯美','均衡','不朽','终末','开拓']
  const pathList=c=>c?.paths?.length?c.paths:(c?.path?[c.path]:[])
  const inPath=(c,path)=>!!c&&(c.path===path||(c.paths||[]).includes(path))
- const kindOf=c=>c?.type==='衍生物'?'衍生物':(c?.key?.startsWith('hsr-c-')?'角色':c?.key?.startsWith('hsr-lc-')?'光锥':c?.key?.startsWith('hsr-e-')?'敌人':'命途工坊')
+ const kindOf=c=>c?.type==='衍生物'?'衍生物':(c?.key?.startsWith('hsr-c-')?'角色':c?.key?.startsWith('hsr-s-')?'角色':c?.key?.startsWith('hsr-lc-')?'光锥':c?.key?.startsWith('hsr-e-')?'敌人':'命途工坊')
  const summonable=key=>(DB.tokens||[]).find(t=>t.key===key)||(DB.derivatives||[]).find(t=>t.key===key)||(DB.source||[]).find(c=>c.key===key&&kindOf(c)==='衍生物')
  const rowTargetList=[...targetList,'chosen','self','enemyHero','ownHero','randomEnemy','randomEnemyMinion','randomAlly','randomAllyMinion']
  function allowed(c){
@@ -235,6 +235,7 @@
  const limit=key=>['里程','生命','攻击','加冕攻击'].includes(key)?30:key==='推演'?5:10
  const min=key=>['里程','冷却','次数','推演','连携'].includes(key)?1:0
  function skills(c){
+  if(Array.isArray(c?.skills))return c.skills
   return [...(c.lore||'').matchAll(/【([^】\n]{1,16})】([^：\n【]{1,60})：([\s\S]*?)(?=；?【[^】\n]{1,16}】[^：\n【]{1,60}：|$)/g)].map(([,kind,name,body])=>({kind,name,body}))
  }
  function createCard(list,hero,skill){
@@ -242,13 +243,13 @@
   const source=skill?.body||''
   const baseType=skill?'法术':(hero?.type||'随从')
   const card={id,key:'custom-'+id,name:skill?.name||hero?.name||'新卡牌',version:hero?.version||'1.0',
-   type:baseType,path:hero?.path||'毁灭',rarity:hero?.rarity||'普通',cost:skill?2:3,
+   type:baseType,path:hero?.path||'毁灭',rarity:skill?((hero?.key?.startsWith('hsr-c-')&&hero?.rarity==='传说')?'史诗':(hero?.rarity||'普通')):(hero?.rarity||'普通'),cost:skill?2:3,
    atk:baseType==='法术'||baseType==='祝福'?0:3,hp:baseType==='法术'||baseType==='祝福'?0:3,group:hero?.group||'自制',set:'自制卡牌',source:'命途工坊',expansion:hero?.expansion||'黑塔空间站',
    tags:hero?[hero.name,skill?.kind].filter(Boolean).join('、'):'',lore:skill?'【'+skill.kind+'】'+skill.name+'：'+source:hero?.lore||'',
    kw:'',traits:'',text:'',extra:0,boost:'',field:baseType==='祝福'?'普通':'无',uses:0,params:{},native:false,target:'',effects:[{when:'play',action:'draw',n:1}]}
   if(hero){
    card.sourceKey=hero.key
-   if(skill)card.sourceSkill=skill.name
+   if(skill){card.sourceSkill=skill.name;card.skills=[clone(skill)]}else if(Array.isArray(hero.skills))card.skills=clone(hero.skills)
   }
   if(hero&&!skill&&hero.effects?.length){
    for(const k of ['type','cost','atk','hp','kw','target','effects','params','field'])card[k]=clone(hero[k]??'')
