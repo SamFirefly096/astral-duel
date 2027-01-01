@@ -36,9 +36,11 @@ ALL_TAGS = {"群攻", "横扫", "扫射", "分摊"}
 RANK_STATS = {
     "周本BOSS": (8, 7, 7, "传说"), "剧情BOSS": (7, 6, 6, "传说"), "模拟宇宙首领": (6, 6, 6, "传说"),
     "末日幻影首领": (6, 6, 6, "传说"), "末日幻影周本": (8, 7, 7, "传说"), "活动首领": (6, 6, 6, "传说"),
-    "强敌": (4, 4, 4, "史诗"), "模拟宇宙精英": (4, 4, 4, "史诗"),
-    "普通": (2, 2, 2, "稀有"), "模拟宇宙普通": (2, 2, 2, "稀有"), "召唤物": (1, 1, 1, "普通"),
+    "强敌": (4, 4, 4, "稀有"), "模拟宇宙精英": (4, 4, 4, "稀有"),
+    "普通": (2, 2, 2, "普通"), "模拟宇宙普通": (2, 2, 2, "普通"), "召唤物": (1, 1, 1, "普通"),
 }
+# 令使/星神级战力与已确认的特殊角色升为传说；流萤沿用传说。
+LEGENDARY_CHARACTERS = {"飞霄", "黄泉", "景元", "大黑塔", "爻光", "昔涟", "绯英", "星神★阿哈", "流萤"}
 RANK_DAMAGE = {"周本BOSS": 5, "剧情BOSS": 4, "模拟宇宙首领": 4, "末日幻影首领": 4, "末日幻影周本": 5,
                "活动首领": 4, "强敌": 3, "模拟宇宙精英": 3, "普通": 2, "模拟宇宙普通": 2, "召唤物": 1}
 PATH_ALL = ["毁灭", "巡猎", "智识", "同谐", "虚无", "存护", "丰饶", "记忆", "欢愉", "中立"]
@@ -582,7 +584,8 @@ def build_characters(conn, tokens):
         elif r["path"] in ("同谐", "丰饶", "存护"):
             base_atk, base_hp = max(1, base_atk - 1), base_hp + 1
         cost = 6 if rarity == 5 else 4
-        c = base_fields(name, "随", r["path"], "史诗" if rarity == 5 else "稀有", cost, base_atk, base_hp,
+        char_rarity = "传说" if name in LEGENDARY_CHARACTERS else ("史诗" if rarity == 5 else "稀有")
+        c = base_fields(name, "随", r["path"], char_rarity, cost, base_atk, base_hp,
                         r["camp"] or "无", "、".join([x for x in (r["element"], r["path"]) if x]))
         c.update({
             "_kind": "character", "_version": r["version"], "_sid": str(r["id"]),
@@ -811,7 +814,7 @@ def main():
     # Hand-authored cards and redesigns take precedence over the raw import.
     manual = {c["key"]: c for c in existing if c.get("source") == "命途工坊" or c.get("designed")}
     final_cards = [manual.pop(c["key"], c) for c in final_cards]
-    final_cards.extend(c for c in manual.values() if c.get("source") == "命途工坊")
+    final_cards.extend(c for c in manual.values() if c.get("source") == "命途工坊" or c.get("designed"))
     final_cards.sort(key=lambda c: c["id"])
     if len({c["id"] for c in final_cards}) != len(final_cards):
         raise ValueError("手工牌与导入牌编号冲突，请先为新牌分配独立编号")

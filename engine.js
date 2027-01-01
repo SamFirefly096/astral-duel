@@ -25,31 +25,40 @@ const hurt = u=>u.hp<u.max
 const count = (arr,x)=>arr.filter(v=>v===x).length
 const maxCopies = id=>C[id].rarity==='传说'?1:2
 const sortDeck = arr=>arr.sort((a,b)=>C[a].cost-C[b].cost||a-b)
-const classCount = d=>d.cards.filter(id=>C[id].path===d.path).length
+const classCount = d=>d.cards.filter(id=>C[id].path!=='中立'&&Forge.inPath(C[id],d.path)).length
 function validate(d) {
  if(!d || !powers[d.path] || !Array.isArray(d.cards) || d.cards.length!==30) return '请组满 30 张牌'
- if(d.cards.some(id=>!pool.includes(C[id])||![d.path,'中立'].includes(C[id].path)))return '只能加入本命途和中立牌'
  if(d.cards.some(id=>derivative(C[id])))return '衍生物不能加入卡组'
+ if(d.cards.some(id=>!pool.includes(C[id])||!(C[id].path==='中立'||Forge.inPath(C[id],d.path))))return '只能加入本命途和中立牌'
  if(d.cards.some(id=>count(d.cards,id)>maxCopies(id)))return '同名牌超出上限'
  if(!d.free && classCount(d)!==15)return '经典构筑需要 15 张职业牌和 15 张中立牌'
  return ''
 }
 // Substitute only for play. Keep the saved list intact for restoration.
 function playableDeck(d){
- const bad=id=>C[id]?.deleted||derivative(C[id])
- if(!d?.cards?.some(bad))return d
- const cards=d.cards.filter(id=>!bad(id))
- for(const id of d.cards.filter(bad)){
-  const old=C[id],score=c=>Math.abs(c.cost-old.cost)*2+Number(c.type!==old.type)
-  const best=pool.filter(c=>!c.deleted&&!derivative(c)&&c.path===old.path&&count(cards,c.id)<maxCopies(c.id))
+ const valid=id=>C[id]&&!C[id].deleted&&!derivative(C[id])&&(C[id].path==='中立'||Forge.inPath(C[id],d.path))
+ const cards=[];const extra=[];const seen={}
+ for(const id of d.cards){
+  if(!valid(id)){extra.push(id);continue}
+  const n=seen[id]||0
+  if(n>=maxCopies(id)){extra.push(id);continue}
+  seen[id]=n+1;cards.push(id)
+ }
+ if(!extra.length)return d
+ let needClass=!d.free?Math.max(0,15-cards.filter(id=>C[id].path!=='中立').length):0
+ for(const id of extra){
+  const old=C[id]||{},score=c=>Math.abs(c.cost-old.cost)*2+Number(c.type!==old.type)
+  const wantClass=needClass>0
+  const best=pool.filter(c=>!c.deleted&&!derivative(c)&&count(cards,c.id)<maxCopies(c.id)&&
+    (wantClass?(c.path!=='中立'&&Forge.inPath(c,d.path)):c.path==='中立'))
    .sort((a,b)=>score(a)-score(b)||a.id-b.id)[0]
-  if(best)cards.push(best.id)
+  if(best){cards.push(best.id);if(wantClass)needClass--}
  }
  return {...d,cards:sortDeck(cards)}
 }
 function fillDeck(d) {
  const list=d.cards
- const available = path=>shuffle(pool.filter(c=>c.path===path&&!derivative(c)).flatMap(c=>Array(Math.max(0,maxCopies(c.id)-count(list,c.id))).fill(c.id)))
+ const available = path=>shuffle(pool.filter(c=>Forge.inPath(c,path)&&!derivative(c)).flatMap(c=>Array(Math.max(0,maxCopies(c.id)-count(list,c.id))).fill(c.id)))
  const own=available(d.path),basic=available('中立')
  const n=Math.min(30-list.length,Math.max(0,15-classCount(d)))
  list.push(...own.splice(0,n))
@@ -140,7 +149,7 @@ class Duel {
   const k=Math.floor(Math.random()*6)
   this.log(this.label(p)+'拆开惊喜礼物 · '+['抽牌','治疗','自伤并抽牌','换牌','获得命途牌','洗回并抽牌'][k])
   if(k===1)this.heal(p.hero,2)
-  else if(k===4){const c=pick(pool.filter(c=>c.path===p.path&&!derivative(c)));if(c)this.gain(p,{id:c.id,gen:true,cut:1});else this.draw(p)}
+  else if(k===4){const c=pick(pool.filter(c=>Forge.inPath(c,p.path)&&!derivative(c)));if(c)this.gain(p,{id:c.id,gen:true,cut:1});else this.draw(p)}
   else{
    if(k===2)this.hit(p.hero,1)
    if(k===3)this.discard(p)
@@ -163,7 +172,7 @@ class Duel {
  }
  discover(p,n){
   while(n-->0)this.later(()=>{
-   const cards=shuffle(pool.filter(c=>c.type==='法'&&c.path===p.path&&!derivative(c))).slice(0,3)
+   const cards=shuffle(pool.filter(c=>c.type==='法'&&Forge.inPath(c,p.path)&&!derivative(c))).slice(0,3)
    if(cards.length)this.choice={kind:'discover',i:p.i,cards,done:k=>this.gain(p,{id:cards[k].id,gen:true})}
   })
  }

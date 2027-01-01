@@ -37,8 +37,8 @@ assert.equal(Forge.kind({key:'hsr-e-1',kind:'衍生物'}),'衍生物')
  assert.throws(()=>Forge.validateCard({...base,type:'法'},base),/卡牌身份/)
 }
 // Expansion groups and manual descriptions are metadata; rarity/path can be rebalanced separately.
-assert.deepEqual(Forge.expansions,['黑塔空间站','雅利洛-VI号','仙舟罗浮','匹诺康尼','翁法洛斯','二相乐园'])
-assert(DB.source.every(c=>Forge.expansions.includes(c.expansion)),'每张卡都需要归入六个扩展之一')
+assert.deepEqual(Forge.expansions,['黑塔空间站','模拟宇宙','雅利洛-VI号','仙舟罗浮','匹诺康尼','差分宇宙','翁法洛斯','二相乐园'])
+assert(DB.source.every(c=>Forge.expansions.includes(c.expansion)),'每张卡都需要归入八个扩展之一')
 assert(DB.source.every(c=>['普通','稀有','史诗','传说'].includes(c.rarity)),'稀有度应使用炉石命名')
 assert(!DB.source.some(c=>c.rarity==='精良'),'旧稀有度标签应已迁移')
 {
@@ -71,7 +71,7 @@ assert(!DB.source.some(c=>c.rarity==='精良'),'旧稀有度标签应已迁移')
 }
 // Neutral enemies are all buildable under the renamed path, and legacy drafts can be migrated.
 // 反物质引擎（2.4） is now a 毁灭 derivative summoned by 末日兽, so one enemy no longer carries 中立.
-assert.equal(DB.source.filter(c=>c.path==='中立').length,302)
+assert.equal(DB.source.filter(c=>c.path==='中立').length,360)
 assert.equal(DB.source.filter(c=>c.path==='开拓').length,0)
 assert.equal(Forge.migrateCard({path:'开拓',name:'旧牌'}).path,'中立')
 assert.equal(Forge.migrateCard({path:'毁灭',name:'旧牌'}).path,'毁灭')

@@ -49,7 +49,10 @@
  const traitList=s=>String(s??'').split(/[；;、,，\r\n]/).map(k=>k.trim()).filter(Boolean)
  const migrateCard=card=>card&&card.path==='开拓'?{...card,path:'中立'}:card
  const CARD_KINDS=['角色','光锥','敌人','衍生物','命途工坊']
- const EXPANSIONS=['黑塔空间站','雅利洛-VI号','仙舟罗浮','匹诺康尼','翁法洛斯','二相乐园']
+ const EXPANSIONS=['黑塔空间站','模拟宇宙','雅利洛-VI号','仙舟罗浮','匹诺康尼','差分宇宙','翁法洛斯','二相乐园']
+ const EXTRA_PATHS=['繁育','神秘','纯美','均衡','不朽','终末','开拓']
+ const pathList=c=>c?.paths?.length?c.paths:(c?.path?[c.path]:[])
+ const inPath=(c,path)=>!!c&&(c.path===path||(c.paths||[]).includes(path))
  const kindOf=c=>c?.kind||(c?.key?.startsWith('hsr-c-')?'角色':c?.key?.startsWith('hsr-lc-')?'光锥':c?.key?.startsWith('hsr-e-')?'敌人':'命途工坊')
  const summonable=key=>(DB.tokens||[]).find(t=>t.key===key)||(DB.derivatives||[]).find(t=>t.key===key)||(DB.source||[]).find(c=>c.key===key&&kindOf(c)==='衍生物')
  const rowTargetList=[...targetList,'chosen','self','enemyHero','ownHero','randomEnemy','randomEnemyMinion','randomAlly','randomAllyMinion']
@@ -279,6 +282,14 @@
   if(c.kind!=null&&(!c.kind.trim()||!CARD_KINDS.includes(c.kind)))fail('卡牌分类不合法')
   if(c.expansion!=null&&!EXPANSIONS.includes(c.expansion))fail('扩展归属不合法')
   if(![...Object.keys(DB.powers),'中立'].includes(c.path))fail('命途不合法')
+  if(c.paths!=null){
+   if(!Array.isArray(c.paths)||c.paths.length<1||c.paths.length>2)fail('副命途格式无效')
+   if(c.paths[0]!==c.path)fail('副命途必须包含主命途')
+   if(c.path==='中立')fail('中立牌不能设置副命途')
+   const allowedPaths=[...Object.keys(DB.powers),...EXTRA_PATHS]
+   if(c.paths.some(p=>typeof p!=='string'||!allowedPaths.includes(p)))fail('副命途不合法')
+   if(new Set(c.paths).size!==c.paths.length)fail('副命途不能重复')
+  }
   if(c.aeonSkills!==undefined){
    const list=c.aeonSkills
    if(c.type!=='随'||!Array.isArray(list)||list.length!==4)fail('星神随从需要四个技能')
@@ -338,7 +349,7 @@
    if(row.action==='summon'&&!summonable(row.token))fail('找不到召唤物')
   }
   if(c.effects.some(r=>r.action==='iceT'&&(['ownHero','enemyHero'].includes(r.target)||needsAim(r)&&['ownHero','enemyHero'].includes(c.target))))fail('冰冻只能选择随从')
-  if(!c.native&&!c.effects.length&&!c.aeonSkills)fail('替换原效果时请先添加一条效果')
+  if(!c.native&&!c.effects.length&&!c.aeonSkills&&!c.manualText)fail('替换原效果时请先添加一条效果')
   if(c.kw&&keywords(c.kw).some(k=>!Object.hasOwn(DB.keywords,k)))fail('未知关键词，请用分号分隔')
   return c
  }
@@ -459,5 +470,5 @@
   DB.cards=[]
   for(const c of list)DB.cards[c.id]=render(c)
  }
- globalThis.Forge={expansions:EXPANSIONS,passives,aeonActions,aeonText,randomModes,playMode,keywords,traits:traitList,kind:kindOf,migrateCard,skills,createCard,parseEffects,applyEffects,clone,actions,arrival,triggers,allowed,limit,min,validate,validateCard,validateCustomRow,customProgramUsesTarget,install,render,targetLabels:targets,targetList,rowTargetList,needsAim,minionOnly,rawURL,editURL:address+'/edit/main/cards.json'}
+ globalThis.Forge={expansions:EXPANSIONS,extraPaths:EXTRA_PATHS,passives,aeonActions,aeonText,randomModes,playMode,keywords,traits:traitList,kind:kindOf,paths:pathList,inPath,migrateCard,skills,createCard,parseEffects,applyEffects,clone,actions,arrival,triggers,allowed,limit,min,validate,validateCard,validateCustomRow,customProgramUsesTarget,install,render,targetLabels:targets,targetList,rowTargetList,needsAim,minionOnly,rawURL,editURL:address+'/edit/main/cards.json'}
 })();
