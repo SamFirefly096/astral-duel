@@ -230,28 +230,14 @@ function removeNewCard(id){
  DB.source.splice(idx,1)
  DB.derivatives=DB.source.filter(c=>Forge.kind(c)==='衍生物'&&!c.deleted)
 }
-function draftDialog(){
- const drafts=getVersions()
- const rows=drafts.map(c=>{
-  const base=baseOf(c.id)
-  const summary=base?draftSummary(c):'新卡'
-  return '<div class="item draft-item"><b>'+esc(c.name)+'</b><span>'+esc(summary)+'</span><small>#'+c.id+' · '+esc(c.path)+' · '+esc(types[c.type]||c.type)+'</small><div class="draft-actions">'+btn('draftEdit:'+c.id,'编辑','plain')+btn('revertDraft:'+c.id,'还原','plain')+'</div></div>'
- }).join('')
- const lead=drafts.length?'以下修改只保存在本机，尚未写入 GitHub。确认无误后点「统一推送」，这些草稿会合并为一次提交。'+(SUBMIT_MODE?'':'当前页面没有连接推送服务。'):'还没有草稿。编辑卡牌后点「存入草稿」。'
- dialog('草稿箱','<div class="article"><p class="muted">'+lead+'</p><div class="list draft-list">'+(rows||'<p class="muted">暂无待推送的修改。</p>')+'</div><div class="actions">'+btn('close','关闭','plain')+(drafts.length?btn('resetDB','全部还原','plain danger'):'')+(SUBMIT_MODE?gold('submitDialog','统一推送'+(drafts.length?'（'+drafts.length+' 张）':''),!drafts.length):'')+'</div></div>','wide')
+function draftRowHTML(c){
+ const base=baseOf(c.id)
+ const summary=base?draftSummary(c):'新卡'
+ return '<div class="item draft-item"><b>'+esc(c.name)+'</b><span>'+esc(summary)+'</span><small>#'+c.id+' · '+esc(c.path)+' · '+esc(types[c.type]||c.type)+'</small><div class="draft-actions">'+btn('draftEdit:'+c.id,'编辑','plain')+btn('revertDraft:'+c.id,'还原','plain')+'</div></div>'
 }
-function draftPanelHTML(){
- const drafts=getVersions()
- const rows=drafts.map(c=>{
-  const base=baseOf(c.id)
-  const summary=base?draftSummary(c):'新卡'
-  return '<div class="draft-entry"><div class="draft-entry-title"><b>'+esc(c.name)+'</b><span>'+esc(c.path)+' · '+esc(types[c.type]||c.type)+'</span></div><p title="'+esc(summary)+'">'+esc(summary)+'</p><div class="draft-entry-actions">'+btn('draftEdit:'+c.id,'编辑','plain')+btn('revertDraft:'+c.id,'还原','plain')+'</div></div>'
- }).join('')
- const lead=drafts.length?'这些修改只保存在本机，尚未推送。核对后点「统一推送」。'+(SUBMIT_MODE?'':' 当前页面没有连接推送服务。'):'还没有草稿。编辑卡牌后点「存入草稿」，再回来统一推送。'
- return '<div class="draft-panel-head"><h3>草稿箱</h3><span class="draft-count">'+drafts.length+'</span></div>'+
-  '<p class="muted">'+esc(lead)+'</p>'+
-  '<div class="draft-panel-list">'+(rows||'<p class="muted">暂无待推送的修改。</p>')+'</div>'+
-  '<div class="draft-panel-actions">'+(drafts.length?btn('resetDB','全部还原','plain danger'):'')+(SUBMIT_MODE?gold('submitDialog','统一推送'+(drafts.length?'（'+drafts.length+' 张）':''),!drafts.length):'')+'</div>'
+function draftTopActionsHTML(){
+ const n=getVersions().length
+ return (n?btn('resetDB','全部还原','plain danger'):'')+(SUBMIT_MODE?gold('submitDialog','统一推送'+(n?'（全部 '+n+' 张）':''),!n):'')
 }
 function revertDraft(id){
  try{
@@ -260,7 +246,6 @@ function revertDraft(id){
   else removeNewCard(id)
   const saved=persistPool()
   refresh()
-  if($('.draft-list'))draftDialog()
   toast(saved?'已还原草稿，线上不受影响':'已还原，当前页面生效')
  }catch(e){toast(e.message)}
 }
@@ -881,13 +866,28 @@ function targetForFilters(f){
  if(specificRarity){const row=EXPANSION_RARITIES.find(([k])=>k===f.rarity);return row?row[1]*EXPANSION_PLAN.length:0}
  return 810
 }
+function filterBarHTML(){
+ const versions=[...new Set(pool.map(c=>c.version).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))
+ const dropdown=(key,title,ls)=>'<select aria-label="'+title+'" data-f="'+key+'"><option value="">'+title+'</option>'+ls.map(v=>'<option'+(filters[key]===v?' selected':'')+'>'+v+'</option>').join('')+'</select>'
+ return '<input id="search" placeholder="搜索卡名 / 特性 / 关键词" maxlength="30" type="search" value="'+esc(filters.q||'')+'">'+
+  dropdown('version','版本',versions)+dropdown('expansion','扩展',Forge.expansions)+dropdown('path','命途',edit?[edit.path,'中立']:[...paths,'中立'])+dropdown('kind','分类',cardKinds)+dropdown('trait','特性',allTraits())+dropdown('type','类型',Object.values(types))+dropdown('cost','费用',['0','1','2','3','4','5','6+'])+
+  '<select aria-label="稀有度" data-f="rarity">'+rarityOptionsHTML(filters.rarity,filters)+'</select>'
+}
+function draftsView(){
+ const carried=(screen==='library'&&!edit)?{...filters}:{q:'',kind:'',path:'',type:'',cost:'',rarity:'',trait:'',expansion:''}
+ screen='drafts';modal.innerHTML='';app.className='library';edit=null;filters=carried
+ app.innerHTML='<header>'+icon('back','back','返回图鉴')+'<h2>草稿箱</h2><span id="draftTopActions">'+draftTopActionsHTML()+'</span><span id="amount"></span><div class="filters">'+filterBarHTML()+'</div></header><div class="draft-page">'+(SUBMIT_MODE?'':'<p class="muted">当前页面没有连接推送服务，只能本地编辑或导出。</p>')+'<div class="list draft-list" id="draftList"></div></div>'
+ $('#search').oninput=e=>{filters.q=e.target.value.trim().toLowerCase();refresh(true)}
+ document.querySelectorAll('[data-f]').forEach(el=>el.onchange=()=>{filters[el.dataset.f]=el.value;refresh(true)})
+ refresh(true)
+}
 function library(d=null,idx=-1,preset=null){
  screen='library';modal.innerHTML='';app.className='library'
  edit=d?{...d,cards:[...d.cards],idx}:null;filters={q:'',kind:'',path:'',type:'',cost:'',rarity:'',trait:'',expansion:''}
  if(preset)for(const k of ['q','kind','path','type','cost','rarity','trait','expansion'])if(preset[k]!=null)filters[k]=preset[k]
  const dropdown=(key,title,ls)=>'<select aria-label="'+title+'" data-f="'+key+'"><option value="">'+title+'</option>'+ls.map(v=>'<option'+(filters[key]===v?' selected':'')+'>'+v+'</option>').join('')+'</select>'
  const versions=[...new Set(pool.map(c=>c.version).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))
- app.innerHTML='<header>'+icon('back','back','返回大厅')+(edit?'<h2>构筑卡组</h2>':btn('stars','星穹数据库','plain db-button')+btn('expansionTree','版本树','plain db-button')+btn('newCard','＋新卡','plain db-button'))+(edit?'':btn('data',ic('deck')+'牌库','plain db-button')+btn('draftBox',draftBadgeText(),'plain db-button','id="draftButton"'))+'<span id="amount"></span><div class="filters"><input id="search" placeholder="搜索卡名 / 特性 / 关键词" maxlength="30" type="search">'+dropdown('version','版本',versions)+dropdown('expansion','扩展',Forge.expansions)+dropdown('path','命途',edit?[edit.path,'中立']:[...paths,'中立'])+dropdown('kind','分类',cardKinds)+dropdown('trait','特性',allTraits())+dropdown('type','类型',Object.values(types))+dropdown('cost','费用',['0','1','2','3','4','5','6+'])+'<select aria-label="稀有度" data-f="rarity">'+rarityOptionsHTML(filters.rarity,filters)+'</select>'+'</div></header><div class="shelves"><div id="grid"></div>'+(edit?'<aside><div class="edit-top"><input id="deckName" value="'+esc(edit.name)+'" placeholder="输入卡组名" maxlength="12">'+btn('format',edit.free?'自由':'经典','plain','id="format"')+'</div><div id="summary"></div><div id="deckList"></div><div class="edit-bottom">'+btn('clear','清空','plain')+btn('fill','补齐','plain')+gold('save','保存')+'</div></aside>':'<aside class="draft-panel" id="draftPanel">'+draftPanelHTML()+'</aside>')+'</div>'
+ app.innerHTML='<header>'+icon('back','back','返回大厅')+(edit?'<h2>构筑卡组</h2>':btn('stars','星穹数据库','plain db-button')+btn('expansionTree','版本树','plain db-button')+btn('newCard','＋新卡','plain db-button'))+(edit?'':btn('data',ic('deck')+'牌库','plain db-button')+btn('draftBox',draftBadgeText(),'plain db-button','id="draftButton"'))+'<span id="amount"></span><div class="filters"><input id="search" placeholder="搜索卡名 / 特性 / 关键词" maxlength="30" type="search">'+dropdown('version','版本',versions)+dropdown('expansion','扩展',Forge.expansions)+dropdown('path','命途',edit?[edit.path,'中立']:[...paths,'中立'])+dropdown('kind','分类',cardKinds)+dropdown('trait','特性',allTraits())+dropdown('type','类型',Object.values(types))+dropdown('cost','费用',['0','1','2','3','4','5','6+'])+'<select aria-label="稀有度" data-f="rarity">'+rarityOptionsHTML(filters.rarity,filters)+'</select>'+'</div></header><div class="shelves"><div id="grid"></div>'+(edit?'<aside><div class="edit-top"><input id="deckName" value="'+esc(edit.name)+'" placeholder="输入卡组名" maxlength="12">'+btn('format',edit.free?'自由':'经典','plain','id="format"')+'</div><div id="summary"></div><div id="deckList"></div><div class="edit-bottom">'+btn('clear','清空','plain')+btn('fill','补齐','plain')+gold('save','保存')+'</div></aside>':'')+'</div>'
  $('#search').oninput=e=>{filters.q=e.target.value.trim().toLowerCase();refresh(true)}
  if(edit)$('#deckName').oninput=e=>edit.name=e.target.value
  document.querySelectorAll('[data-f]').forEach(el=>el.onchange=()=>{filters[el.dataset.f]=el.value;refresh(true)})
@@ -906,19 +906,27 @@ function refresh(reset=false){
  for(const c of pool)if(baseMatch(c))rarityCounts[c.rarity]=(rarityCounts[c.rarity]||0)+1
  const raritySelect=$('[data-f="rarity"]')
  if(raritySelect)raritySelect.innerHTML=rarityOptionsHTML(filters.rarity,filters,rarityCounts)
+ const draftMode=screen==='drafts'
+ const draftMatches=draftMode?getVersions().filter(c=>baseMatch(c)&&(!filters.rarity||filters.rarity===c.rarity)):[]
  const target=edit?null:targetForFilters(filters)
  let amountText=matches.length+' 张'
  if(target!=null){
   const d=matches.length-target
   amountText='现有 '+matches.length+' 张 · 目标 '+target+' 张 · '+(d<0?'不足 '+(-d)+' 张':d>0?'超出 '+d+' 张':'已达标')
  }
+ if(draftMode)amountText+=' · 筛选草稿 '+draftMatches.length+' 张'
  $('#amount').textContent=amountText
+ if(draftMode){
+  const top=$('#draftTopActions');if(top)top.innerHTML=draftTopActionsHTML()
+  const list=$('#draftList')
+  if(list)list.innerHTML=draftMatches.map(draftRowHTML).join('')||'<p class="muted">没有符合条件的草稿</p>'
+  refreshDraftBadge()
+  return
+ }
  const grid=$('#grid')
  grid.innerHTML=sortDeck(matches.map(c=>c.id)).map(id=>'<div class="tile">'+btn('view:'+id,card(id),'tile-face','aria-label="'+C[id].name+'"')+(edit?btn('add:'+id,ic('add')+count(edit.cards,id)+' / '+maxCopies(id),'insert',canAdd(id)?'disabled':''):'')+'</div>').join('')||'<p class="muted">没有符合条件的卡牌</p>'
  if(reset)grid.scrollTop=0
  refreshDraftBadge()
- const draftPanel=$('#draftPanel')
- if(draftPanel)draftPanel.innerHTML=draftPanelHTML()
  if(!edit)return
  const n=classCount(edit),ls=sortDeck(edit.cards)
  $('#format').textContent=edit.free?'自由':'经典'
@@ -1172,7 +1180,9 @@ function act(v){
   case 'new':newDeck();break
   case 'build':library({path:s,name:s+'卡组',cards:[],free:!classicReady(s)});break
   case 'edit':library({...decks()[i],name:decks()[i].name+(i<4?'副本':'')},i);break
-  case 'back':if(edit)dialog('离开构筑','<p>本次未保存的改动将丢失。</p><div class="actions">'+btn('close','继续编辑','plain')+gold('home','离开')+'</div>');else home();break
+  case 'back':
+   if(screen==='drafts'){library();break}
+   if(edit)dialog('离开构筑','<p>本次未保存的改动将丢失。</p><div class="actions">'+btn('close','继续编辑','plain')+gold('home','离开')+'</div>');else home();break
   case 'format':
    if(!classicReady(edit.path))return toast('当前命途的职业牌不足 15 张，只能自由构筑')
    if(edit.free&&Math.max(classCount(edit),edit.cards.length-classCount(edit))>15)return toast('请先将两类牌各减至 15 张以内')
@@ -1240,7 +1250,7 @@ function act(v){
    library(null,-1,preset)
    break
   }
-  case 'draftBox':draftDialog();break
+  case 'draftBox':draftsView();break
   case 'draftEdit':openEditor(i);break
   case 'revertDraft':revertDraft(i);break
   case 'keepCard':
@@ -1407,7 +1417,7 @@ document.addEventListener('keydown',e=>{
  else if(modal.innerHTML)return
  else if(intent)aim(null)
  else if(g)act('pause')
- else if(screen==='library')act('back')
+ else if(screen==='library'||screen==='drafts')act('back')
 })
 document.body.classList.toggle('still',!settings.motion)
 restoreDrafts()
