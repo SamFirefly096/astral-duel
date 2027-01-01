@@ -330,7 +330,7 @@ function expansionTreeDialog(){
   for(const [r,n] of EXPANSION_RARITIES)targetR[r]=(targetR[r]||0)+n
  }
  const node=(action,label,meta,cls='')=>'<button type="button" data-a="'+action+'" class="tree-link '+cls+'" title="点击跳到图鉴并按此行筛选"><span class="tree-label">'+esc(label)+'</span><span class="tree-meta">'+esc(meta)+'</span><span class="tree-go" aria-hidden="true">↗</span></button>'
- const gap=(tn,cn)=>tn-cn>=0?'待补 '+(tn-cn):'超出 '+(cn-tn)
+ const gap=(tn,cn)=>tn===cn?'已达标':tn>cn?'不足 '+(tn-cn):'超出 '+(cn-tn)
  const blocks=[]
  for(let ei=0;ei<EXPANSION_PLAN.length;ei++){
   const plan=EXPANSION_PLAN[ei]
@@ -351,11 +351,11 @@ function expansionTreeDialog(){
   })
   blocks.push('</div>')
  }
- const summary='现有 '+now.total+' / 目标 '+target.total+'，待补 '+(target.total-now.total)+'；职业 '+now.class+' → '+target.class+'，中立 '+now.neutral+' → '+target.neutral+'；稀有度（普通/稀有/史诗/传说） '+EXPANSION_RARITIES.map(([r])=>nowR[r]||0).join('/')+' → '+EXPANSION_RARITIES.map(([r])=>targetR[r]).join('/')
+ const summary='现有 '+now.total+' / 目标 '+target.total+'，不足 '+(target.total-now.total)+'；职业 '+now.class+' → '+target.class+'，中立 '+now.neutral+' → '+target.neutral+'；稀有度（普通/稀有/史诗/传说） '+EXPANSION_RARITIES.map(([r])=>nowR[r]||0).join('/')+' → '+EXPANSION_RARITIES.map(([r])=>targetR[r]).join('/')
  const body='<div class="article"><p class="muted">目标树按 6×135、全部保留、7→8→9、炉石 49普通/36稀有/27史诗/23传说稀有度模板生成；当前数据只做分类，不自动编造新增卡。</p>'+
   '<p class="muted">点击扩展、命途、中立或稀有度行跳转到图鉴并自动筛选；筛选后的标题会显示目标数量。</p>'+
   '<p class="tree-summary">'+esc(summary)+'</p><div class="tree-view">'+blocks.join('')+'</div>'+
-  '<p class="muted">说明：现有 1.0/1.1 标准光锥统一归入初始「黑塔空间站」；1.0/1.1 角色与敌人按派系/地区归入贝洛伯格、仙舟或黑塔；其余按版本/剧情归入。目标树尚需补 223 张命途牌，并做 32 张中立转职与稀有度重排。</p>'+
+  '<p class="muted">说明：现有 1.0/1.1 标准光锥统一归入初始「黑塔空间站」；1.0/1.1 角色与敌人按派系/地区归入贝洛伯格、仙舟或黑塔；其余按版本/剧情归入。目标树仍不足 223 张命途牌，并做 32 张中立转职与稀有度重排。</p>'+
   '<p class="muted"><a href="https://github.com/SamFirefly096/astral-duel/blob/main/design/expansion-tree.md" target="_blank" rel="noreferrer">查看完整卡名树（含 587 张卡名）</a></p></div>'
  dialog('版本树',body,'wide')
 }
@@ -839,11 +839,18 @@ function pathRarityTarget(plan,path,rarity){
  const arr=plan.rarity[path]
  return arr?arr[i]:0
 }
-function rarityOptionsHTML(selected,f){
+function gapLabel(current,target){
+ if(current==null)return ''
+ const d=current-target
+ return d<0?'不足 '+(-d):d>0?'超出 '+d:'已达标'
+}
+function rarityOptionsHTML(selected,f,counts){
  const scope=f.expansion?(f.path?(f.path==='中立'?'本包中立':'本包命途'):'本包'):(f.path?(f.path==='中立'?'六包中立':'六包命途'):'六包')
  return '<option value="">稀有度</option>'+EXPANSION_RARITIES.map(([rarity])=>{
   const target=targetForFilters({...f,rarity})
-  return '<option value="'+rarity+'"'+(selected===rarity?' selected':'')+'>'+rarity+'（'+scope+'目标'+target+'）</option>'
+  const gap=counts?gapLabel(counts[rarity]??0,target):''
+  const label=rarity+'（'+scope+'目标'+target+(gap?'，'+gap:'')+'）'
+  return '<option value="'+rarity+'"'+(selected===rarity?' selected':'')+'>'+label+'</option>'
  }).join('')
 }
 function targetForFilters(f){
@@ -880,11 +887,19 @@ function refresh(reset=false){
   if(filters.trait&&!list.includes(filters.trait))filters.trait=''
   traitSelect.innerHTML='<option value="">特性</option>'+list.map(t=>'<option value="'+esc(t)+'"'+(filters.trait===t?' selected':'')+'>'+esc(t)+'</option>').join('')
  }
+ const baseMatch=c=>(!edit||(Forge.kind(c)!=='衍生物'&&[edit.path,'中立'].includes(c.path)))&&(!filters.kind||Forge.kind(c)===filters.kind)&&(!filters.version||c.version===filters.version)&&(!filters.expansion||c.expansion===filters.expansion)&&(!filters.path||c.path===filters.path)&&(!filters.trait||Forge.traits(c.traits).includes(filters.trait))&&(!filters.type||types[c.type]===filters.type)&&(!filters.cost||(filters.cost==='6+'?c.cost>=6:c.cost===+filters.cost))&&[c.name,c.kw,c.traits,c.text,c.group,c.tags,c.set,c.source,c.version,c.expansion,c.lore,Forge.kind(c)].join(' ').toLowerCase().includes(filters.q)
+ const matches=pool.filter(c=>baseMatch(c)&&(!filters.rarity||filters.rarity===c.rarity))
+ const rarityCounts={}
+ for(const c of pool)if(baseMatch(c))rarityCounts[c.rarity]=(rarityCounts[c.rarity]||0)+1
  const raritySelect=$('[data-f="rarity"]')
- if(raritySelect)raritySelect.innerHTML=rarityOptionsHTML(filters.rarity,filters)
- const matches=pool.filter(c=>(!edit||(Forge.kind(c)!=='衍生物'&&[edit.path,'中立'].includes(c.path)))&&(!filters.kind||Forge.kind(c)===filters.kind)&&(!filters.version||c.version===filters.version)&&(!filters.expansion||c.expansion===filters.expansion)&&(!filters.path||c.path===filters.path)&&(!filters.trait||Forge.traits(c.traits).includes(filters.trait))&&(!filters.type||types[c.type]===filters.type)&&(!filters.cost||(filters.cost==='6+'?c.cost>=6:c.cost===+filters.cost))&&(!filters.rarity||filters.rarity===c.rarity)&&[c.name,c.kw,c.traits,c.text,c.group,c.tags,c.set,c.source,c.version,c.expansion,c.lore,Forge.kind(c)].join(' ').toLowerCase().includes(filters.q))
+ if(raritySelect)raritySelect.innerHTML=rarityOptionsHTML(filters.rarity,filters,rarityCounts)
  const target=edit?null:targetForFilters(filters)
- $('#amount').textContent=target==null?matches.length+' 张':'现有 '+matches.length+' 张 · 目标 '+target+' 张'
+ let amountText=matches.length+' 张'
+ if(target!=null){
+  const d=matches.length-target
+  amountText='现有 '+matches.length+' 张 · 目标 '+target+' 张 · '+(d<0?'不足 '+(-d)+' 张':d>0?'超出 '+d+' 张':'已达标')
+ }
+ $('#amount').textContent=amountText
  const grid=$('#grid')
  grid.innerHTML=sortDeck(matches.map(c=>c.id)).map(id=>'<div class="tile">'+btn('view:'+id,card(id),'tile-face','aria-label="'+C[id].name+'"')+(edit?btn('add:'+id,ic('add')+count(edit.cards,id)+' / '+maxCopies(id),'insert',canAdd(id)?'disabled':''):'')+'</div>').join('')||'<p class="muted">没有符合条件的卡牌</p>'
  if(reset)grid.scrollTop=0

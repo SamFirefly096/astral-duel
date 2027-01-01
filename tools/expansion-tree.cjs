@@ -52,7 +52,7 @@ out.push('目标合计：职业 540、中立 270、总 810；目标稀有度 294
 out.push('');
 out.push('命途内稀有度目标：职业命途每包合计 27 普通 / 27 稀有 / 18 史诗 / 18 传说，中立 22 普通 / 9 稀有 / 9 史诗 / 5 传说；各命途的完整目标见下方每个命途标题。');
 out.push('');
-out.push('目标树尚需补 223 张命途牌，并做 32 张中立转职与稀有度重排；下表只做当前分类，不包含尚未编写的新卡。分类口径：1.0/1.1 标准光锥暂归黑塔空间站；1.0/1.1 角色与敌人按派系/地区归入黑塔、雅利洛或仙舟；1.2–1.6 与 2.4–2.7 归仙舟罗浮；2.0–2.3 归匹诺康尼；3.x 归翁法洛斯；4.x 归二相乐园；9 张无版本毁灭试作归黑塔空间站。');
+out.push('目标树仍不足 223 张命途牌，并做 32 张中立转职与稀有度重排；下表只做当前分类，不包含尚未编写的新卡。分类口径：1.0/1.1 标准光锥暂归黑塔空间站；1.0/1.1 角色与敌人按派系/地区归入黑塔、雅利洛或仙舟；1.2–1.6 与 2.4–2.7 归仙舟罗浮；2.0–2.3 归匹诺康尼；3.x 归翁法洛斯；4.x 归二相乐园；9 张无版本毁灭试作归黑塔空间站。');
 out.push('');
 for(const p of PLAN){
  const cur=byExpansion[p.name]||[];
@@ -62,7 +62,8 @@ for(const p of PLAN){
  const neutralCount=cur.filter(c=>c.path==='中立').length;
  out.push('## '+p.name);
  out.push('');
- out.push('目标 135｜当前 '+cur.length+'｜待补 '+(135-cur.length)+'；职业 目标 90 / 当前 '+classCount+'；中立 目标 '+p.neutral+' / 当前 '+neutralCount+'；稀有度 目标 '+TARGET_RARITIES.join(' / ')+' / 当前 '+rarityLine(rarityMap));
+ const expansionGap=135-cur.length
+ out.push('目标 135｜当前 '+cur.length+'｜'+(expansionGap>=0?'不足 '+expansionGap:'超出 '+(-expansionGap))+'；职业 目标 90 / 当前 '+classCount+'；中立 目标 '+p.neutral+' / 当前 '+neutralCount+'；稀有度 目标 '+TARGET_RARITIES.join(' / ')+' / 当前 '+rarityLine(rarityMap));
  out.push('');
  const targetPaths=new Map(p.paths);
  const paths=[...p.paths.map(([k])=>k),'中立'];
@@ -86,7 +87,7 @@ for(const p of PLAN){
 }
 out.push('## 目标配额明细');
 out.push('');
-out.push('| 扩展 | 目标总数 | 普通 | 稀有 | 史诗 | 传说 | 命途牌 | 中立 | 待补 |');
+out.push('| 扩展 | 目标总数 | 普通 | 稀有 | 史诗 | 传说 | 命途牌 | 中立 | 不足 |');
 out.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
 for(const p of PLAN){
  const cur=(byExpansion[p.name]||[]).length;
