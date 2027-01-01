@@ -296,22 +296,605 @@ const sourceOf=c=>catalog.find(d=>d.key===(c.sourceKey||c.key))||
 const cardLinks=d=>DB.source.filter(c=>sourceOf(c)?.id===d.id||c.effects.some(r=>r.token===d.key))
 const EXPANSION_RARITIES=[['普通',49],['稀有',36],['史诗',27],['传说',23]]
 const EXPANSION_PLAN=[
- {name:'黑塔空间站',paths:[['毁灭',13],['巡猎',13],['智识',13],['同谐',13],['存护',13],['丰饶',13],['虚无',12]],neutral:45,neutralRarity:[22,9,9,5],
-  rarity:{毁灭:[4,4,3,2],巡猎:[4,4,2,3],智识:[4,4,3,2],同谐:[4,4,2,3],存护:[4,4,3,2],丰饶:[4,4,2,3],虚无:[3,3,3,3]}},
- {name:'模拟宇宙',paths:[['毁灭',13],['巡猎',13],['智识',13],['同谐',13],['存护',13],['丰饶',13],['虚无',12]],neutral:45,neutralRarity:[22,9,9,5],
-  rarity:{毁灭:[4,4,3,2],巡猎:[4,4,2,3],智识:[4,4,3,2],同谐:[4,4,2,3],存护:[4,4,3,2],丰饶:[4,4,2,3],虚无:[3,3,3,3]}},
- {name:'雅利洛-VI号',paths:[['毁灭',13],['巡猎',13],['智识',13],['同谐',13],['存护',12],['丰饶',13],['虚无',13]],neutral:45,neutralRarity:[22,9,9,5],
-  rarity:{毁灭:[4,4,3,2],巡猎:[4,4,3,2],智识:[4,4,2,3],同谐:[4,4,2,3],存护:[3,3,3,3],丰饶:[4,4,3,2],虚无:[4,4,2,3]}},
- {name:'仙舟罗浮',paths:[['毁灭',13],['巡猎',13],['智识',13],['同谐',13],['存护',13],['丰饶',12],['虚无',13]],neutral:45,neutralRarity:[22,9,9,5],
-  rarity:{毁灭:[4,4,3,2],巡猎:[4,4,2,3],智识:[4,4,3,2],同谐:[4,4,2,3],存护:[4,4,3,2],丰饶:[3,3,3,3],虚无:[4,4,2,3]}},
- {name:'匹诺康尼',paths:[['毁灭',13],['巡猎',13],['智识',13],['同谐',12],['存护',13],['丰饶',13],['虚无',13]],neutral:45,neutralRarity:[22,9,9,5],
-  rarity:{毁灭:[4,4,3,2],巡猎:[4,4,2,3],智识:[4,4,3,2],同谐:[3,3,3,3],存护:[4,4,2,3],丰饶:[4,4,3,2],虚无:[4,4,2,3]}},
- {name:'差分宇宙',paths:[['毁灭',13],['巡猎',13],['智识',13],['同谐',12],['存护',13],['丰饶',13],['虚无',13]],neutral:45,neutralRarity:[22,9,9,5],
-  rarity:{毁灭:[4,4,3,2],巡猎:[4,4,2,3],智识:[4,4,3,2],同谐:[3,3,3,3],存护:[4,4,2,3],丰饶:[4,4,3,2],虚无:[4,4,2,3]}},
- {name:'翁法洛斯',paths:[['毁灭',11],['巡猎',11],['智识',11],['同谐',12],['存护',12],['丰饶',11],['虚无',11],['记忆',11]],neutral:45,neutralRarity:[22,9,9,5],
-  rarity:{毁灭:[4,3,2,2],巡猎:[3,4,2,2],智识:[4,3,2,2],同谐:[4,3,3,2],存护:[3,4,2,3],丰饶:[3,4,2,2],虚无:[3,3,3,2],记忆:[3,3,2,3]}},
- {name:'二相乐园',paths:[['毁灭',10],['巡猎',10],['智识',10],['同谐',10],['存护',10],['丰饶',10],['虚无',10],['记忆',10],['欢愉',10]],neutral:45,neutralRarity:[22,9,9,5],
-  rarity:{毁灭:[3,3,2,2],巡猎:[3,3,2,2],智识:[3,3,2,2],同谐:[3,3,2,2],存护:[3,3,2,2],丰饶:[3,3,2,2],虚无:[3,3,2,2],记忆:[3,3,2,2],欢愉:[3,3,2,2]}}
+ {
+  "name": "踏上旅途",
+  "target": 289,
+  "class": 206,
+  "neutral": 83,
+  "rarities": [
+   152,
+   58,
+   38,
+   41
+  ],
+  "paths": [
+   [
+    "毁灭",
+    29
+   ],
+   [
+    "巡猎",
+    30
+   ],
+   [
+    "智识",
+    29
+   ],
+   [
+    "同谐",
+    29
+   ],
+   [
+    "存护",
+    30
+   ],
+   [
+    "丰饶",
+    30
+   ],
+   [
+    "虚无",
+    29
+   ]
+  ],
+  "neutralRarity": [
+   43,
+   14,
+   9,
+   17
+  ],
+  "rarity": {
+   "毁灭": [
+    15,
+    6,
+    4,
+    4
+   ],
+   "巡猎": [
+    16,
+    7,
+    5,
+    2
+   ],
+   "智识": [
+    15,
+    6,
+    4,
+    4
+   ],
+   "同谐": [
+    15,
+    6,
+    4,
+    4
+   ],
+   "存护": [
+    17,
+    6,
+    4,
+    3
+   ],
+   "丰饶": [
+    16,
+    7,
+    4,
+    3
+   ],
+   "虚无": [
+    15,
+    6,
+    4,
+    4
+   ]
+  },
+  "cost": {
+   "0": 5,
+   "1": 48,
+   "2": 72,
+   "3": 54,
+   "4": 38,
+   "5": 19,
+   "6": 18,
+   "7": 18,
+   "8": 10,
+   "9": 6,
+   "10": 1
+  },
+  "types": {
+   "随从": 179,
+   "法术": 99
+  }
+ },
+ {
+  "name": "模拟宇宙",
+  "paths": [
+   [
+    "毁灭",
+    13
+   ],
+   [
+    "巡猎",
+    13
+   ],
+   [
+    "智识",
+    13
+   ],
+   [
+    "同谐",
+    13
+   ],
+   [
+    "存护",
+    13
+   ],
+   [
+    "丰饶",
+    13
+   ],
+   [
+    "虚无",
+    12
+   ]
+  ],
+  "neutral": 45,
+  "neutralRarity": [
+   22,
+   9,
+   9,
+   5
+  ],
+  "rarity": {
+   "毁灭": [
+    4,
+    4,
+    3,
+    2
+   ],
+   "巡猎": [
+    4,
+    4,
+    2,
+    3
+   ],
+   "智识": [
+    4,
+    4,
+    3,
+    2
+   ],
+   "同谐": [
+    4,
+    4,
+    2,
+    3
+   ],
+   "存护": [
+    4,
+    4,
+    3,
+    2
+   ],
+   "丰饶": [
+    4,
+    4,
+    2,
+    3
+   ],
+   "虚无": [
+    3,
+    3,
+    3,
+    3
+   ]
+  },
+  "target": 135,
+  "class": 90,
+  "rarities": [
+   49,
+   36,
+   27,
+   23
+  ]
+ },
+ {
+  "name": "匹诺康尼",
+  "paths": [
+   [
+    "毁灭",
+    13
+   ],
+   [
+    "巡猎",
+    13
+   ],
+   [
+    "智识",
+    13
+   ],
+   [
+    "同谐",
+    12
+   ],
+   [
+    "存护",
+    13
+   ],
+   [
+    "丰饶",
+    13
+   ],
+   [
+    "虚无",
+    13
+   ]
+  ],
+  "neutral": 45,
+  "neutralRarity": [
+   22,
+   9,
+   9,
+   5
+  ],
+  "rarity": {
+   "毁灭": [
+    4,
+    4,
+    3,
+    2
+   ],
+   "巡猎": [
+    4,
+    4,
+    2,
+    3
+   ],
+   "智识": [
+    4,
+    4,
+    3,
+    2
+   ],
+   "同谐": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "存护": [
+    4,
+    4,
+    2,
+    3
+   ],
+   "丰饶": [
+    4,
+    4,
+    3,
+    2
+   ],
+   "虚无": [
+    4,
+    4,
+    2,
+    3
+   ]
+  },
+  "target": 135,
+  "class": 90,
+  "rarities": [
+   49,
+   36,
+   27,
+   23
+  ]
+ },
+ {
+  "name": "差分宇宙",
+  "paths": [
+   [
+    "毁灭",
+    13
+   ],
+   [
+    "巡猎",
+    13
+   ],
+   [
+    "智识",
+    13
+   ],
+   [
+    "同谐",
+    12
+   ],
+   [
+    "存护",
+    13
+   ],
+   [
+    "丰饶",
+    13
+   ],
+   [
+    "虚无",
+    13
+   ]
+  ],
+  "neutral": 45,
+  "neutralRarity": [
+   22,
+   9,
+   9,
+   5
+  ],
+  "rarity": {
+   "毁灭": [
+    4,
+    4,
+    3,
+    2
+   ],
+   "巡猎": [
+    4,
+    4,
+    2,
+    3
+   ],
+   "智识": [
+    4,
+    4,
+    3,
+    2
+   ],
+   "同谐": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "存护": [
+    4,
+    4,
+    2,
+    3
+   ],
+   "丰饶": [
+    4,
+    4,
+    3,
+    2
+   ],
+   "虚无": [
+    4,
+    4,
+    2,
+    3
+   ]
+  },
+  "target": 135,
+  "class": 90,
+  "rarities": [
+   49,
+   36,
+   27,
+   23
+  ]
+ },
+ {
+  "name": "翁法洛斯",
+  "paths": [
+   [
+    "毁灭",
+    11
+   ],
+   [
+    "巡猎",
+    11
+   ],
+   [
+    "智识",
+    11
+   ],
+   [
+    "同谐",
+    12
+   ],
+   [
+    "存护",
+    12
+   ],
+   [
+    "丰饶",
+    11
+   ],
+   [
+    "虚无",
+    11
+   ],
+   [
+    "记忆",
+    11
+   ]
+  ],
+  "neutral": 45,
+  "neutralRarity": [
+   22,
+   9,
+   9,
+   5
+  ],
+  "rarity": {
+   "毁灭": [
+    4,
+    3,
+    2,
+    2
+   ],
+   "巡猎": [
+    3,
+    4,
+    2,
+    2
+   ],
+   "智识": [
+    4,
+    3,
+    2,
+    2
+   ],
+   "同谐": [
+    4,
+    3,
+    3,
+    2
+   ],
+   "存护": [
+    3,
+    4,
+    2,
+    3
+   ],
+   "丰饶": [
+    3,
+    4,
+    2,
+    2
+   ],
+   "虚无": [
+    3,
+    3,
+    3,
+    2
+   ],
+   "记忆": [
+    3,
+    3,
+    2,
+    3
+   ]
+  },
+  "target": 135,
+  "class": 90,
+  "rarities": [
+   49,
+   36,
+   27,
+   23
+  ]
+ },
+ {
+  "name": "二相乐园",
+  "paths": [
+   [
+    "毁灭",
+    10
+   ],
+   [
+    "巡猎",
+    10
+   ],
+   [
+    "智识",
+    10
+   ],
+   [
+    "同谐",
+    10
+   ],
+   [
+    "存护",
+    10
+   ],
+   [
+    "丰饶",
+    10
+   ],
+   [
+    "虚无",
+    10
+   ],
+   [
+    "记忆",
+    10
+   ],
+   [
+    "欢愉",
+    10
+   ]
+  ],
+  "neutral": 45,
+  "neutralRarity": [
+   22,
+   9,
+   9,
+   5
+  ],
+  "rarity": {
+   "毁灭": [
+    3,
+    3,
+    2,
+    2
+   ],
+   "巡猎": [
+    3,
+    3,
+    2,
+    2
+   ],
+   "智识": [
+    3,
+    3,
+    2,
+    2
+   ],
+   "同谐": [
+    3,
+    3,
+    2,
+    2
+   ],
+   "存护": [
+    3,
+    3,
+    2,
+    2
+   ],
+   "丰饶": [
+    3,
+    3,
+    2,
+    2
+   ],
+   "虚无": [
+    3,
+    3,
+    2,
+    2
+   ],
+   "记忆": [
+    3,
+    3,
+    2,
+    2
+   ],
+   "欢愉": [
+    3,
+    3,
+    2,
+    2
+   ]
+  },
+  "target": 135,
+  "class": 90,
+  "rarities": [
+   49,
+   36,
+   27,
+   23
+  ]
+ }
 ]
 function expansionTreeDialog(){
  const target={total:0,class:0,neutral:0},now={total:0,class:0,neutral:0},targetR={},nowR={}
@@ -326,8 +909,8 @@ function expansionTreeDialog(){
   nowR[c.rarity]=(nowR[c.rarity]||0)+1
  }
  for(const p of EXPANSION_PLAN){
-  target.total+=135; target.class+=90; target.neutral+=p.neutral
-  for(const [r,n] of EXPANSION_RARITIES)targetR[r]=(targetR[r]||0)+n
+  target.total+=p.target||135; target.class+=p.class||90; target.neutral+=p.neutral
+  EXPANSION_RARITIES.forEach(([r],i)=>targetR[r]=(targetR[r]||0)+((p.rarities||[])[i]||0))
  }
  const node=(action,label,meta,cls='')=>'<button type="button" data-a="'+action+'" class="tree-link '+cls+'" title="点击跳到图鉴并按此行筛选"><span class="tree-label">'+esc(label)+'</span><span class="tree-meta">'+esc(meta)+'</span><span class="tree-go" aria-hidden="true">↗</span></button>'
  const gap=(tn,cn)=>tn===cn?'已达标':tn>cn?'不足 '+(tn-cn):'超出 '+(cn-tn)
@@ -336,27 +919,39 @@ function expansionTreeDialog(){
   const plan=EXPANSION_PLAN[ei]
   const cur=current[plan.name]||{total:0,class:0,neutral:0,paths:{},rarity:{}}
   blocks.push('<div class="tree-group">')
-  blocks.push('<div class="tree-line">'+node('treeJump:'+ei+':-1','├─ '+plan.name,'目标 135 ｜ 现有 '+cur.total+' ｜ '+gap(135,cur.total),'tree-expand')+'</div>')
-  blocks.push('<div class="tree-line tree-info"><span>│  职业：目标 90 ｜ 现有 '+cur.class+' ｜ 中立：目标 45 ｜ 现有 '+cur.neutral+'</span></div>')
+  blocks.push('<div class="tree-line">'+node('treeJump:'+ei+':-1','├─ '+plan.name,'目标 '+(plan.target||135)+' ｜ 现有 '+cur.total+' ｜ '+gap(plan.target||135,cur.total),'tree-expand')+'</div>')
+  blocks.push('<div class="tree-line tree-info"><span>│  职业：目标 '+(plan.class||90)+' ｜ 现有 '+cur.class+' ｜ 中立：目标 '+plan.neutral+' ｜ 现有 '+cur.neutral+'</span></div>')
   plan.paths.forEach(([path,tn],pi)=>{
    const cn=cur.paths[path]||0
    blocks.push('<div class="tree-line">'+node('treeJump:'+ei+':'+pi,'│  ├─ '+path,'目标 '+tn+' ｜ 现有 '+cn+' ｜ '+gap(tn,cn),'tree-path')+'</div>')
   })
   const cnNeutral=cur.paths['中立']||0
   blocks.push('<div class="tree-line">'+node('treeJump:'+ei+':-2','│  ├─ 中立','目标 '+plan.neutral+' ｜ 现有 '+cnNeutral+' ｜ '+gap(plan.neutral,cnNeutral),'tree-neutral')+'</div>')
-  EXPANSION_RARITIES.forEach(([rarity,tn],ri)=>{
+  EXPANSION_RARITIES.forEach(([rarity],ri)=>{
+   const tn=(plan.rarities||[])[ri]||0
    const cn=cur.rarity[rarity]||0
    const prefix=ri===EXPANSION_RARITIES.length-1?'│  └─ ':'│  ├─ '
    blocks.push('<div class="tree-line">'+node('treeJumpRarity:'+ei+':'+ri,prefix+rarity,'目标 '+tn+' ｜ 现有 '+cn+' ｜ '+gap(tn,cn),'tree-rarity')+'</div>')
   })
   blocks.push('</div>')
  }
+ // Core set 290-cost/type quotas: only minions/spells are constrained; blessings/derivatives are not.
+ const core=DB.source.filter(c=>c.expansion==='踏上旅途')
+ const corePlan=EXPANSION_PLAN.find(p=>p.name==='踏上旅途')
+ const coreCost={},coreType={}
+ for(const c of core){coreCost[c.cost]=(coreCost[c.cost]||0)+1; coreType[c.type]=(coreType[c.type]||0)+1}
+ blocks.push('<div class="tree-group"><div class="tree-line"><span class="tree-label">费用配额（踏上旅途核心，目标 '+ (corePlan.cost?Object.values(corePlan.cost).reduce((a,b)=>a+b,0):0) +' 张）</span></div>')
+ for(let cost=0;cost<=10;cost++){
+  const tn=(corePlan.cost||{})[cost]||0, cn=coreCost[cost]||0
+  blocks.push('<div class="tree-line tree-info"><span>'+cost+' 费：目标 '+tn+' ｜ 现有 '+cn+' ｜ '+gap(tn,cn)+'</span></div>')
+ }
+ blocks.push('<div class="tree-line tree-info"><span>类型：随从目标 '+((corePlan.types||{})['随从']||0)+' ｜ 现有 '+(coreType['随从']||0)+' ｜ '+gap((corePlan.types||{})['随从']||0,coreType['随从']||0)+'；法术目标 '+((corePlan.types||{})['法术']||0)+' ｜ 现有 '+(coreType['法术']||0)+' ｜ '+gap((corePlan.types||{})['法术']||0,coreType['法术']||0)+'；祝福/衍生物不设核心目标</span></div></div>')
  const diff=target.total-now.total
  const summary='现有 '+now.total+' / 目标 '+target.total+'，'+(diff>0?'不足 '+diff:diff<0?'超出 '+(-diff):'已达标')+'；职业 现有 '+now.class+' / 目标 '+target.class+'，中立 现有 '+now.neutral+' / 目标 '+target.neutral+'；稀有度（普通/稀有/史诗/传说） '+EXPANSION_RARITIES.map(([r])=>nowR[r]||0).join('/')+' / 目标 '+EXPANSION_RARITIES.map(([r])=>targetR[r]).join('/')
- const body='<div class="article"><p class="muted">目标树按 8×135、全部保留、7→8→9、炉石 49普通/36稀有/27史诗/23传说稀有度模板生成；当前数据为 1158 张：在 1080 张基础上，78 名 5★角色全部为传说、78 张 5★终结技牌设为史诗法术牌；旧目标 8×135/49/36/27/23 保留，现有六包超过旧目标。</p>'+
+ const body='<div class="article"><p class="muted">目标树按「踏上旅途」核心 289（7命途+83中立、炉石152/58/38/41、179随从/99法术、费用曲线）+ 其余5包各135生成；当前数据为 1158 张：「踏上旅途」1.0 核心 312 张（5★25/4★19/44角色），目标 289；其余 5 包各 135 张目标合计 964。总目标 964，当前超出 194；核心超出 23。全库 5★78/4★23、5★终结技 78 张。</p>'+
   '<p class="muted">点击扩展、命途、中立或稀有度行跳转到图鉴并自动筛选；筛选后的标题会显示目标数量。</p>'+
   '<p class="tree-summary">'+esc(summary)+'</p><div class="tree-view">'+blocks.join('')+'</div>'+
-  '<p class="muted">说明：现有 1.0/1.1 标准光锥统一归入初始「黑塔空间站」；1.0/1.1 角色与敌人按派系/地区归入贝洛伯格、仙舟或黑塔；其余按版本/剧情归入。新增牌按模拟宇宙/差分宇宙内容补足；9 张无版本命途工坊（毁灭星神/绝灭大君）8 张归翁法洛斯、幻胧归仙舟罗浮。</p>'+
+  '<p class="muted">说明：「踏上旅途」只含 1.0–1.6 的 312 张牌（25名5★、19名4★、44名角色）；2.4–2.7 仙舟 9 角色/72 张与幻胧归入匹诺康尼；3.0/4.0 的 49 张模拟宇宙/差分宇宙牌与 3 张未标注 SU 牌按来源归回模拟宇宙/差分宇宙。9 张命途工坊牌 8 张归翁法洛斯，幻胧归匹诺康尼。</p>'+
   '<p class="muted"><a href="https://github.com/SamFirefly096/astral-duel/blob/main/design/expansion-tree.md" target="_blank" rel="noreferrer">查看完整卡名树（含 1158 张卡名）</a></p></div>'
  dialog('版本树',body,'wide')
 }
@@ -500,7 +1095,7 @@ function openEditor(id,scroll=0){
   (!creating?'<label>命途 '+choose('path',Object.fromEntries([...paths,'中立'].map(v=>[v,v])),d.path)+'</label>':'')+
   (!creating?secondarySelect(d):'')+
   (!creating?'<label>稀有度 '+choose('rarity',Object.fromEntries(['普通','稀有','史诗','传说'].map(v=>[v,v])),d.rarity)+'</label>':'')+
-  '<label>扩展 '+choose('expansion',Object.fromEntries(Forge.expansions.map(v=>[v,v])),d.expansion||'黑塔空间站')+'</label>'+
+  '<label>扩展 '+choose('expansion',Object.fromEntries(Forge.expansions.map(v=>[v,v])),d.expansion||'踏上旅途')+'</label>'+
   '</div>'+
   '<p class="muted">类型为「衍生物」的牌保留在图鉴与星穹数据库，但不能加入卡组构筑。</p>'
  const manualRelated=[...new Set(d.related||[])]
@@ -851,7 +1446,7 @@ function gapLabel(current,target){
  return d<0?'不足 '+(-d):d>0?'超出 '+d:'已达标'
 }
 function rarityOptionsHTML(selected,f,counts){
- const scope=f.expansion?(f.path?(f.path==='中立'?'本包中立':'本包命途'):'本包'):(f.path?(f.path==='中立'?'八包中立':'八包命途'):'八包')
+ const scope=f.expansion?(f.path?(f.path==='中立'?'本包中立':'本包命途'):'本包'):(f.path?(f.path==='中立'?'六包中立':'六包命途'):'六包')
  return '<option value="">稀有度</option>'+EXPANSION_RARITIES.map(([rarity])=>{
   const target=targetForFilters({...f,rarity})
   const gap=counts?gapLabel(counts[rarity]??0,target):''
@@ -865,14 +1460,14 @@ function targetForFilters(f){
   const plan=EXPANSION_PLAN.find(p=>p.name===f.expansion)
   if(!plan)return null
   if(specificPath)return specificRarity?pathRarityTarget(plan,f.path,f.rarity):pathTarget(plan,f.path)
-  if(specificRarity){const row=EXPANSION_RARITIES.find(([k])=>k===f.rarity);return row?row[1]:0}
-  return 135
+  if(specificRarity){const i=RARITY_INDEX[f.rarity];return i==null?0:((plan.rarities||[])[i]||0)}
+  return plan.target||135
  }
  if(specificPath){
   return EXPANSION_PLAN.reduce((n,plan)=>n+(specificRarity?pathRarityTarget(plan,f.path,f.rarity):pathTarget(plan,f.path)),0)
  }
- if(specificRarity){const row=EXPANSION_RARITIES.find(([k])=>k===f.rarity);return row?row[1]*EXPANSION_PLAN.length:0}
- return 1080
+ if(specificRarity){const i=RARITY_INDEX[f.rarity];return i==null?0:EXPANSION_PLAN.reduce((n,plan)=>n+((plan.rarities||[])[i]||0),0)}
+ return 964
 }
 function filterBarHTML(){
  const versions=[...new Set(pool.map(c=>c.version).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))

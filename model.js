@@ -63,7 +63,7 @@
   if(c.type!=='祝福')c.field='无'
   return c
  }
- const EXPANSIONS=['黑塔空间站','模拟宇宙','雅利洛-VI号','仙舟罗浮','匹诺康尼','差分宇宙','翁法洛斯','二相乐园']
+ const EXPANSIONS=['踏上旅途','模拟宇宙','匹诺康尼','差分宇宙','翁法洛斯','二相乐园']
  const EXTRA_PATHS=['繁育','神秘','纯美','均衡','不朽','终末','开拓']
  const pathList=c=>c?.paths?.length?c.paths:(c?.path?[c.path]:[])
  const inPath=(c,path)=>!!c&&(c.path===path||(c.paths||[]).includes(path))
@@ -244,7 +244,7 @@
   const baseType=skill?'法术':(hero?.type||'随从')
   const card={id,key:'custom-'+id,name:skill?.name||hero?.name||'新卡牌',version:hero?.version||'1.0',
    type:baseType,path:hero?.path||'毁灭',rarity:skill?((hero?.key?.startsWith('hsr-c-')&&hero?.rarity==='传说')?'史诗':(hero?.rarity||'普通')):(hero?.rarity||'普通'),cost:skill?2:3,
-   atk:baseType==='法术'||baseType==='祝福'?0:3,hp:baseType==='法术'||baseType==='祝福'?0:3,group:hero?.group||'自制',set:'自制卡牌',source:'命途工坊',expansion:hero?.expansion||'黑塔空间站',
+   atk:baseType==='法术'||baseType==='祝福'?0:3,hp:baseType==='法术'||baseType==='祝福'?0:3,group:hero?.group||'自制',set:'自制卡牌',source:'命途工坊',expansion:hero?.expansion||'踏上旅途',
    tags:hero?[hero.name,skill?.kind].filter(Boolean).join('、'):'',lore:skill?'【'+skill.kind+'】'+skill.name+'：'+source:hero?.lore||'',
    kw:'',traits:'',text:'',extra:0,boost:'',field:baseType==='祝福'?'普通':'无',uses:0,params:{},native:false,target:'',effects:[{when:'play',action:'draw',n:1}]}
   if(hero){
