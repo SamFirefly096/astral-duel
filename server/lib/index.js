@@ -245,7 +245,16 @@ async function loadForgeRuntime() {
   ) {
     throw new Error("model.js 未导出 AI 解析所需的校验信息");
   }
-  return { forge, tokens: Array.isArray(context.DB?.tokens) ? context.DB.tokens : [] };
+  let derivatives=[];
+  try{
+    const cards=JSON.parse((await readFile(CARDS_FILE,"utf8")).replace(/^\uFEFF/,""));
+    if(Array.isArray(cards))derivatives=cards.filter(c=>c&&c.kind==="衍生物"&&!c.deleted);
+  }catch{
+    derivatives=[];
+  }
+  if(context.DB)context.DB.derivatives=derivatives;
+  const baseTokens=Array.isArray(context.DB?.tokens) ? context.DB.tokens : [];
+  return { forge, tokens: [...baseTokens, ...derivatives] };
 }
 
 function cleanMessage(value) {

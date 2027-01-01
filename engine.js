@@ -3,10 +3,11 @@ globalThis.RailInit = function RailInit(){
 const {cards:C,powers} = DB
 const pool = C.slice(1).filter(c=>c&&!c.deleted)
 const derivative=c=>c?.kind==='衍生物'
+const summonable=key=>(DB.tokens||[]).find(x=>x.key===key)||(DB.derivatives||[]).find(x=>x.key===key)
 const native = x=>C[x?.id]?.native===false?0:x?.id
 const val = x=>C[x.id].params
-const token = (id,name,type,text,kw='') => C[id]={id,name,type,text,kw,cost:0,atk:1,hp:1,path:'中立',rarity:'普通',set:'衍生牌',extra:0}
-for(const t of DB.tokens||[])C[t.id]={...t,field:t.field||'无',uses:0,extra:0,boost:'',params:t.params||{},native:false,effects:t.effects||[]}
+const token = (id,name,type,text,kw='') => C[id]={id,kind:'衍生物',name,type,text,kw,cost:0,atk:1,hp:1,path:'中立',rarity:'普通',set:'衍生牌',extra:0}
+for(const t of DB.tokens||[])C[t.id]={...t,kind:t.kind||'衍生物',field:t.field||'无',uses:0,extra:0,boost:'',params:t.params||{},native:false,effects:t.effects||[]}
 token(107,'后手补给','法','仅在本回合获得 1 点战技点。')
 token(108,'虫群','随','虫群。','虫群')
 token(109,'猫猫糕','随','谢幕：恢复你的英雄 1 点生命。','谢幕')
@@ -364,7 +365,7 @@ class Duel {
    case 'windT':if(t)t.wind=(t.wind||0)+n;break
    case 'freezeT':if(t&&!t.hero)t.freeze=true;break
    case 'summon':{
-    const tok=(DB.tokens||[]).find(x=>x.key===token)
+    const tok=summonable(token)
     if(tok)for(let i=0;i<n;i++)this.summon(p,{id:tok.id,gen:true})
     break
    }

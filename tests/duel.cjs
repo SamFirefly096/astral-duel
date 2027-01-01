@@ -36,6 +36,14 @@ assert.equal(Forge.kind({key:'hsr-e-1',kind:'衍生物'}),'衍生物')
  assert.throws(()=>Forge.validateCard({...base,kind:'不存在'}),/卡牌分类不合法/)
  assert.throws(()=>Forge.validateCard({...base,type:'法'},base),/卡牌身份/)
 }
+// Manual related cards are validated and stored by key; self and duplicate links are rejected.
+{
+ const base=cards[121]
+ assert.doesNotThrow(()=>Forge.validateCard({...base,related:['hsr-e-8013141']}))
+ assert.throws(()=>Forge.validateCard({...base,related:[base.key]}),/关联卡牌/)
+ assert.throws(()=>Forge.validateCard({...base,related:['hsr-e-8013141','hsr-e-8013141']}),/关联卡牌不能重复/)
+ assert.throws(()=>Forge.validateCard({...base,related:'hsr-e-8013141'}),/关联卡牌格式/)
+}
 // A derivative card cannot enter a deck; playableDeck replaces it for existing saves.
 {
  const d=decks[0],id=d.cards[0],prev=cards[id].kind
@@ -48,7 +56,8 @@ assert.equal(Forge.kind({key:'hsr-e-1',kind:'衍生物'}),'衍生物')
  }finally{if(prev===undefined)delete cards[id].kind;else cards[id].kind=prev}
 }
 // Neutral enemies are all buildable under the renamed path, and legacy drafts can be migrated.
-assert.equal(DB.source.filter(c=>c.path==='中立').length,303)
+// 反物质引擎（2.4） is now a 毁灭 derivative summoned by 末日兽, so one enemy no longer carries 中立.
+assert.equal(DB.source.filter(c=>c.path==='中立').length,302)
 assert.equal(DB.source.filter(c=>c.path==='开拓').length,0)
 assert.equal(Forge.migrateCard({path:'开拓',name:'旧牌'}).path,'中立')
 assert.equal(Forge.migrateCard({path:'毁灭',name:'旧牌'}).path,'毁灭')
@@ -284,6 +293,18 @@ for(const path of paths){
   const tok=(DB.tokens||[]).find(t=>t.name==='神君')
   assert(tok&&g.me.board.some(u=>u.id===tok.id),'神君未登场')
  }
+}
+
+// A derivative card can be summoned by a card effect, and the relation is real:
+// 末日兽 summons 反物质引擎（2.4）, which is a 毁灭 derivative.
+{
+ assert.equal(Forge.kind(cards[440]),'衍生物')
+ assert.equal(cards[440].path,'毁灭')
+ assert(DB.cards[205].text.includes('反物质引擎（2.4）'))
+ const g=fixture('毁灭'),target=unit(g,dummy.id,g.opp)
+ put(g,205,target)
+ settle(g)
+ assert(g.me.board.some(u=>u.id===440),'末日兽未召唤反物质引擎')
 }
 
 // Two spells on one minion give two independent bonuses and triggers.

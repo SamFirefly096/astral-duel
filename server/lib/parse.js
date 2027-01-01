@@ -239,7 +239,7 @@ ${rowTargets}
 - 触发效果（when 不是 play）：行内 target 必须明确写 self / enemyHero / ownHero / random* / random / randomMinion / attack，不能依赖 chosen。只有“攻击后指向被攻击者”用 attack。
 - 不需要目标的行不写 target。
 - 数值 n：1–10 的整数；scry（推演）最多 5。没有写数值时按 1 处理。模板不含 {n} 的动作 n 写 1。
-- 召唤动作 summon 必须带 token，只能使用以下 token：
+- 召唤动作 summon 必须带 token，只能使用以下召唤物/衍生物 token：
 ${tokenLines}
 - 词义对照：冰冻→iceT（目标失去下一次攻击机会，不叠加）；禁锢→freezeT；感电→shockT；风化→windT；燃烧→burnT（单个目标）/burnAll（所有敌方角色）/burn（敌方英雄）；侵蚀→erodeT；护盾→shieldT/shieldAll/shield；恢复生命→healT/healAll/heal；失去攻击→weakenT/weakenAll；随机弃掉→discard；己方英雄受伤→self；获得战技点→mana；抽牌→draw。
 - “所有敌方随从”→area；“所有敌方角色”→sweep；“所有友方随从”→buffAll；“使己方所有随从获得 +X/+X”→buffAll；“己方全体角色获得护盾”→shieldAll；“己方全体角色恢复生命”→healAll。
@@ -379,7 +379,7 @@ export function normalizeParseResult(raw, { forge, tokens, card }) {
     if (action === "summon") {
       const token = stringValue(row.token, 100);
       if (!token || !tokenKeys.has(token)) {
-        warn(`第 ${index + 1} 条效果需要有效的召唤物 token，已忽略。`);
+        warn(`第 ${index + 1} 条效果需要有效的召唤物/衍生物 token，已忽略。`);
         return;
       }
       const next = { when, action, n, token };

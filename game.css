@@ -353,6 +353,16 @@ aside{width:max(29vw,226px);padding:2rem;display:flex;flex-direction:column;back
 .editor input{user-select:text;-webkit-user-select:text}
 .db-ops{flex-wrap:wrap;gap:1.4rem;margin:1.6rem 0 3rem}
 .db-ops button,.db-ops a{flex:1;padding:0 1.6rem}
+.info h3{color:var(--gold);margin:1.8rem 0 .8rem}
+.related-list{display:flex;flex-wrap:wrap;gap:1rem;margin:1rem 0 2.4rem}
+.related-list button{flex:0 1 auto;min-height:max(28px,4.6rem);padding:0 1.5rem}
+.related-list small{display:inline;margin:0 0 0 .6rem;color:#b1c1da;font-size:.82em}
+.related-edit{margin:1.6rem 0 2rem;padding-top:1rem;border-top:1px solid #bba57a55}
+.related-chips{display:flex;flex-wrap:wrap;gap:.8rem;margin:1rem 0}
+.related-chips button{flex:0 1 auto;padding:0 1.4rem}
+.related-pick{display:flex;gap:1rem;align-items:center;margin:1rem 0}
+.related-pick select{flex:1;min-width:0;max-width:100%}
+.related-pick button{flex:none;padding:0 1.4rem}
 @media(max-height:550px){
  .window.editor{width:94vw;padding:2.5rem 4rem}
  .editor-body{grid-template-columns:33% 1fr}

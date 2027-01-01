@@ -68,7 +68,7 @@ const decks=()=>defaults.concat(custom).map(Rail.playableDeck)
 const classicReady=p=>pool.filter(c=>c.path===p&&Forge.kind(c)!=='衍生物').reduce((n,c)=>n+maxCopies(c.id),0)>=15
 let selected=Math.min(read('selected',0),decks().length-1),enemy=-1,settings=read('settings',{audio:true,fast:false,motion:true})
 let screen='home',timer,g,opponent,off=[],intent=null,sorting=null,answer=null,finished=false
-let edit=null,filters={},popupReturn=null
+let edit=null,filters={},popupReturn=null,relatedStack=[]
 const allTraits=()=>[...new Set(pool.flatMap(c=>Forge.traits(c.traits)))].sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}))
 const cardKinds=['角色','光锥','敌人','衍生物','命途工坊']
 let ac,toastTimer,aiBusy=false,aiAbort=null
@@ -96,6 +96,7 @@ function dialog(title,body,cls='',lock=false){
 function close(){
  if(writing)return
  if(aiAbort){const abort=aiAbort;aiAbort=null;abort.abort()}
+ relatedStack=[]
  modal.innerHTML=''
  if(popupReturn){const fn=popupReturn;popupReturn=null;fn();return}
  if(screen==='duel')schedule()
@@ -145,6 +146,8 @@ function applyCard(raw){
  value.kw=Forge.keywords(value.kw).join('；')
  if(value.traits!=null)value.traits=[...new Set(Forge.traits(value.traits))].join('；')
  if(!value.native)value.text=render(value).text
+ const summoners=summonersOf(value.key,value.id)
+ if(summoners.length&&(value.deleted||Forge.kind(value)!=='衍生物'))throw Error('仍被「'+summoners[0].name+'」的召唤效果引用，请先修改那张牌的召唤效果')
  if(idx<0){
   DB.source.push(value)
   C[value.id]=render(value)
@@ -156,6 +159,7 @@ function applyCard(raw){
  if(value.deleted&&at>=0)pool.splice(at,1)
  if(!value.deleted&&at<0)pool.push(card)
  if(value.id<10001){const record=catalog.find(d=>d.id===value.id);if(record){record.traits=value.traits;record.path=value.path;record.kind=Forge.kind(value)}}
+ DB.derivatives=DB.source.filter(c=>Forge.kind(c)==='衍生物'&&!c.deleted)
 }
 function persistPool(){
  try{localStorage.setItem('astral.edits.v1',JSON.stringify(getVersions()));return true}
@@ -201,6 +205,7 @@ function draftSummary(card){
  if(JSON.stringify(base.params)!==JSON.stringify(card.params))tags.push('参数')
  if(JSON.stringify(base.kw)!==JSON.stringify(card.kw))tags.push('关键词')
  if((base.traits||'')!==(card.traits||''))tags.push('特性')
+ if(JSON.stringify(base.related||[])!==JSON.stringify(card.related||[]))tags.push('关联卡牌')
  if((base.target||'')!==(card.target||''))tags.push('打出目标')
  if(base.native!==card.native)tags.push('原有效果开关')
  return tags.join('；')||(JSON.stringify(base)===JSON.stringify(card)?'已修改':'其他字段')
@@ -208,10 +213,13 @@ function draftSummary(card){
 function removeNewCard(id){
  const idx=DB.source.findIndex(c=>c.id===id)
  if(idx<0)return
+ const refs=summonersOf(DB.source[idx].key,id)
+ if(refs.length)throw Error('仍被「'+refs[0].name+'」的召唤效果引用，请先修改那张牌的召唤效果')
  const at=pool.indexOf(C[id])
  if(at>=0)pool.splice(at,1)
  delete C[id]
  DB.source.splice(idx,1)
+ DB.derivatives=DB.source.filter(c=>Forge.kind(c)==='衍生物'&&!c.deleted)
 }
 function draftDialog(){
  const drafts=getVersions()
@@ -305,7 +313,10 @@ function skillList(id){
  if(!c)return toast('未找到资料')
  const list=Forge.skills(c).map((sk,k)=>'<details open><summary>'+esc(sk.kind+' · '+sk.name)+'</summary><p>'+esc(sk.body)+'</p>'+btn('newCard:'+id+':'+k,'据此创建新卡','plain')+'</details>').join('')
  const intro=DB.profiles?.[c.key]
- const links=cardLinks(c).map(v=>btn((v.deleted?'restorePrompt:':'view:')+v.id,esc(v.name)+(v.deleted?' · 已删除':' · #'+v.id),'plain')).join('')
+ const baseLinks=cardLinks(c),known=new Set(baseLinks.map(v=>v.id))
+ const extraLinks=sourceRelated(c).filter(v=>!v.token&&!known.has(v.id))
+ const links=baseLinks.map(v=>btn((v.deleted?'restorePrompt:':'relatedCard:')+v.id,esc(v.name)+(v.deleted?' · 已删除':' · #'+v.id),'plain')).join('')+
+  extraLinks.map(v=>btn('relatedCard:'+v.id,esc(v.name)+(v.deleted?'（已删除）':'')+' <small>'+esc(v.labels.join('、'))+'</small>','plain')).join('')
  const related=catalog.filter(d=>d.owner?.id===id||c.owner?.id===d.id).map(d=>btn('skills:'+d.id,esc(d.name)+' · '+d.kind,'plain')).join('')
  const meta=[c.kind,c.version,c.path,c.group,c.element,c.rank,c.weak&&'弱点 '+c.weak,c.traits&&'特性 '+c.traits,c.kind==='衍生物'&&c.type==='随'&&c.atk+'/'+c.hp].filter(Boolean).join(' · ')
  dialog(esc(c.name),'<div class="article"><p>'+esc(meta)+'</p>'+(intro?'<h3>角色介绍</h3><p class="profile">'+esc(intro)+'</p>':'')+'<h3>关联卡牌</h3><div class="db-ops">'+(links||'尚未制卡')+'</div>'+(related?'<h3>相关资料</h3><div class="db-ops">'+related+'</div>':'')+(list||'<p>'+esc(c.lore||c.text||'暂无技能说明')+'</p>')+'</div><div class="actions">'+btn('returnStars','返回检索','plain')+gold('newCard:'+id,'据此创建新卡')+'</div>','wide')
@@ -315,6 +326,94 @@ function sourceButtons(c){
  const links=record?[btn('skills:'+record.id,'星穹资料','plain')]:[]
  for(const t of catalog.filter(t=>(t.owner&&t.owner.id===record?.id)||c.effects.some(r=>r.token===t.key)))links.push(btn('skills:'+t.id,esc(t.name),'plain'))
  return links.join('')
+}
+
+function customSummons(ops,out){
+ if(!Array.isArray(ops))return out
+ for(const op of ops){
+  if(!op||typeof op!=='object')continue
+  if(op.do==='summon'&&typeof op.token==='string')out.push(op.token)
+  for(const key of ['then','else','body'])if(Array.isArray(op[key]))customSummons(op[key],out)
+ }
+ return out
+}
+function summonKeysOf(card){
+ const keys=[]
+ for(const row of card?.effects||[]){
+  if(row.action==='summon'&&row.token)keys.push(row.token)
+  if(row.action==='custom')customSummons(row.custom,keys)
+ }
+ return [...new Set(keys)]
+}
+function summonersOf(key,exceptId){
+ if(!key)return []
+ return DB.source.filter(c=>c.id!==exceptId&&summonKeysOf(c).includes(key))
+}
+function relationTarget(key){
+ const card=DB.source.find(c=>c.key===key)
+ if(card)return {id:card.id,name:card.name,kind:Forge.kind(card),token:false,deleted:!!card.deleted}
+ const token=(DB.tokens||[]).find(t=>t.key===key)
+ if(token)return {id:token.id,name:token.name,kind:'衍生物',token:true,deleted:false}
+ return null
+}
+function relatedEntries(id){
+ const card=C[id],own=DB.source.find(c=>c.id===id)
+ if(!card)return []
+ const found=new Map()
+ const add=(target,label)=>{
+  if(!target||target.id===id)return
+  let entry=found.get(target.id)
+  if(!entry){entry={...target,labels:new Set()};found.set(target.id,entry)}
+  entry.labels.add(label)
+ }
+ for(const key of summonKeysOf(card))add(relationTarget(key),'召唤')
+ if(card.key)for(const other of DB.source){
+  if(summonKeysOf(other).includes(card.key))add({id:other.id,name:other.name,kind:Forge.kind(other),deleted:!!other.deleted},'召唤者')
+ }
+ for(const key of own?.related||[]){
+  if(key!==card.key)add(relationTarget(key),'关联')
+ }
+ if(card.key){
+  for(const other of DB.source){
+   if(other.id!==id&&(other.related||[]).includes(card.key))add({id:other.id,name:other.name,kind:Forge.kind(other),deleted:!!other.deleted},'关联')
+  }
+ }
+ return [...found.values()].map(v=>({...v,labels:[...v.labels]})).sort((a,b)=>a.name.localeCompare(b.name,'zh'))
+}
+function sourceRelated(record){
+ const found=new Map()
+ for(const card of DB.source){
+  if(sourceOf(card)?.id!==record.id)continue
+  for(const rel of relatedEntries(card.id))if(!found.has(rel.id))found.set(rel.id,rel)
+ }
+ return [...found.values()]
+}
+function relatedHTML(id){
+ const list=relatedEntries(id)
+ if(!list.length)return ''
+ return '<h3>关联卡牌</h3><div class="related-list">'+list.map(r=>btn('relatedCard:'+r.id,esc(r.name)+(r.deleted?'（已删除）':'')+' <small>'+esc(r.labels.join('、'))+'</small>','plain')).join('')+'</div>'
+}
+function relatedTargetName(key){
+ return relationTarget(key)?.name||key
+}
+function relatedChoices(exclude){
+ const seen=new Set(exclude),list=[]
+ for(const c of DB.source)if(c.key&&!seen.has(c.key)){seen.add(c.key);list.push({key:c.key,label:c.name+' · '+Forge.kind(c)+' · #'+c.id+(c.deleted?'（已删除）':'')})}
+ for(const t of DB.tokens||[])if(t.key&&!seen.has(t.key)){seen.add(t.key);list.push({key:t.key,label:t.name+' · 衍生物 · #'+t.id})}
+ return list.sort((a,b)=>a.label.localeCompare(b.label,'zh'))
+}
+function openCard(id,back=false){
+ const c=C[id]
+ if(!c)return
+ const isCard=DB.source.some(v=>v.id===id)
+ const more='<p class="muted">'+esc([c.group,c.tags,c.source,c.sourceSkill].filter(Boolean).join('　·　'))+'</p>'
+ let actions=''
+ if(isCard){
+  actions=edit?gold('add:'+id,canAdd(id)||'加入卡组',!!canAdd(id)):btn('deletePrompt:'+id,c.deleted?'恢复卡牌':'删除卡牌','plain danger')+sourceButtons(c)+gold('modify:'+id,ic('edit')+'编辑效果')
+ }else{
+  actions=sourceButtons(c)
+ }
+ detail(id,actions,more,undefined,back,true)
 }
 function openEditor(id,scroll=0){
  if(id){draft=clone(DB.source.find(c=>c.id===id));creationBase=clone(draft)}
@@ -343,6 +442,12 @@ function openEditor(id,scroll=0){
   (!creating?'<label>命途 '+choose('path',Object.fromEntries([...paths,'中立'].map(v=>[v,v])),d.path)+'</label>':'')+
   '<label>分类 '+choose('kind',Object.fromEntries(cardKinds.map(k=>[k,k])),Forge.kind(d))+'</label></div>'+
   '<p class="muted">分类为「衍生物」的牌保留在图鉴与星穹数据库，但不能加入卡组构筑。</p>'
+ const manualRelated=[...new Set(d.related||[])]
+ const relatedPickList=relatedChoices(new Set([d.key,...manualRelated]))
+ const relatedEdit='<div class="related-edit"><label class="text-label">关联卡牌（手动）</label>'+
+  '<div class="related-chips">'+(manualRelated.length?manualRelated.map(key=>btn('unlinkRelated:'+key,esc(relatedTargetName(key))+' ×','plain')).join(''):'<span class="muted">暂未手动关联</span>')+'</div>'+
+  (relatedPickList.length?'<div class="related-pick"><select id="relatedPick">'+relatedPickList.map(x=>'<option value="'+esc(x.key)+'">'+esc(x.label)+'</option>').join('')+'</select>'+btn('linkRelated','添加关联','plain')+'</div>':'<p class="muted">没有还可手动关联的卡牌。</p>')+
+  '<p class="muted">召唤关系会自动互链；这里维护额外的手动关联，关联会在双方详情中互相显示。</p></div>'
  const body='<div class="editor-body"><div id="editorPreview"></div><div class="edit-form"><h3>'+esc(d.name)+'　<small>'+d.key+'</small></h3>'+identity+metaEdit+'<div class="numbers">'+
  num('费用','cost',d.cost)+(d.type==='随'?num('攻击','atk',d.atk,30)+num('生命','hp',d.hp,30,1):'')+
  (d.type==='战'?'<label>战场类型 '+choose('field',{普通:'普通 · 可同时存在多个',特殊:'特殊 · 每方限一个，不可摧毁'},d.field)+'</label>':'')+
@@ -351,6 +456,7 @@ function openEditor(id,scroll=0){
  (Object.keys(d.params).length?'<div class="numbers">'+Object.entries(d.params).map(([k,v])=>num(k,'params.'+k,v,Forge.limit(k),Forge.min(k))).join('')+'</div>':'<p class="muted">下方动作按顺序结算。选择「赋予己方英雄被动」可替换已有被动。选择友方随从的法术可赋予持续能力。</p>')+
  (!d.native?'<label>打出目标 '+choose('target',targets,d.target||'')+'</label>':'')+
  '<label class="text-label">特性（自定义，用；分隔）<input data-key="traits" maxlength="600" value="'+esc(d.traits||'')+'" placeholder="例如：巡海游侠；星核猎手"></label>'+
+ relatedEdit+
  (!d.native?'<details><summary>用文字生成效果</summary><p class="muted">每行一条，支持冰冻、感电、风化、伤害、抽牌等。未指定目标时，指向效果会在'+playWord+'后等待点选。解析会替换下方动作，请先核对预览。</p><label class="text-label">效果文字<textarea id="effectInput" rows="3" maxlength="600" placeholder="'+(d.type==='法'?'施放：对一个敌方随从造成1点伤害。':'登场：对一个敌方随从造成1点伤害。')+'">'+esc(unparsed)+'</textarea></label><div class="parse-actions">'+btn('parseEffects','解析并预览','plain')+btn('aiParseEffects','AI 解析','gold')+'</div><p class="muted">AI 解析：调用 DeepSeek API 把自然语言转换成动作；现有动作无法表达的会生成「自定义路径」。同样先替换下方动作并预览，不会自动保存。</p><p id="parseStatus" class="muted" role="status" aria-live="polite"></p><p id="parseError" class="danger" role="alert"></p></details>':'')+
  '<div class="effect-head"><h3>自定义效果</h3><div class="effect-tools">'+btn('extraEffect',ic('add')+'添加','plain',d.effects.length>=6?'disabled':'')+btn('extraCustom','自定义路径','plain',d.effects.length>=6?'disabled':'')+'</div></div>'+rows+aeon+
  '<p class="muted" id="previewText"></p>'+
@@ -500,7 +606,7 @@ function toggleTrash(id){
  const op=c.deleted?'恢复':'删除'
  if(c.deleted)delete c.deleted
  else c.deleted=true
- applyCard(c)
+ try{applyCard(c)}catch(e){return toast(e.message)}
  if(defaults.some(d=>validate(Rail.playableDeck(d)))){
   applyCard(old)
   return toast('该命途可用牌不足，无法补齐预组，请先增加卡牌')
@@ -698,12 +804,13 @@ function card(id,cost=C[id].cost,d=C[id]){
  const text=d.text.replaceAll('\n','')+(d.extra?' 爆能 '+d.extra+'：'+d.boost:'')
  return '<span class="card r'+d.rarity+'">'+art(id,'',d.path)+'<span class="cost '+(cost<d.cost?'cheap':'')+'">'+cost+'</span><span class="card-name '+(d.name.length>7?'long':'')+'">'+d.name+'</span><span class="card-bottom"><span class="gem"></span><span class="desc '+(text.length>42?'dense':'')+'">'+esc(text.length>66?text.slice(0,62)+'…':text)+'</span><span class="type">'+types[d.type]+'</span></span>'+(d.type==='随'?'<span class="atk">'+d.atk+'</span><span class="hp">'+d.hp+'</span>':'')+'</span>'
 }
-function detail(id,actions='',more='',cost){
+function detail(id,actions='',more='',cost,back=false,related=false){
  const d=C[id]
+ const allActions=(back?btn('relatedBack',ic('back')+'返回','plain'):'')+actions
  const keys=Object.keys(keywords).filter(k=>d.kw?.includes(k)||['冰冻','感电','风化'].includes(k)&&d.text.includes(k))
  const meta=[Forge.kind(d),d.path,types[d.type]+'牌',d.rarity,d.version?'星铁 '+d.version:'',d.set,d.traits?'特性 '+d.traits:''].filter(Boolean).join('　·　')
  const lore=d.lore?'<details class="lore"><summary>星穹铁道原技能</summary><p>'+esc(d.lore).replaceAll('\n','<br>')+'</p></details>':''
- dialog('', '<div class="detail"><div class="large-card">'+card(id,cost)+'</div><div class="info"><h2>'+d.name+'</h2><small>'+meta+'</small><p>'+esc(d.text).replaceAll('\n','<br>')+'</p>'+(d.aeonSkills||[]).map(s=>'<p><b class="yellow">'+esc(s.name)+'</b>　'+Forge.aeonText(s)+'</p>').join('')+lore+(d.extra?'<p class="yellow">爆能强化（+'+d.extra+'）　'+esc(d.boost)+'</p>':'')+more+(keys.length?'<div class="definitions">'+keys.map(k=>'<p><b>'+k+'</b>　'+keywords[k]+'</p>').join('')+'</div>':'')+'</div></div>'+(actions?'<div class="actions">'+actions+'</div>':''),'wide inspect')
+ dialog('', '<div class="detail"><div class="large-card">'+card(id,cost)+'</div><div class="info"><h2>'+d.name+'</h2><small>'+meta+'</small><p>'+esc(d.text).replaceAll('\n','<br>')+'</p>'+(d.aeonSkills||[]).map(s=>'<p><b class="yellow">'+esc(s.name)+'</b>　'+Forge.aeonText(s)+'</p>').join('')+(related?relatedHTML(id):'')+lore+(d.extra?'<p class="yellow">爆能强化（+'+d.extra+'）　'+esc(d.boost)+'</p>':'')+more+(keys.length?'<div class="definitions">'+keys.map(k=>'<p><b>'+k+'</b>　'+keywords[k]+'</p>').join('')+'</div>':'')+'</div></div>'+(allActions?'<div class="actions">'+allActions+'</div>':''),'wide inspect')
 }
 function manage(){
  const row=(d,i)=>'<div class="item">'+art(portrait(d))+'<b>'+esc(pathLabel(d))+'</b><span>'+ (d.free?'自由':'经典')+'</span>'+btn('edit:'+i,ic('edit')+(i<4?'复制编辑':'编辑'),'plain')+(i<4?'':icon('delete:'+i,'close','删除卡组'))+'</div>'
@@ -999,7 +1106,9 @@ function act(v){
   case 'fill':fillDeck(edit);refresh();break
   case 'clear':edit.cards=[];refresh();break
   case 'save':saveDeck();break
-  case 'view':detail(i,edit?gold('add:'+i,canAdd(i)||'加入卡组',!!canAdd(i)):btn('deletePrompt:'+i,'删除卡牌','plain danger')+sourceButtons(C[i])+gold('modify:'+i,ic('edit')+'编辑效果'),'<p class="muted">'+esc([C[i].group,C[i].tags,C[i].source,C[i].sourceSkill].filter(Boolean).join('　·　'))+'</p>');break
+  case 'view':relatedStack=[];openCard(i,false);break
+  case 'relatedCard':if(modal.innerHTML)relatedStack.push(modal.innerHTML);openCard(i,true);break
+  case 'relatedBack':if(relatedStack.length)modal.innerHTML=relatedStack.pop();break
   case 'modify':openEditor(i);break
   case 'extraEffect':{
    draft.effects.push({when:'play',action:'draw',n:1})
@@ -1016,6 +1125,21 @@ function act(v){
    break
   }
   case 'dropEffect':draft.effects.splice(i,1);openEditor(null,$('.edit-form').scrollTop);break
+  case 'linkRelated':{
+   const pick=$('#relatedPick'),key=pick?.value
+   if(!key)return toast('请选择要关联的卡牌')
+   draft.related=[...new Set([...(draft.related||[]),key])]
+   const form=$('.edit-form'),scroll=form?form.scrollTop:0
+   openEditor(null,scroll)
+   break
+  }
+  case 'unlinkRelated':{
+   const list=(draft.related||[]).filter(k=>k!==s)
+   if(list.length)draft.related=list;else delete draft.related
+   const form=$('.edit-form'),scroll=form?form.scrollTop:0
+   openEditor(null,scroll)
+   break
+  }
   case 'parseEffects':
    try{
     draft=Forge.parseEffects(draft,$('#effectInput').value)

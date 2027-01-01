@@ -6,7 +6,9 @@ const args=process.argv.slice(2)
 const file=args.find(a=>a.endsWith('.json'))||path.join(__dirname,'..','cards.json')
 const filter=args.find(a=>!a.endsWith('.json'))||''
 try{
- const cards=Forge.validate(JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'')))
+ const cards=JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''))
+ DB.derivatives=cards.filter(c=>c&&c.kind==='衍生物')
+ Forge.validate(cards)
  const chosen=cards.filter(c=>!c.deleted).filter(c=>!filter||c.key===filter||c.path===filter||c.name.includes(filter)||String(c.id)===filter)
  if(!chosen.length)throw Error('没有匹配的卡牌')
  const rows=chosen.flatMap(c=>[suggestCard(c),...(c.extra&&c.native?[suggestCard(c,true)]:[])])

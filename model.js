@@ -50,6 +50,7 @@
  const migrateCard=card=>card&&card.path==='开拓'?{...card,path:'中立'}:card
  const CARD_KINDS=['角色','光锥','敌人','衍生物','命途工坊']
  const kindOf=c=>c?.kind||(c?.key?.startsWith('hsr-c-')?'角色':c?.key?.startsWith('hsr-lc-')?'光锥':c?.key?.startsWith('hsr-e-')?'敌人':'命途工坊')
+ const summonable=key=>(DB.tokens||[]).find(t=>t.key===key)||(DB.derivatives||[]).find(t=>t.key===key)||(DB.source||[]).find(c=>c.key===key&&kindOf(c)==='衍生物')
  const rowTargetList=[...targetList,'chosen','self','enemyHero','ownHero','randomEnemy','randomEnemyMinion','randomAlly','randomAllyMinion']
  function allowed(c){
   if(c.type==='法')return c.target==='ally'?['play','start','end','attack','damaged','death']:['play']
@@ -196,7 +197,7 @@
   allow('do','n','to','token')
   if(customActionNeedsTarget(op.do)&&!isCustomRef(op.to,scope))fail('自定义路径动作 '+op.do+' 需要有效的 to 目标')
   if(String(actions[op.do]).includes('{n}')&&op.n!==undefined)customValue(op.n,scope,fail)
-  if(op.do==='summon'&&(typeof op.token!=='string'||!op.token||!DB.tokens?.some(t=>t.key===op.token)))fail('自定义路径 summon 需要有效的召唤物 token')
+  if(op.do==='summon'&&(typeof op.token!=='string'||!op.token||!summonable(op.token)))fail('自定义路径 summon 需要有效的召唤物 token')
  }
  function checkCustomRow(row,fail){
   if(typeof row.label!=='string'||!row.label.trim()||row.label.length>120||/[<>&"'\n\r{}]/.test(row.label))fail('自定义路径需要 1–120 字的有效效果描述')
@@ -289,6 +290,15 @@
   if(c.deleted!=null&&typeof c.deleted!=='boolean')fail('删除标记不合法')
   if(c.sourceKey!=null&&(typeof c.sourceKey!=='string'||!/^[a-zA-Z0-9_.-]{1,100}$/.test(c.sourceKey)))fail('来源标识不合法')
   if(c.sourceSkill!=null&&(typeof c.sourceSkill!=='string'||c.sourceSkill.length>100))fail('来源技能无效')
+  if(c.related!=null){
+   if(!Array.isArray(c.related)||c.related.length>24)fail('关联卡牌格式无效')
+   const related=new Set()
+   for(const key of c.related){
+    if(typeof key!=='string'||!/^[a-zA-Z0-9_.-]{1,100}$/.test(key)||key===c.key)fail('关联卡牌无效')
+    if(related.has(key))fail('关联卡牌不能重复')
+    related.add(key)
+   }
+  }
   if(c.id>=10001){
    if(c.id>99999||c.key!=='custom-'+c.id||c.native||!['随','法','战'].includes(c.type))fail('自制牌编号或类型不合法')
    if(!c.name.trim()||c.name.length>60||!c.version?.trim()||c.version.length>24)fail('请填写名称和版本')
@@ -322,6 +332,7 @@
    int(row.n,1,row.action==='scry'?5:10,'效果数值')
    if(row.target!=null&&!rowTargetList.includes(row.target))fail('效果目标无效')
    if(row.token!=null&&(typeof row.token!=='string'||!row.token||/[<>&"'\s]/.test(row.token)))fail('召唤物标识无效')
+   if(row.action==='summon'&&!summonable(row.token))fail('找不到召唤物')
   }
   if(c.effects.some(r=>r.action==='iceT'&&(['ownHero','enemyHero'].includes(r.target)||needsAim(r)&&['ownHero','enemyHero'].includes(c.target))))fail('冰冻只能选择随从')
   if(!c.native&&!c.effects.length&&!c.aeonSkills)fail('替换原效果时请先添加一条效果')
@@ -331,16 +342,19 @@
  function validate(list,base){
   if(!Array.isArray(list)||!list.length)throw Error('需要至少一张卡牌')
   if(list.length<DB.schema.length||base?.some((c,i)=>list[i]?.id!==c.id))throw Error('已有卡牌编号与顺序必须保留')
-  const seen=new Set()
-  list.forEach((c,i)=>{
-   if(!c||!Number.isInteger(c.id)||c.id<1||seen.has(c.id))throw Error('卡牌编号重复或不合法')
-   seen.add(c.id)
-   validateCard(c,base?base.find(b=>b?.id===c.id):undefined)
-   const schema=DB.schema?.[i]
-   if(!schema&&c.id<10001||schema&&c.id!==111+i)throw Error('卡牌编号与牌库不匹配')
-   if(schema&&(schema[0]!==c.key||schema[1]!==c.type||schema[2]!==Object.keys(c.params).sort().join()))throw Error('卡牌结构与引擎不匹配 · '+c.id)
-  })
-  return list
+  const seen=new Set(),prior=DB.derivatives
+  DB.derivatives=list.filter(c=>c&&kindOf(c)==='衍生物')
+  try{
+   list.forEach((c,i)=>{
+    if(!c||!Number.isInteger(c.id)||c.id<1||seen.has(c.id))throw Error('卡牌编号重复或不合法')
+    seen.add(c.id)
+    validateCard(c,base?base.find(b=>b?.id===c.id):undefined)
+    const schema=DB.schema?.[i]
+    if(!schema&&c.id<10001||schema&&c.id!==111+i)throw Error('卡牌编号与牌库不匹配')
+    if(schema&&(schema[0]!==c.key||schema[1]!==c.type||schema[2]!==Object.keys(c.params).sort().join()))throw Error('卡牌结构与引擎不匹配 · '+c.id)
+   })
+   return list
+  }finally{DB.derivatives=prior}
  }
  const targets={character:'任一角色',random:'一个随机角色',randomMinion:'一个随机随从',randomAlly:'一个随机友方角色',randomAllyMinion:'一个随机友方随从',randomEnemy:'一个随机敌方角色',randomEnemyMinion:'一个随机敌方随从',ownHero:'己方英雄',enemyHero:'敌方英雄',ally:'一个友方随从',enemy:'一个敌方随从',any:'一个随从',foe:'一个敌方角色',allies:'一个友方角色'}
  const compact=s=>s.replace(/(\d) (?=[点张个层])/g,'$1').replace(/([\u4e00-\u9fff]) (?=\d)/g,'$1')
@@ -404,6 +418,7 @@
   for(const row of c.effects){
    const custom=row.action==='custom'
    let desc=custom?(row.label||'自定义效果'):actions[row.action].replaceAll('{n}',row.n)
+   if(row.action==='summon'){const target=summonable(row.token);if(target)desc='召唤'+row.n+'个「'+target.name+'」'}
    if(custom){
     const own=row.when==='play'?(c.type==='法'?'施放':'登场'):triggers[row.when]
     for(const prefix of [own,triggers[row.when],'登场','施放']){
@@ -433,7 +448,9 @@
  }
  function install(list){
   if(Array.isArray(list))list=list.map(migrateCard)
-  validate(list)
+  const prior=DB.derivatives
+  DB.derivatives=list.filter(c=>c&&kindOf(c)==='衍生物')
+  try{validate(list)}catch(e){DB.derivatives=prior;throw e}
   DB.source=clone(list)
   DB.cards=[]
   for(const c of list)DB.cards[c.id]=render(c)

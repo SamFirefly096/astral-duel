@@ -9,6 +9,7 @@ try{
  if(!file)throw Error('缺少待校验的牌库文件');
  const list=JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''));
  const base=JSON.parse(fs.readFileSync(path.join(root,'cards.json'),'utf8').replace(/^\uFEFF/,''));
+ DB.derivatives=list.filter(c=>c&&c.kind==='衍生物');
  Forge.validate(list,base);
  console.log(JSON.stringify({ok:true,count:list.length}));
 }catch(e){console.error(JSON.stringify({ok:false,error:e.message}));process.exitCode=1}

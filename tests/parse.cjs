@@ -7,7 +7,8 @@ Forge.install(require('../cards.json'))
   const { buildParseSystemPrompt, extractJson, normalizeParseResult } = await import('../server/lib/parse.js')
   const minion = DB.source.find((card) => card.name === '杰帕德')
   const spell = DB.source.find((card) => card.id === 137)
-  const context = (card) => ({ forge: Forge, tokens: DB.tokens, card })
+  const tokenList = [...DB.tokens, ...(DB.derivatives || [])]
+  const context = (card) => ({ forge: Forge, tokens: tokenList, card })
 
   // Plain strike with a selected target.
   {
@@ -74,6 +75,14 @@ Forge.install(require('../cards.json'))
       /未能通过校验/,
     )
   }
+  // Summon also accepts a card classified as 衍生物, which is how 末日兽 summons 反物质引擎.
+  {
+    const result = normalizeParseResult(
+      { target: '', effects: [{ when: 'play', action: 'summon', n: 1, token: 'hsr-e-8013141' }] },
+      context(minion),
+    )
+    assert.equal(result.effects[0].token, 'hsr-e-8013141')
+  }
   // More than six effects are truncated to the engine limit.
   {
     const result = normalizeParseResult(
@@ -134,17 +143,18 @@ Forge.install(require('../cards.json'))
   // The prompt advertises the current action list and summon tokens.
   const prompt = buildParseSystemPrompt({
     forge: Forge,
-    tokens: DB.tokens,
+    tokens: tokenList,
     card: minion,
     allowed: Forge.allowed(minion),
   })
   assert(prompt.includes('strike') && prompt.includes('draw') && prompt.includes('hsr-t-1204-75c4b320'))
+  assert(prompt.includes('hsr-e-8013141') && prompt.includes('反物质引擎（2.4）'))
   assert(prompt.includes(minion.name))
   assert(prompt.includes('【自定义路径 custom】'))
   assert(!prompt.includes('- custom：'))
   const spellPrompt = buildParseSystemPrompt({
     forge: Forge,
-    tokens: DB.tokens,
+    tokens: tokenList,
     card: spell,
     allowed: Forge.allowed(spell),
   })
