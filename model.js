@@ -305,7 +305,7 @@
   if(c.id>=10001){
    if(c.id>99999||c.key!=='custom-'+c.id||c.native||!['随','法','战'].includes(c.type))fail('自制牌编号或类型不合法')
    if(!c.name.trim()||c.name.length>60||!c.version?.trim()||c.version.length>24)fail('请填写名称和版本')
-   if(!['普通','精良','稀有','传说'].includes(c.rarity))fail('稀有度不合法')
+   if(!['普通','稀有','史诗','传说'].includes(c.rarity))fail('稀有度不合法')
   }
   if(base&&['id','key','type','name'].some(k=>c[k]!==base[k]))fail('卡牌身份与版本不匹配')
   if(!c.params||Array.isArray(c.params)||typeof c.params!=='object')fail('缺少参数')

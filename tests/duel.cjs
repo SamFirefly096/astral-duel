@@ -39,6 +39,8 @@ assert.equal(Forge.kind({key:'hsr-e-1',kind:'衍生物'}),'衍生物')
 // Expansion groups and manual descriptions are metadata; rarity/path can be rebalanced separately.
 assert.deepEqual(Forge.expansions,['黑塔空间站','雅利洛-VI号','仙舟罗浮','匹诺康尼','翁法洛斯','二相乐园'])
 assert(DB.source.every(c=>Forge.expansions.includes(c.expansion)),'每张卡都需要归入六个扩展之一')
+assert(DB.source.every(c=>['普通','稀有','史诗','传说'].includes(c.rarity)),'稀有度应使用炉石命名')
+assert(!DB.source.some(c=>c.rarity==='精良'),'旧稀有度标签应已迁移')
 {
  const base=cards[121]
  assert.doesNotThrow(()=>Forge.validateCard({...base,rarity:'传说',expansion:'仙舟罗浮'},base))

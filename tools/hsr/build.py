@@ -36,8 +36,8 @@ ALL_TAGS = {"群攻", "横扫", "扫射", "分摊"}
 RANK_STATS = {
     "周本BOSS": (8, 7, 7, "传说"), "剧情BOSS": (7, 6, 6, "传说"), "模拟宇宙首领": (6, 6, 6, "传说"),
     "末日幻影首领": (6, 6, 6, "传说"), "末日幻影周本": (8, 7, 7, "传说"), "活动首领": (6, 6, 6, "传说"),
-    "强敌": (4, 4, 4, "稀有"), "模拟宇宙精英": (4, 4, 4, "稀有"),
-    "普通": (2, 2, 2, "精良"), "模拟宇宙普通": (2, 2, 2, "精良"), "召唤物": (1, 1, 1, "普通"),
+    "强敌": (4, 4, 4, "史诗"), "模拟宇宙精英": (4, 4, 4, "史诗"),
+    "普通": (2, 2, 2, "稀有"), "模拟宇宙普通": (2, 2, 2, "稀有"), "召唤物": (1, 1, 1, "普通"),
 }
 RANK_DAMAGE = {"周本BOSS": 5, "剧情BOSS": 4, "模拟宇宙首领": 4, "末日幻影首领": 4, "末日幻影周本": 5,
                "活动首领": 4, "强敌": 3, "模拟宇宙精英": 3, "普通": 2, "模拟宇宙普通": 2, "召唤物": 1}
@@ -582,7 +582,7 @@ def build_characters(conn, tokens):
         elif r["path"] in ("同谐", "丰饶", "存护"):
             base_atk, base_hp = max(1, base_atk - 1), base_hp + 1
         cost = 6 if rarity == 5 else 4
-        c = base_fields(name, "随", r["path"], "稀有" if rarity == 5 else "精良", cost, base_atk, base_hp,
+        c = base_fields(name, "随", r["path"], "史诗" if rarity == 5 else "稀有", cost, base_atk, base_hp,
                         r["camp"] or "无", "、".join([x for x in (r["element"], r["path"]) if x]))
         c.update({
             "_kind": "character", "_version": r["version"], "_sid": str(r["id"]),
@@ -641,7 +641,7 @@ def build_light_cones(conn):
         else:
             eq_a, eq_h = (1, 1)
             cost = 1
-        c = base_fields(r["name"], "法", r["path"], {5: "稀有", 4: "精良", 3: "普通"}.get(rarity, "普通"), cost, 0, 0,
+        c = base_fields(r["name"], "法", r["path"], {5: "史诗", 4: "稀有", 3: "普通"}.get(rarity, "普通"), cost, 0, 0,
                         "星穹铁道", "光锥")
         c.update({
             "_kind": "lc", "_version": r["version"], "_sid": str(r["id"]),
@@ -696,7 +696,7 @@ def build_enemies(conn, wiki_rows, tokens):
             cands_skill = [s for s in skills if s.get("description")]
         skill = cands_skill[-1] if cands_skill else {"description": "", "tag": "", "name": ""}
         rank = w.get("p2", "普通")
-        cost, atk, hp, rarity = RANK_STATS.get(rank, (2, 2, 2, "精良"))
+        cost, atk, hp, rarity = RANK_STATS.get(rank, (2, 2, 2, "稀有"))
         card_name = name
         if name_count[w["name"]] > 1:
             card_name = name + "（" + version + "）"

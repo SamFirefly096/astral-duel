@@ -150,7 +150,7 @@ small{font-size:max(10px,1.75rem)}
 .card-name.long{font-size:7.1cqw}
 .card-bottom{position:absolute;inset:62% 3% 2%;background:radial-gradient(ellipse,#fff9e7 13%,#e6d9b9 88%,#ad8c57);color:#322439;border-radius:0 0 7% 7%/0 0 16% 16%;border:.8cqw solid #79582a}
 .gem{position:absolute;left:50%;translate:-50% -50%;top:6.5%;rotate:45deg;width:7cqw;height:7cqw;border:1cqw solid #f3ce88;background:linear-gradient(110deg,#ffffffba,transparent),var(--rarity,#9da9b0);box-shadow:0 0 0 .6cqw #372231;z-index:3}
-.r精良{--rarity:#197dff}.r稀有{--rarity:#9e38d7}.r传说{--rarity:#ff940e}
+.r稀有{--rarity:#197dff}.r史诗{--rarity:#9e38d7}.r传说{--rarity:#ff940e}
 .desc{position:absolute;inset:13% 6% 18%;display:grid;place-items:center;font:600 5.7cqw/1.26 var(--sans)}
 .desc.dense{font-size:4.8cqw}
 .type{position:absolute;bottom:0;left:50%;translate:-50% 0;width:44%;background:#4a3740;color:#fff2d3;clip-path:polygon(0 0,100% 0,89% 100%,11% 100%);font-size:5.7cqw;line-height:1.48}

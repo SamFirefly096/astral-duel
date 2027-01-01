@@ -3,7 +3,7 @@
 const fs=require('fs');
 const path=require('path');
 const cards=JSON.parse(fs.readFileSync(path.join(__dirname,'..','cards.json'),'utf8'));
-const RARITIES=['普通','精良','稀有','传说'];
+const RARITIES=['普通','稀有','史诗','传说'];
 const TARGET_RARITIES=[49,36,27,23];
 const PLAN=[
  {name:'黑塔空间站',paths:[['毁灭',13],['巡猎',13],['智识',13],['同谐',13],['存护',13],['丰饶',13],['虚无',12]],neutral:45},
@@ -24,11 +24,11 @@ function rarityLine(cur){return RARITIES.map(r=>r+' '+(cur[r]||0)).join(' / ');}
 const out=[];
 out.push('# 命途对决 · 六扩展卡牌树');
 out.push('');
-out.push('> 数据源：`cards.json`（当前 '+cards.length+' 张）。目标：6×135＝810 张；目标稀有度每包 49 普通 / 36 精良 / 27 稀有 / 23 传说；命途按原作节奏 7→8→9 开放。');
+out.push('> 数据源：`cards.json`（当前 '+cards.length+' 张）。目标：6×135＝810 张；目标稀有度每包 49 普通 / 36 稀有 / 27 史诗 / 23 传说；命途按原作节奏 7→8→9 开放。');
 out.push('');
 out.push('当前卡牌总数：**'+cards.length+'**；职业命途牌 '+cards.filter(c=>c.path!=='中立').length+' 张，中立 '+cards.filter(c=>c.path==='中立').length+' 张。');
 out.push('');
-out.push('目标合计：职业 540、中立 270、总 810；目标稀有度 294 普通 / 216 精良 / 162 稀有 / 138 传说。当前稀有度：'+RARITIES.map(r=>r+' '+cards.filter(c=>c.rarity===r).length).join(' / ')+'。');
+out.push('目标合计：职业 540、中立 270、总 810；目标稀有度 294 普通 / 216 稀有 / 162 史诗 / 138 传说。当前稀有度：'+RARITIES.map(r=>r+' '+cards.filter(c=>c.rarity===r).length).join(' / ')+'。');
 out.push('');
 out.push('目标树尚需补 223 张命途牌，并做 32 张中立转职与稀有度重排；下表只做当前分类，不包含尚未编写的新卡。分类口径：1.0/1.1 标准光锥暂归黑塔空间站；1.0/1.1 角色与敌人按派系/地区归入黑塔、雅利洛或仙舟；1.2–1.6 与 2.4–2.7 归仙舟罗浮；2.0–2.3 归匹诺康尼；3.x 归翁法洛斯；4.x 归二相乐园；9 张无版本毁灭试作归黑塔空间站。');
 out.push('');
@@ -63,7 +63,7 @@ for(const p of PLAN){
 }
 out.push('## 目标配额明细');
 out.push('');
-out.push('| 扩展 | 目标总数 | 普通 | 精良 | 稀有 | 传说 | 命途牌 | 中立 | 待补 |');
+out.push('| 扩展 | 目标总数 | 普通 | 稀有 | 史诗 | 传说 | 命途牌 | 中立 | 待补 |');
 out.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
 for(const p of PLAN){
  const cur=(byExpansion[p.name]||[]).length;
@@ -71,7 +71,7 @@ for(const p of PLAN){
 }
 out.push('| **合计** | **810** | **294** | **216** | **162** | **138** | **540** | **270** | **'+(810-cards.length)+'** |');
 out.push('');
-out.push('炉石模板参考：普通/精良/稀有/传说＝炉石普通/稀有/史诗/传说；常规 135 张扩展为 49/36/27/23。本项目九命途对应九职业；但前四包沿用原作 7 命途、翁法洛斯 8 命途、二相乐园 9 命途，故前四包职业牌在 7 命途间分摊。');
+out.push('炉石模板参考：普通/稀有/史诗/传说；常规 135 张扩展为 49/36/27/23。本项目九命途对应九职业；但前四包沿用原作 7 命途、翁法洛斯 8 命途、二相乐园 9 命途，故前四包职业牌在 7 命途间分摊。');
 const target=path.join(__dirname,'..','design','expansion-tree.md');
 fs.writeFileSync(target,out.join('\n')+'\n');
 console.log('已生成',target,'（'+cards.length+' 张，'+out.length+' 行）');
