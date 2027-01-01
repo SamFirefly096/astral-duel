@@ -376,7 +376,6 @@ aside{width:max(29vw,226px);padding:2rem;display:flex;flex-direction:column;back
 }
 @media(max-width:760px){
  .library header{gap:1rem}
- header:has(.db-button) #amount{display:none}
  .filters input{width:21rem}
  .edit-form{padding-right:1rem}
  .edit-form .numbers{gap:1.4rem}
@@ -397,7 +396,6 @@ aside{width:max(29vw,226px);padding:2rem;display:flex;flex-direction:column;back
 .library header .filters select,.library header .filters input{flex:none}
 .library header .db-button{flex:none;white-space:nowrap}
 @media(max-width:960px){
- .library header:has([data-a=stars]) #amount{display:none}
  .library header .filters{gap:.7rem}
  .library header .filters input{min-width:12rem}
  .library header .filters select{min-width:9rem}
@@ -453,3 +451,13 @@ aside{width:max(29vw,226px);padding:2rem;display:flex;flex-direction:column;back
 .tree-link:hover .tree-go{color:var(--gold);opacity:1}
 .tree-info{padding:.1rem .45rem;color:#b1c1da;white-space:pre-wrap}
 .tree-summary{margin:1rem 1rem !important;color:#d7e2f2;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap}
+
+@media(max-width:960px){
+ .library header #amount{display:inline;flex:none;white-space:nowrap;font-size:max(10px,1.6rem)}
+ .library header .db-button{padding:0 .95rem}
+}
+@media(max-width:760px){
+ .library header{gap:.7rem}
+ .library header .db-button{padding:0 .7rem;font-size:max(11px,1.6rem)}
+ .library header #amount{font-size:max(10px,1.45rem)}
+}
