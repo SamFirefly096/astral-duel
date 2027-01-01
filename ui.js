@@ -280,7 +280,7 @@ function showDraft(){
  }
 }
 // Source records survive removal of their playable cards. Links use keys, never names.
-const catalog=original.filter(c=>c.id<10001).map(c=>({...c,kind:Forge.kind(c),
+const catalog=original.filter(c=>c.id<10001&&!c.deleted).map(c=>({...c,kind:Forge.kind(c),
  group:!c.group||['无','星穹铁道'].includes(c.group)?'未标注':c.group,version:c.version||'未标注'}))
 for(const t of DB.tokens){
  const code=t.key.split('-')[2]
@@ -900,6 +900,7 @@ function expansionTreeDialog(){
  const target={total:0,class:0,neutral:0},now={total:0,class:0,neutral:0},targetR={},nowR={}
  const current={}
  for(const c of DB.source){
+  if(c.deleted)continue
   const e=c.expansion||'未分类'
   const m=current[e]=current[e]||{total:0,class:0,neutral:0,paths:{},rarity:{}}
   m.total++; if(c.path==='中立')m.neutral++; else m.class++
@@ -936,7 +937,7 @@ function expansionTreeDialog(){
   blocks.push('</div>')
  }
  // Core set 290-cost/type quotas: only minions/spells are constrained; blessings/derivatives are not.
- const core=DB.source.filter(c=>c.expansion==='踏上旅途')
+ const core=DB.source.filter(c=>c.expansion==='踏上旅途'&&!c.deleted)
  const corePlan=EXPANSION_PLAN.find(p=>p.name==='踏上旅途')
  const coreCost={},coreType={}
  for(const c of core){coreCost[c.cost]=(coreCost[c.cost]||0)+1; coreType[c.type]=(coreType[c.type]||0)+1}
@@ -948,11 +949,11 @@ function expansionTreeDialog(){
  blocks.push('<div class="tree-line tree-info"><span>类型：随从目标 '+((corePlan.types||{})['随从']||0)+' ｜ 现有 '+(coreType['随从']||0)+' ｜ '+gap((corePlan.types||{})['随从']||0,coreType['随从']||0)+'；法术目标 '+((corePlan.types||{})['法术']||0)+' ｜ 现有 '+(coreType['法术']||0)+' ｜ '+gap((corePlan.types||{})['法术']||0,coreType['法术']||0)+'；祝福/衍生物不设核心目标</span></div></div>')
  const diff=target.total-now.total
  const summary='现有 '+now.total+' / 目标 '+target.total+'，'+(diff>0?'不足 '+diff:diff<0?'超出 '+(-diff):'已达标')+'；职业 现有 '+now.class+' / 目标 '+target.class+'，中立 现有 '+now.neutral+' / 目标 '+target.neutral+'；稀有度（普通/稀有/史诗/传说） '+EXPANSION_RARITIES.map(([r])=>nowR[r]||0).join('/')+' / 目标 '+EXPANSION_RARITIES.map(([r])=>targetR[r]).join('/')
- const body='<div class="article"><p class="muted">目标树按「踏上旅途」核心 289（7命途+83中立、炉石152/58/38/41、179随从/99法术、费用曲线）+ 其余5包各135生成；当前数据为 1158 张：「踏上旅途」1.0 核心 312 张（5★25/4★19/44角色），目标 289；其余 5 包各 135 张目标合计 964。总目标 964，当前超出 194；核心超出 23。全库 5★78/4★23、5★终结技 78 张。</p>'+
+ const body='<div class="article"><p class="muted">目标树按「踏上旅途」核心 289（7命途+83中立、炉石152/58/38/41、179随从/99法术、费用曲线）+ 其余5包各135生成；当前数据为 1148 张：「踏上旅途」1.0 核心 308 张（5★23/4★19/42角色），目标 289；其余 5 包各 135 张目标合计 964。总目标 964，当前超出 184；核心超出 19。全库 5★73/4★23、5★终结技 73 张。</p>'+
   '<p class="muted">点击扩展、命途、中立或稀有度行跳转到图鉴并自动筛选；筛选后的标题会显示目标数量。</p>'+
   '<p class="tree-summary">'+esc(summary)+'</p><div class="tree-view">'+blocks.join('')+'</div>'+
-  '<p class="muted">说明：「踏上旅途」只含 1.0–1.6 的 312 张牌（25名5★、19名4★、44名角色）；2.4–2.7 仙舟 9 角色/72 张与幻胧归入匹诺康尼；3.0/4.0 的 49 张模拟宇宙/差分宇宙牌与 3 张未标注 SU 牌按来源归回模拟宇宙/差分宇宙。9 张命途工坊牌 8 张归翁法洛斯，幻胧归匹诺康尼。</p>'+
-  '<p class="muted"><a href="https://github.com/SamFirefly096/astral-duel/blob/main/design/expansion-tree.md" target="_blank" rel="noreferrer">查看完整卡名树（含 1158 张卡名）</a></p></div>'
+  '<p class="muted">说明：「踏上旅途」只含 1.0–1.6 的 308 张牌（23名5★、19名4★、42名角色）；2.4–2.7 仙舟 9 角色/72 张与幻胧归入匹诺康尼；3.0/4.0 的 49 张模拟宇宙/差分宇宙牌与 3 张未标注 SU 牌按来源归回模拟宇宙/差分宇宙。9 张命途工坊牌 8 张归翁法洛斯，幻胧归匹诺康尼。</p>'+
+  '<p class="muted"><a href="https://github.com/SamFirefly096/astral-duel/blob/main/design/expansion-tree.md" target="_blank" rel="noreferrer">查看完整卡名树（含 1148 张卡名）</a></p></div>'
  dialog('版本树',body,'wide')
 }
 const starFilters={kind:'',version:'',group:'',path:'',trait:'',element:'',rank:'',q:''}

@@ -526,6 +526,11 @@ def parse_skill(skill, rarity, kind, tokens, owner, path, rank=None):
 
 def build_characters(conn, tokens):
     rows = [dict(r) for r in conn.execute("select * from characters order by version,id")]
+    # Trailblazer: merge the Stelle/Caelus clones; keep one card per path (穹 kept, 星 removed).
+    rows = [r for r in rows if not (r["name"].startswith("开拓者") and "（星）" in r["name"])]
+    for r in rows:
+        if r["name"].startswith("开拓者") and "（穹）" in r["name"]:
+            r["name"] = r["name"].replace("（穹）", "")
     name_count = collections.Counter(r["name"] for r in rows)
     out = []
     for r in rows:

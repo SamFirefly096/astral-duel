@@ -1,5 +1,5 @@
 'use strict';
-// Generate design/expansion-tree.md from cards.json and the eight-pack target plan.
+// Generate design/expansion-tree.md from cards.json and the six-pack target plan.
 const fs=require('fs');
 const path=require('path');
 const assert=require('node:assert/strict');
@@ -628,20 +628,28 @@ for(const p of PLAN){
 const corePlan=PLAN[0]
 assert.equal(Object.values(corePlan.cost).reduce((a,b)=>a+b,0),corePlan.target,'核心费用目标不符')
 assert.deepEqual(corePlan.types,{随从:179,法术:99},'核心随从/法术目标不符')
-const core=cards.filter(c=>c.expansion==='踏上旅途')
-assert.equal(cards.length,1158,'当前卡牌总数应为1158')
-assert.equal(core.length,312,'踏上旅途应为1.0-1.6的312张')
-assert.equal(core.filter(c=>c.key?.startsWith('hsr-c-')).length,44,'踏上旅途应有44名角色')
-assert.equal(core.filter(c=>c.key?.startsWith('hsr-c-')&&c.rarity==='传说').length,25,'踏上旅途应有25名5★')
+const live=cards.filter(c=>!c.deleted)
+const core=live.filter(c=>c.expansion==='踏上旅途')
+assert.equal(cards.length,1158,'当前卡牌总数应为1158（含10张已删除的星/穹重复卡）')
+assert.equal(live.length,1148,'可见卡牌应为1148')
+assert.equal(cards.filter(c=>c.deleted).length,10,'应标记10张星/穹重复牌为已删除')
+assert.equal(core.length,308,'踏上旅途可见卡牌应为308张')
+assert.equal(core.filter(c=>c.key?.startsWith('hsr-c-')).length,42,'踏上旅途应有42名角色')
+assert.equal(core.filter(c=>c.key?.startsWith('hsr-c-')&&c.rarity==='传说').length,23,'踏上旅途应有23名5★')
 assert.equal(core.filter(c=>c.key?.startsWith('hsr-c-')&&c.rarity==='稀有').length,19,'踏上旅途应有19名4★')
-assert.equal(core.filter(c=>c.key?.startsWith('hsr-s-')).length,25,'踏上旅途应有25张终结技')
+assert.equal(core.filter(c=>c.key?.startsWith('hsr-s-')).length,23,'踏上旅途应有23张终结技')
 assert.equal(core.filter(c=>c.type==='祝福').length,12,'踏上旅途应有12张祝福')
 assert.equal(core.filter(c=>c.type==='衍生物').length,3,'踏上旅途应有3张衍生物')
-assert.equal(cards.filter(c=>c.key?.startsWith('hsr-c-')&&c.rarity==='传说').length,78,'5★角色应全部为传说')
-assert.equal(cards.filter(c=>c.key?.startsWith('hsr-c-')&&c.rarity==='稀有').length,23,'4★角色应为稀有')
-assert.equal(cards.filter(c=>c.key?.startsWith('hsr-s-')).length,78,'5★终结技牌应为78张')
+const five=live.filter(c=>c.key?.startsWith('hsr-c-')&&c.rarity==='传说')
+assert.equal(five.length,73,'5★角色应全部为传说，可见73名')
+assert.equal(live.filter(c=>c.key?.startsWith('hsr-c-')&&c.rarity==='稀有').length,23,'4★角色应为稀有')
+assert.equal(live.filter(c=>c.key?.startsWith('hsr-s-')).length,73,'5★终结技牌应为73张')
+assert.equal(five.reduce((n,c)=>n+(c.skills?.length||0),0),592,'5★技能记录应为592条')
+const tb=live.filter(c=>c.key?.startsWith('hsr-c-')&&c.name.startsWith('开拓者'))
+assert.deepEqual(tb.map(c=>c.name).sort(),['开拓者·毁灭','开拓者·存护','开拓者·同谐','开拓者·记忆','开拓者·欢愉'].sort(),'开拓者应每命途独立一张')
+assert(live.filter(c=>c.name.startsWith('开拓者')).every(c=>!/（星）|（穹）/.test(c.name)),'开拓者卡名不应再有星/穹')
 const byExpansion={}
-for(const c of cards){
+for(const c of live){
  const e=c.expansion||'未分类';
  byExpansion[e]=byExpansion[e]||[];
  byExpansion[e].push(c)
@@ -651,17 +659,17 @@ function rarityLine(cur){return RARITIES.map(r=>r+' '+(cur[r]||0)).join(' / ')}
 const out=[]
 out.push('# 命途对决 · 六扩展卡牌树')
 out.push('')
-out.push('> 数据源：`cards.json`（当前 '+cards.length+' 张）。目标：「踏上旅途」1.0核心 289 张（7命途+83中立，普通152/稀有58/史诗38/传说41，随从179/法术99，费用按炉石核心曲线）+ 其余5包各135，共964张；5★78/4★23；5★终结技78。')
+out.push('> 数据源：`cards.json`（共 '+cards.length+' 行，其中 10 张为已删除的开拓者星/穹重复牌；可见 '+live.length+' 张）。目标：「踏上旅途」1.0核心 289 张（7命途+83中立，普通152/稀有58/史诗38/传说41，随从179/法术99，费用按炉石核心曲线）+ 其余5包各135，共964张；5★73/4★23；5★终结技73。')
 out.push('')
-out.push('当前卡牌总数：**'+cards.length+'**；职业 '+cards.filter(c=>c.path!=='中立').length+' 张，中立 '+cards.filter(c=>c.path==='中立').length+' 张。')
+out.push('当前可见卡牌：**'+live.length+'**；职业 '+live.filter(c=>c.path!=='中立').length+' 张，中立 '+live.filter(c=>c.path==='中立').length+' 张。')
 out.push('')
-out.push('当前稀有度：'+RARITIES.map(r=>r+' '+cards.filter(c=>c.rarity===r).length).join(' / ')+'；目标稀有度：普通397/稀有238/史诗173/传说156。')
+out.push('当前稀有度：'+RARITIES.map(r=>r+' '+live.filter(c=>c.rarity===r).length).join(' / ')+'；目标稀有度：普通397/稀有238/史诗173/传说156。')
 out.push('')
-out.push('1.0核心「踏上旅途」312张（5★25/4★19/44角色、25张终结技、12张祝福、3张衍生物）；目标289，超出23。其余5包当前：模拟宇宙184、匹诺康尼218、差分宇宙138、翁法洛斯154、二相乐园152；目标各135。')
+out.push('1.0核心「踏上旅途」308张（5★23/4★19/42角色、23张终结技、12张祝福、3张衍生物）；目标289，超出19。其余5包当前：模拟宇宙184、匹诺康尼216、差分宇宙138、翁法洛斯152、二相乐园150；目标各135。')
 out.push('')
-out.push('5★78名全部传说、4★23名稀有；5★终结技78张全部史诗。2.4-2.7仙舟9名角色/72张与幻胧归入匹诺康尼；3.0/4.0的49张模拟宇宙/差分宇宙牌与3张未标注SU牌按来源归回模拟宇宙/差分宇宙。')
+out.push('5★73名全部传说、4★23名稀有；5★终结技73张全部史诗。开拓者不再区分星/穹，按毁灭、存护、同谐、记忆、欢愉五个命途各保留一张；多出的5名星版角色与5张终结技已标记删除（保留在回收站，ID/顺序不变）。2.4-2.7仙舟9名角色/72张与幻胧归入匹诺康尼；3.0/4.0的49张模拟宇宙/差分宇宙牌与3张未标注SU牌按来源归回模拟宇宙/差分宇宙。星穹数据库角色 96 名。')
 out.push('')
-out.push('当前核心费用：'+[0,1,2,3,4,5,6,7,8,9,10].map(c=>c+'费 '+(core.filter(x=>x.cost===c).length)+'/'+(corePlan.cost[c]||0)).join('、')+'；随从 159/179、法术 138/99；祝福12、衍生物3不设核心目标。')
+out.push('当前核心费用：'+[0,1,2,3,4,5,6,7,8,9,10].map(c=>c+'费 '+(core.filter(x=>x.cost===c).length)+'/'+(corePlan.cost[c]||0)).join('、')+'；随从 157/179、法术 136/99；祝福12、衍生物3不设核心目标。')
 out.push('')
 for(const p of PLAN){
  const cur=byExpansion[p.name]||[]
@@ -702,7 +710,7 @@ for(const p of PLAN){
  const gap=p.target-cur
  out.push('| '+p.name+' | '+p.target+' | '+p.rarities.join(' | ')+' | '+p.class+' | '+p.neutral+' | '+(gap>0?'不足 '+gap:gap<0?'超出 '+(-gap):'已达标')+' |')
 }
-out.push('| **合计** | **964** | **397** | **238** | **173** | **156** | **656** | **308** | **'+(cards.length>964?'超出 '+(cards.length-964):'不足 '+(964-cards.length))+'** |')
+out.push('| **合计** | **964** | **397** | **238** | **173** | **156** | **656** | **308** | **'+(live.length>964?'超出 '+(live.length-964):'不足 '+(964-live.length))+'** |')
 out.push('')
 out.push('## 核心费用/类型目标（炉石核心参考）')
 out.push('')
@@ -713,9 +721,9 @@ for(let cost=0;cost<=10;cost++){
  out.push('| '+cost+' | '+tn+' | '+cn+' | '+(d>0?'超出 '+d:d<0?'不足 '+(-d):'已达标')+' |')
 }
 out.push('')
-out.push('类型：随从 目标179 / 当前159；法术 目标99 / 当前138；祝福12、衍生物3不设核心目标。')
+out.push('类型：随从 目标179 / 当前157；法术 目标99 / 当前136；祝福12、衍生物3不设核心目标。')
 out.push('')
-out.push('炉石核心参考：最新核心289张，职业206/中立83，普通152/稀有58/史诗38/传说41，随从179/法术99/其他11；费用0:5、1:48、2:72、3:54、4:38、5:19、6:18、7:18、8:10、9:6、10:1。本项目把11职业映射为7命途（4×29+3×30=206），其余5包沿用135张与49/36/27/23模板。')
+out.push('炉石核心参考：最新核心289张，职业206/中立83，普通152/稀有58/史诗38/传说41，随从179/法术99/其他11；费用0:5、1:48、2:72、3:54、4:38、5:19、6:18、7:18、8:10、9:6、10:1。本项目把11职业映射为7命途（4×29+3×30=206），其余5包沿用135张与49/36/27/23模板。开拓者合并后 5★73、4★23、5★终结技73、5★技能记录592，星穹数据库96名角色。')
 const target=path.join(__dirname,'..','design','expansion-tree.md')
 fs.writeFileSync(target,out.join('\n')+'\n')
-console.log('已生成',target,'（'+cards.length+' 张，'+out.length+' 行）')
+console.log('已生成',target,'（'+live.length+' 张可见，'+out.length+' 行）')
