@@ -5,7 +5,7 @@
 - 游戏：`https://123.56.96.19:8080/astral-duel/`
 - 状态：`https://123.56.96.19:8080/astral-duel/api/status`
 - 提交：`POST https://123.56.96.19:8080/astral-duel/api/submit`
-- AI 效果解析：`POST https://123.56.96.19:8080/astral-duel/api/parse`
+- AI 效果解析：`POST https://123.56.96.19:8080/astral-duel/api/parse`（接口保留；当前网页编辑层已隐藏 AI/效果编辑入口）
 
 ## 提交 API
 

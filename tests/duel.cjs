@@ -36,6 +36,18 @@ assert.equal(Forge.kind({key:'hsr-e-1',kind:'衍生物'}),'衍生物')
  assert.throws(()=>Forge.validateCard({...base,kind:'不存在'}),/卡牌分类不合法/)
  assert.throws(()=>Forge.validateCard({...base,type:'法'},base),/卡牌身份/)
 }
+// Expansion groups and manual descriptions are metadata; rarity/path can be rebalanced separately.
+assert.deepEqual(Forge.expansions,['黑塔空间站','雅利洛-VI号','仙舟罗浮','匹诺康尼','翁法洛斯','二相乐园'])
+assert(DB.source.every(c=>Forge.expansions.includes(c.expansion)),'每张卡都需要归入六个扩展之一')
+{
+ const base=cards[121]
+ assert.doesNotThrow(()=>Forge.validateCard({...base,rarity:'传说',expansion:'仙舟罗浮'},base))
+ assert.throws(()=>Forge.validateCard({...base,expansion:'未知'}),/扩展归属不合法/)
+ assert.throws(()=>Forge.validateCard({...base,manualText:'yes'}),/描述锁定标记不合法/)
+ const manual={...base,manualText:true,text:'只改描述，不改效果。'}
+ assert.equal(Forge.render(manual).text,'只改描述，不改效果。')
+ assert.equal(Forge.render({...base,manualText:false}).text.includes('【'),false)
+}
 // Manual related cards are validated and stored by key; self and duplicate links are rejected.
 {
  const base=cards[121]

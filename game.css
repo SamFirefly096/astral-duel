@@ -439,3 +439,5 @@ aside{width:max(29vw,226px);padding:2rem;display:flex;flex-direction:column;back
 .hero-passive+.hero-label{right:192%;max-width:21vw}
 .lane:has(>:nth-child(7)){gap:min(2.3rem,1.25vw)}
 .aeon-grid b{overflow-wrap:anywhere}
+.expansion-tree{white-space:pre-wrap;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#d7e2f2;padding:0 1rem 2rem;margin:0}
+.design-note{border-left:2px solid var(--gold);padding-left:1rem}

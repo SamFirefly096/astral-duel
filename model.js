@@ -49,6 +49,7 @@
  const traitList=s=>String(s??'').split(/[；;、,，\r\n]/).map(k=>k.trim()).filter(Boolean)
  const migrateCard=card=>card&&card.path==='开拓'?{...card,path:'中立'}:card
  const CARD_KINDS=['角色','光锥','敌人','衍生物','命途工坊']
+ const EXPANSIONS=['黑塔空间站','雅利洛-VI号','仙舟罗浮','匹诺康尼','翁法洛斯','二相乐园']
  const kindOf=c=>c?.kind||(c?.key?.startsWith('hsr-c-')?'角色':c?.key?.startsWith('hsr-lc-')?'光锥':c?.key?.startsWith('hsr-e-')?'敌人':'命途工坊')
  const summonable=key=>(DB.tokens||[]).find(t=>t.key===key)||(DB.derivatives||[]).find(t=>t.key===key)||(DB.source||[]).find(c=>c.key===key&&kindOf(c)==='衍生物')
  const rowTargetList=[...targetList,'chosen','self','enemyHero','ownHero','randomEnemy','randomEnemyMinion','randomAlly','randomAllyMinion']
@@ -224,7 +225,7 @@
   const source=skill?.body||''
   const card={id,key:'custom-'+id,name:skill?.name||hero?.name||'新卡牌',version:hero?.version||'1.0',
    type:skill?'法':'随',path:hero?.path||'毁灭',rarity:hero?.rarity||'普通',cost:skill?2:3,
-   atk:skill?0:3,hp:skill?0:3,group:hero?.group||'自制',set:'自制卡牌',source:'命途工坊',
+   atk:skill?0:3,hp:skill?0:3,group:hero?.group||'自制',set:'自制卡牌',source:'命途工坊',expansion:hero?.expansion||'黑塔空间站',
    tags:hero?[hero.name,skill?.kind].filter(Boolean).join('、'):'',lore:skill?'【'+skill.kind+'】'+skill.name+'：'+source:hero?.lore||'',
    kw:'',traits:'',text:'',extra:0,boost:'',field:'无',uses:0,params:{},native:false,target:'',effects:[{when:'play',action:'draw',n:1}]}
   if(hero){
@@ -260,9 +261,9 @@
   const fail=s=>{throw Error('第 '+(c?.id||'?')+' 张牌 · '+s)}
   const int=(n,a,b,label)=>{if(!Number.isInteger(n)||n<a||n>b)fail(label+' 应为 '+a+' 至 '+b+' 的整数')}
   if(!c||!Number.isInteger(c.id)||!['随','法','战'].includes(c.type)||typeof c.native!=='boolean')fail('卡牌格式不正确')
-  for(const k of ['name','key','path','type','kind','kw','traits','text','boost','set','rarity','field','source','group','tags']){
+  for(const k of ['name','key','path','type','kind','kw','traits','text','boost','set','rarity','field','source','group','tags','expansion']){
    const v=c[k]
-   if(v==null&&['source','group','tags','traits','kind'].includes(k))continue
+   if(v==null&&['source','group','tags','traits','kind','expansion'].includes(k))continue
    if(typeof v!=='string'||v.length>600||/[<>&"']/.test(v))fail(k+' 内容无效')
   }
   for(const k of ['lore','version','element','weak','rank']){
@@ -276,6 +277,7 @@
    if(list.some(t=>t.length>24))fail('单个特性不能超过 24 字')
   }
   if(c.kind!=null&&(!c.kind.trim()||!CARD_KINDS.includes(c.kind)))fail('卡牌分类不合法')
+  if(c.expansion!=null&&!EXPANSIONS.includes(c.expansion))fail('扩展归属不合法')
   if(![...Object.keys(DB.powers),'中立'].includes(c.path))fail('命途不合法')
   if(c.aeonSkills!==undefined){
    const list=c.aeonSkills
@@ -288,6 +290,7 @@
    if(new Set(list.map(s=>s.name.trim())).size!==4)fail('星神技能名不能重复')
   }
   if(c.deleted!=null&&typeof c.deleted!=='boolean')fail('删除标记不合法')
+  if(c.manualText!=null&&typeof c.manualText!=='boolean')fail('描述锁定标记不合法')
   if(c.sourceKey!=null&&(typeof c.sourceKey!=='string'||!/^[a-zA-Z0-9_.-]{1,100}$/.test(c.sourceKey)))fail('来源标识不合法')
   if(c.sourceSkill!=null&&(typeof c.sourceSkill!=='string'||c.sourceSkill.length>100))fail('来源技能无效')
   if(c.related!=null){
@@ -304,7 +307,7 @@
    if(!c.name.trim()||c.name.length>60||!c.version?.trim()||c.version.length>24)fail('请填写名称和版本')
    if(!['普通','精良','稀有','传说'].includes(c.rarity))fail('稀有度不合法')
   }
-  if(base&&['id','key','type','name','rarity'].some(k=>c[k]!==base[k]))fail('卡牌身份与版本不匹配')
+  if(base&&['id','key','type','name'].some(k=>c[k]!==base[k]))fail('卡牌身份与版本不匹配')
   if(!c.params||Array.isArray(c.params)||typeof c.params!=='object')fail('缺少参数')
   if(base&&Object.keys(base.params).sort().join()!==Object.keys(c.params).sort().join())fail('参数名不匹配')
   int(c.cost,0,10,'费用')
@@ -412,6 +415,7 @@
   return next
  }
  function render(c){
+  if(c.manualText)return {...c,text:c.text,uses:c.native?(c.params.次数||0):0,extra:c.native?c.extra:0,boost:c.native?c.boost:''}
   const fmt=t=>t.replace(/\{([^{}]+)\}/g,(_,key)=>c.params[key]??'?')
   const extra=[]
   let previous
@@ -455,5 +459,5 @@
   DB.cards=[]
   for(const c of list)DB.cards[c.id]=render(c)
  }
- globalThis.Forge={passives,aeonActions,aeonText,randomModes,playMode,keywords,traits:traitList,kind:kindOf,migrateCard,skills,createCard,parseEffects,applyEffects,clone,actions,arrival,triggers,allowed,limit,min,validate,validateCard,validateCustomRow,customProgramUsesTarget,install,render,targetLabels:targets,targetList,rowTargetList,needsAim,minionOnly,rawURL,editURL:address+'/edit/main/cards.json'}
+ globalThis.Forge={expansions:EXPANSIONS,passives,aeonActions,aeonText,randomModes,playMode,keywords,traits:traitList,kind:kindOf,migrateCard,skills,createCard,parseEffects,applyEffects,clone,actions,arrival,triggers,allowed,limit,min,validate,validateCard,validateCustomRow,customProgramUsesTarget,install,render,targetLabels:targets,targetList,rowTargetList,needsAim,minionOnly,rawURL,editURL:address+'/edit/main/cards.json'}
 })();
