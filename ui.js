@@ -184,7 +184,7 @@ function restoreDrafts(){
 }
 function draftBadgeText(){
  const n=getVersions().length
- return '草稿'+(n?' '+n:'')
+ return '草稿箱'+(n?' '+n:'')
 }
 function refreshDraftBadge(){
  const el=$('#draftButton')
@@ -238,7 +238,20 @@ function draftDialog(){
   return '<div class="item draft-item"><b>'+esc(c.name)+'</b><span>'+esc(summary)+'</span><small>#'+c.id+' · '+esc(c.path)+' · '+esc(types[c.type]||c.type)+'</small><div class="draft-actions">'+btn('draftEdit:'+c.id,'编辑','plain')+btn('revertDraft:'+c.id,'还原','plain')+'</div></div>'
  }).join('')
  const lead=drafts.length?'以下修改只保存在本机，尚未写入 GitHub。确认无误后点「统一推送」，这些草稿会合并为一次提交。'+(SUBMIT_MODE?'':'当前页面没有连接推送服务。'):'还没有草稿。编辑卡牌后点「存入草稿」。'
- dialog('修改草稿','<div class="article"><p class="muted">'+lead+'</p><div class="list draft-list">'+(rows||'<p class="muted">暂无待推送的修改。</p>')+'</div><div class="actions">'+btn('close','关闭','plain')+(drafts.length?btn('resetDB','全部还原','plain danger'):'')+(SUBMIT_MODE?gold('submitDialog','统一推送'+(drafts.length?'（'+drafts.length+' 张）':''),!drafts.length):'')+'</div></div>','wide')
+ dialog('草稿箱','<div class="article"><p class="muted">'+lead+'</p><div class="list draft-list">'+(rows||'<p class="muted">暂无待推送的修改。</p>')+'</div><div class="actions">'+btn('close','关闭','plain')+(drafts.length?btn('resetDB','全部还原','plain danger'):'')+(SUBMIT_MODE?gold('submitDialog','统一推送'+(drafts.length?'（'+drafts.length+' 张）':''),!drafts.length):'')+'</div></div>','wide')
+}
+function draftPanelHTML(){
+ const drafts=getVersions()
+ const rows=drafts.map(c=>{
+  const base=baseOf(c.id)
+  const summary=base?draftSummary(c):'新卡'
+  return '<div class="draft-entry"><div class="draft-entry-title"><b>'+esc(c.name)+'</b><span>'+esc(c.path)+' · '+esc(types[c.type]||c.type)+'</span></div><p title="'+esc(summary)+'">'+esc(summary)+'</p><div class="draft-entry-actions">'+btn('draftEdit:'+c.id,'编辑','plain')+btn('revertDraft:'+c.id,'还原','plain')+'</div></div>'
+ }).join('')
+ const lead=drafts.length?'这些修改只保存在本机，尚未推送。核对后点「统一推送」。'+(SUBMIT_MODE?'':' 当前页面没有连接推送服务。'):'还没有草稿。编辑卡牌后点「存入草稿」，再回来统一推送。'
+ return '<div class="draft-panel-head"><h3>草稿箱</h3><span class="draft-count">'+drafts.length+'</span></div>'+
+  '<p class="muted">'+esc(lead)+'</p>'+
+  '<div class="draft-panel-list">'+(rows||'<p class="muted">暂无待推送的修改。</p>')+'</div>'+
+  '<div class="draft-panel-actions">'+(drafts.length?btn('resetDB','全部还原','plain danger'):'')+(SUBMIT_MODE?gold('submitDialog','统一推送'+(drafts.length?'（'+drafts.length+' 张）':''),!drafts.length):'')+'</div>'
 }
 function revertDraft(id){
  try{
@@ -247,7 +260,7 @@ function revertDraft(id){
   else removeNewCard(id)
   const saved=persistPool()
   refresh()
-  draftDialog()
+  if($('.draft-list'))draftDialog()
   toast(saved?'已还原草稿，线上不受影响':'已还原，当前页面生效')
  }catch(e){toast(e.message)}
 }
@@ -627,12 +640,12 @@ function toggleTrash(id){
 function databaseDialog(){
  const n=getVersions().length
  const links='<a target="_blank" rel="noopener noreferrer" class="plain" href="'+rawSrc+'">查看原始 JSON</a><a target="_blank" rel="noopener noreferrer" class="plain" href="'+Forge.editURL+'">在 GitHub 编辑 ↗</a>'
- const share=SERVER_API?'<p class="muted">当前是公网服务端模式：编辑后先存入草稿，在「修改草稿」里核对并统一推送。</p>':GH_MODE?'<p class="muted">当前是 GitHub Pages 模式：编辑后先存入草稿，再用 GitHub 令牌在「修改草稿」里统一推送。</p>':''
+ const share=SERVER_API?'<p class="muted">当前是公网服务端模式：编辑后先存入草稿，在「草稿箱」里核对并统一推送。</p>':GH_MODE?'<p class="muted">当前是 GitHub Pages 模式：编辑后先存入草稿，再用 GitHub 令牌在「草稿箱」里统一推送。</p>':''
  const text=SERVER_API?'在服务端模式下，「统一推送」会校验当前完整牌库、写入 cards.json 并推送到 main；本地草稿会一并提交。也可以复制 JSON 在 GitHub 编辑页修改。只有仓库写入者可以提交。多人编辑时请先刷新比对最新版本。':GH_MODE?'在 GitHub Pages 模式下，「统一推送」会先比对远端 cards.json，再用你的 fine-grained PAT 通过 GitHub API 写入 main；提交后由 GitHub Actions 重新部署 Pages。':'复制完整 JSON，在 GitHub 编辑页全选替换，检查差异后提交。只有仓库写入者可以直接更新主分支。多人编辑时请先比对最新版本。'
  dialog('卡牌数据库','<div class="article database"><p>当前卡池共 '+pool.length+' 张，本地草稿 <b>'+n+'</b> 张。保存后可在新对局试用。</p>'+share+
  '<div class="db-ops">'+btn('trash','已删除（'+DB.source.filter(c=>c.deleted).length+'）','plain')+btn('exportDB','导出 JSON','plain')+btn('importDB','导入 JSON','plain')+btn('syncDB','拉取公开版','plain')+btn('balanceTips','平衡建议','plain')+'</div>'+
  '<input type="file" id="dbFile" accept=".json,application/json" hidden><h3>更新共享牌池</h3><p>'+text+'</p>'+
- '<div class="db-ops">'+btn('draftBox','修改草稿'+(n?'（'+n+'）':''),'plain')+btn('copyDB','复制完整 JSON',SUBMIT_MODE?'plain':'gold')+(SUBMIT_MODE?gold('submitDialog','统一推送'+(n?'（'+n+'）':''),!n):'')+links+'</div><div id="copyFallback"></div>'+
+ '<div class="db-ops">'+btn('draftBox','草稿箱'+(n?'（'+n+'）':''),'plain')+btn('copyDB','复制完整 JSON',SUBMIT_MODE?'plain':'gold')+(SUBMIT_MODE?gold('submitDialog','统一推送'+(n?'（'+n+'）':''),!n):'')+links+'</div><div id="copyFallback"></div>'+
  (n?btn('resetDB','清除本地变更','plain danger'):'')+'</div>','wide')
  $('#dbFile').onchange=async ev=>{
   const file=ev.target.files[0]
@@ -874,7 +887,7 @@ function library(d=null,idx=-1,preset=null){
  if(preset)for(const k of ['q','kind','path','type','cost','rarity','trait','expansion'])if(preset[k]!=null)filters[k]=preset[k]
  const dropdown=(key,title,ls)=>'<select aria-label="'+title+'" data-f="'+key+'"><option value="">'+title+'</option>'+ls.map(v=>'<option'+(filters[key]===v?' selected':'')+'>'+v+'</option>').join('')+'</select>'
  const versions=[...new Set(pool.map(c=>c.version).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))
- app.innerHTML='<header>'+icon('back','back','返回大厅')+(edit?'<h2>构筑卡组</h2>':btn('stars','星穹数据库','plain db-button')+btn('expansionTree','版本树','plain db-button')+btn('newCard','＋新卡','plain db-button'))+(edit?'':btn('data',ic('deck')+'牌库','plain db-button')+btn('draftBox',draftBadgeText(),'plain db-button','id="draftButton"'))+'<span id="amount"></span><div class="filters"><input id="search" placeholder="搜索卡名 / 特性 / 关键词" maxlength="30" type="search">'+dropdown('version','版本',versions)+dropdown('expansion','扩展',Forge.expansions)+dropdown('path','命途',edit?[edit.path,'中立']:[...paths,'中立'])+dropdown('kind','分类',cardKinds)+dropdown('trait','特性',allTraits())+dropdown('type','类型',Object.values(types))+dropdown('cost','费用',['0','1','2','3','4','5','6+'])+'<select aria-label="稀有度" data-f="rarity">'+rarityOptionsHTML(filters.rarity,filters)+'</select>'+'</div></header><div class="shelves"><div id="grid"></div>'+(edit?'<aside><div class="edit-top"><input id="deckName" value="'+esc(edit.name)+'" placeholder="输入卡组名" maxlength="12">'+btn('format',edit.free?'自由':'经典','plain','id="format"')+'</div><div id="summary"></div><div id="deckList"></div><div class="edit-bottom">'+btn('clear','清空','plain')+btn('fill','补齐','plain')+gold('save','保存')+'</div></aside>':'')+'</div>'
+ app.innerHTML='<header>'+icon('back','back','返回大厅')+(edit?'<h2>构筑卡组</h2>':btn('stars','星穹数据库','plain db-button')+btn('expansionTree','版本树','plain db-button')+btn('newCard','＋新卡','plain db-button'))+(edit?'':btn('data',ic('deck')+'牌库','plain db-button')+btn('draftBox',draftBadgeText(),'plain db-button','id="draftButton"'))+'<span id="amount"></span><div class="filters"><input id="search" placeholder="搜索卡名 / 特性 / 关键词" maxlength="30" type="search">'+dropdown('version','版本',versions)+dropdown('expansion','扩展',Forge.expansions)+dropdown('path','命途',edit?[edit.path,'中立']:[...paths,'中立'])+dropdown('kind','分类',cardKinds)+dropdown('trait','特性',allTraits())+dropdown('type','类型',Object.values(types))+dropdown('cost','费用',['0','1','2','3','4','5','6+'])+'<select aria-label="稀有度" data-f="rarity">'+rarityOptionsHTML(filters.rarity,filters)+'</select>'+'</div></header><div class="shelves"><div id="grid"></div>'+(edit?'<aside><div class="edit-top"><input id="deckName" value="'+esc(edit.name)+'" placeholder="输入卡组名" maxlength="12">'+btn('format',edit.free?'自由':'经典','plain','id="format"')+'</div><div id="summary"></div><div id="deckList"></div><div class="edit-bottom">'+btn('clear','清空','plain')+btn('fill','补齐','plain')+gold('save','保存')+'</div></aside>':'<aside class="draft-panel" id="draftPanel">'+draftPanelHTML()+'</aside>')+'</div>'
  $('#search').oninput=e=>{filters.q=e.target.value.trim().toLowerCase();refresh(true)}
  if(edit)$('#deckName').oninput=e=>edit.name=e.target.value
  document.querySelectorAll('[data-f]').forEach(el=>el.onchange=()=>{filters[el.dataset.f]=el.value;refresh(true)})
@@ -904,6 +917,8 @@ function refresh(reset=false){
  grid.innerHTML=sortDeck(matches.map(c=>c.id)).map(id=>'<div class="tile">'+btn('view:'+id,card(id),'tile-face','aria-label="'+C[id].name+'"')+(edit?btn('add:'+id,ic('add')+count(edit.cards,id)+' / '+maxCopies(id),'insert',canAdd(id)?'disabled':''):'')+'</div>').join('')||'<p class="muted">没有符合条件的卡牌</p>'
  if(reset)grid.scrollTop=0
  refreshDraftBadge()
+ const draftPanel=$('#draftPanel')
+ if(draftPanel)draftPanel.innerHTML=draftPanelHTML()
  if(!edit)return
  const n=classCount(edit),ls=sortDeck(edit.cards)
  $('#format').textContent=edit.free?'自由':'经典'

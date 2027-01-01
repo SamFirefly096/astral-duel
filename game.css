@@ -461,3 +461,28 @@ aside{width:max(29vw,226px);padding:2rem;display:flex;flex-direction:column;back
  .library header .db-button{padding:0 .7rem;font-size:max(11px,1.6rem)}
  .library header #amount{font-size:max(10px,1.45rem)}
 }
+.draft-panel{width:max(22vw,236px);overflow:hidden}
+.draft-panel-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;border-bottom:1px solid #bba57a55;padding-bottom:1rem}
+.draft-panel-head h3{font:700 max(14px,2.4rem)/1.2 var(--serif);color:var(--gold);letter-spacing:.06em;margin:0}
+.draft-count{min-width:2.2em;padding:.15rem .6rem;text-align:center;border:1px solid #d5b77c88;border-radius:99px;color:#ffe6b4;background:#8b6b3a44;font:700 max(11px,1.6rem)/1.4 var(--sans)}
+.draft-panel-list{display:flex;flex-direction:column;gap:1rem;flex:1;min-height:0;overflow:auto;padding-right:.3rem;scrollbar-width:thin;scrollbar-color:#ac996d69 transparent}
+.draft-entry{display:flex;flex-direction:column;gap:.6rem;border:1px solid #b89e6b66;background:#0b1a34b3;padding:1.1rem;border-radius:.5rem}
+.draft-entry-title{display:flex;align-items:baseline;justify-content:space-between;gap:.8rem}
+.draft-entry-title b{font-size:max(11px,1.75rem);color:#fff0cc;overflow-wrap:anywhere}
+.draft-entry-title span{flex:none;color:#aebbd0;font-size:max(9px,1.35rem)}
+.draft-entry p{margin:0;color:#c7d2e7;font-size:max(10px,1.4rem);line-height:1.45;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.draft-entry-actions{display:flex;gap:.7rem;flex-wrap:wrap}
+.draft-entry-actions .plain{min-height:max(24px,3.7rem);padding:0 1.2rem;font-size:max(10px,1.4rem);letter-spacing:0}
+.draft-panel-actions{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center}
+.draft-panel-actions .gold,.draft-panel-actions .plain{min-height:max(30px,5rem);padding:0 1.1rem;font-size:max(11px,1.6rem);letter-spacing:.02em}
+.draft-panel-actions .gold{flex:1 1 100%;white-space:nowrap}
+.draft-panel-actions .plain{flex:1 1 auto}
+@media(max-width:960px){
+ .draft-panel{width:max(25vw,226px)}
+ .draft-panel-actions .gold,.draft-panel-actions .plain{font-size:max(10px,1.45rem)}
+}
+@media(max-width:760px){
+ .draft-panel{width:min(34vw,236px);min-width:200px}
+ .draft-entry{padding:.8rem}
+ .draft-entry p{-webkit-line-clamp:2}
+}
