@@ -156,7 +156,7 @@ small{font-size:max(10px,1.75rem)}
 .r稀有{--rarity:#197dff}.r史诗{--rarity:#9e38d7}.r传说{--rarity:#ff940e}
 .desc{position:absolute;inset:13% 6% 18%;display:grid;place-items:center;font:600 5.7cqw/1.26 var(--sans)}
 .desc.dense{font-size:4.8cqw}
-.type{position:absolute;bottom:0;left:50%;translate:-50% 0;width:44%;background:#4a3740;color:#fff2d3;clip-path:polygon(0 0,100% 0,89% 100%,11% 100%);font-size:5.7cqw;line-height:1.48}
+.affiliation{position:absolute;bottom:0;left:50%;translate:-50% 0;width:53%;padding-inline:5%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#4a3740;color:#fff2d3;clip-path:polygon(0 0,100% 0,89% 100%,11% 100%);font-size:5.7cqw;line-height:1.48}
 .atk,.hp,.cost{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:50%;font-family:Georgia,serif;font-weight:900;line-height:1;letter-spacing:-.06em;color:white;text-shadow:0 .06em .07em #050913,0 0 .11em #010616;box-shadow:0 0 0 1px #543617,inset 0 0 .22em #43100977,0 .12em .25em #030812a8;border:.09em solid #f9dc9b}
 .atk,.hp{bottom:-3%;width:27%;aspect-ratio:1;font-size:18cqw;z-index:3}
 .atk{left:-5%;background:radial-gradient(circle at 35% 22%,#ffed85,#da770e 60%,#9a3705)}
@@ -530,3 +530,41 @@ aside{width:max(29vw,226px);padding:2rem;display:flex;flex-direction:column;back
 .castcx{background-image:url(assets/castcx.jpg)}
 .castdx{background-image:url(assets/castdx.jpg)}
 .castex{background-image:url(assets/castex.jpg)}
+
+/* Blessings keep their own crest and celestial frame, even at hand size. */
+.card.blessing{background:linear-gradient(140deg,#fff3c1,#956640 21%,#ffe298 42%,#6c449c 70%,#ffeaaf);box-shadow:0 .35rem 1rem #030410aa,0 0 0 1px #f1c778}
+.blessing .art{inset:2.5% 3% auto;width:94%;height:55%;background:#160f35}
+.blessing .art:before{content:'';position:absolute;inset:0;z-index:1;background:radial-gradient(ellipse,#250c5000 37%,#26104c8c 72%,#28103d);border:1cqw solid #ffe5a9;border-radius:inherit}
+.blessing .art:after{inset:7% 12% 5%;border:.75cqw solid #fff1b7d9;outline:.45cqw dashed #ffebb8b0;outline-offset:2.4cqw;border-radius:50%;box-shadow:inset 0 0 6cqw #ffc47040,0 0 3cqw #ffe2a857;z-index:1}
+.blessing-seal{position:absolute;top:0;right:6%;z-index:2;display:grid;justify-items:center;gap:1cqw;padding:3cqw 4cqw 6cqw;clip-path:polygon(0 0,100% 0,100% 100%,50% 81%,0 100%);background:linear-gradient(90deg,#efc777 4%,#422456 6%,#281539 94%,#efc777 96%);color:#ffe4a8;font:700 6cqw/1.1 var(--serif)}
+.blessing-seal .ic{width:10cqw;height:10cqw}
+.blessing .card-name{color:#ffeebe;background:linear-gradient(#b98940,#fff1ac 7%,#563473 11%,#281939 85%,#e7b066 92%,#fff5bb)}
+.blessing .card-bottom{background:radial-gradient(ellipse at bottom,#473168,#211937);border-color:#dcb674;color:#fff3d8}
+.blessing .gem{border-radius:50% 0;background:linear-gradient(130deg,#fff6c7,#ffc940 58%,#df7947)}
+.blessing .affiliation{background:#ffda91;color:#321b43;font-weight:bold}
+.field-tile:not(.special-field){background:radial-gradient(ellipse,#58337d,#211637);border-color:#f7d28b;color:#ffe6ab}
+.field-tile:not(.special-field) .art{border-radius:50%;border:1px solid #ffe2a5;width:8rem}
+.window.trial-map{width:min(144rem,94vw);gap:2rem}
+.trial-progress{display:flex;justify-content:space-between;color:#d0d8ef}
+.trial-progress b,.trial-entry small,.trial-entry .ic{color:var(--gold)}
+.trial-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.6rem;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.trial-entry{display:grid;grid-template-columns:11.8rem 1fr auto;gap:1.6rem;text-align:left;min-height:13.8rem;background:linear-gradient(115deg,#273d5c,#172543);border:1px solid #f4d59a52;border-radius:.8rem;padding:.9rem 1.3rem .9rem .9rem}
+.trial-entry .art{width:100%;border-radius:.5rem}
+.trial-entry b{display:block;font:700 max(14px,2.55rem)/1.5 var(--serif);color:#fff4d5}
+.trial-entry>span>span{color:#bdcde7;font-size:max(10px,1.63rem)}
+.trial-entry.cleared{border-color:#7fdbbf80}
+.trial-entry.cleared .ic{color:#8bedc9}
+.trial-hint{position:absolute;top:2.4%;left:50%;translate:-50% 0;z-index:4;min-height:28px;padding:.75rem 2rem;color:var(--gold);background:#091932ed;border:1px solid #f4d59a80;border-radius:5rem}
+@media(max-height:540px){
+ .window.trial-map{width:94vw;gap:1.5rem;padding:3rem 4rem}
+ .trial-list{gap:1rem}
+ .trial-entry{grid-template-columns:10rem 1fr auto;gap:1rem;min-height:13.2rem;align-items:center}
+ .trial-entry small{margin-right:1.5rem}
+ .trial-entry>span>span{display:block;margin-top:.6rem}
+ .trial-entry b{display:inline;line-height:1.25}
+ .trial-hint{top:1%}
+}
+@media(max-width:740px){
+ .trial-entry .trial-path{display:none}
+ .trial-entry>span>span{letter-spacing:-.25px}
+}

@@ -47,6 +47,17 @@ const icons={
  ward:'<path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM12 6v11m-5-6 5-3 5 3"/>',
  void:'<ellipse cx="12" cy="12" rx="11" ry="4" transform="rotate(-36 12 12)"/><path d="M5 10A7 7 0 0 1 16 6M8 18a7 7 0 0 0 11-8"/><circle cx="12" cy="12" r="2" fill="currentColor"/>',
  bloom:'<path d="M12 21C6 13 8 7 12 2c4 5 6 11 0 19ZM12 21C6 21 2 16 2 9c7 2 9 7 10 12Zm0 0c6 0 10-5 10-12-7 2-9 7-10 12Z"/>',
+ memory:'<path d="M12 1v22M3 7l18 10M3 17 21 7M8 4l4 4 4-4M8 20l4-4 4 4M4 11l4 1-4 1m16-2-4 1 4 1"/>',
+ joy:'<path d="M3 4q9 5 18 0v7q-1 8-9 11-8-3-9-11zM6 10l3 1m6 0 3-1M8 15q4 5 8 0"/>',
+ swarm:'<path d="M8 8 4 4m12 4 4-4M8 9q4-9 8 0l2 7-6 6-6-6zM12 9v11M6 12 2 9m16 3 4-3M5 16l-3 2m17-2 3 2"/>',
+ enigma:'<path d="M1 12Q12-3 23 12 12 27 1 12Z"/><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2"/>',
+ beauty:'<path d="M12 22 3 9l4-6h10l4 6zM3 9h18M12 3 8 9l4 13 4-13z"/>',
+ balance:'<path d="M12 2v19M7 21h10M3 6h18M5 6l-4 9q4 4 8 0zm14 0-4 9q4 4 8 0z"/>',
+ endless:'<path d="M12 12C1-6-3 30 12 12S23 30 12 12m-4-7 4-3 4 3M8 19l4 3 4-3"/>',
+ finality:'<path d="M4 2h16M4 22h16M6 2v4l12 12v4M18 2v4L6 18v4M9 19h6"/>',
+ trail:'<path d="M8 2 4 22M16 2l4 20M5 7h14M4 13h16M2 20h20"/>',
+ hunger:'<path d="M2 4l5 6 5-7 5 7 5-6-3 12-7 6-7-6zM8 14l4 3 4-3"/>',
+ order:'<path d="M2 21h20M4 18h16M6 10v7m6-7v7m6-7v7M2 7l10-5 10 5z"/>',
  edit:'<path d="m4 15 13-13 5 5L9 20l-6 1zM14 5l5 5M4 15l5 5"/>',
  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
  fullscreen:'<path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/>',
@@ -54,7 +65,7 @@ const icons={
  list:'<path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/>'
 }
 const ic=k=>'<svg viewBox="0 0 24 24" class="ic" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">'+icons[k]+'</svg>'
-const symbols={毁灭:'destroy',智识:'scholar',巡猎:'hunt',同谐:'harmony',存护:'ward',虚无:'void',丰饶:'bloom'}
+const symbols={毁灭:'destroy',智识:'scholar',巡猎:'hunt',同谐:'harmony',存护:'ward',虚无:'void',丰饶:'bloom',记忆:'memory',欢愉:'joy',繁育:'swarm',神秘:'enigma',纯美:'beauty',均衡:'balance',不朽:'endless',终末:'finality',开拓:'trail',贪饕:'hunger',秩序:'order'}
 const sym=p=>ic(symbols[p]||'star')
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const btn=(a,t,cls='',attrs='')=>'<button data-a="'+a+'" class="'+cls+'" '+attrs+'>'+t+'</button>'
@@ -126,23 +137,23 @@ function home(){
  const page=Math.floor(selected/4),ds=decks()
  app.className='home'
  app.innerHTML='<div class="sky"></div><div class="stars">'+Array.from({length:28},(_,i)=>'<i style="left:'+((i*173)%97)+'%;top:'+((i*71)%100)+'%;animation-delay:-'+((i*7)%31)/10+'s"></i>').join('')+'</div>'+
- '<div class="brand">'+mark+'<div><h1>命途对决</h1><small>踏上旅途 · 1.0</small></div></div>'+
+ '<div class="brand">'+mark+'<div><h1>命途对决</h1><small>踏上旅途 · 1.1</small></div></div>'+
  '<nav class="tools">'+icon('help','help','对战规则')+icon('sound',settings.audio?'sound':'mute','音效开关')+icon('settings','gear','设置')+'</nav>'+
  '<div class="launch"><div class="pick-head">'+(ds.length>4?icon('page:-1','prev','上一页'):'')+head('选择卡组　'+(page+1)+' / '+Math.ceil(ds.length/4))+(ds.length>4?icon('page:1','next','下一页'):'')+'</div>'+
  '<div class="banners">'+ds.slice(page*4,page*4+4).map((d,i)=>deckBanner(d,page*4+i)).join('')+(page&&page*4+4>ds.length?btn('manage',ic('add')+' 新建卡组','empty-deck'):'')+'</div>'+
  btn('enemy','<span>选择对手</span><b>'+ic(enemy===-1?'shuffle':'swords')+(enemy===-1?'随机 AI':enemy<0?'挑战 · '+challenge().name:esc(ds[enemy].name)+' · AI')+ic('next')+'</b>','enemy-select')+
  '<div class="start-wrap">'+gold('start',ic('swords')+'开始对战')+'</div></div>'+
- '<nav class="dock">'+[['trial','swords','饮月试炼'],['library','book','卡牌图鉴'],['manage','cards','我的卡组'],['records','trophy','对战记录']].map(([a,k,t])=>btn(a,ic(k)+t)).join('')+'</nav>'
+ '<nav class="dock">'+[['trials','swords','谜题试炼'],['library','book','卡牌图鉴'],['manage','cards','我的卡组'],['records','trophy','对战记录']].map(([a,k,t])=>btn(a,ic(k)+t)).join('')+'</nav>'
 }
 function preferences(){
  dialog('游戏设置','<div class="settings">'+[['sound','对局音效',settings.audio],['fast','快速 AI 行动',settings.fast],['motion','动态特效',settings.motion]].map(([a,t,v])=>btn(a,t+'<i class="switch '+(v?'on':'')+'"></i>','setting')).join('')+
- (document.fullscreenEnabled?btn('fullscreen','全屏显示'+ic('fullscreen'),'setting'):'')+'</div><p class="muted">卡牌与规则 1.0.0　·　单人对战</p>'+(g?btn('quit','认输并返回大厅','plain danger'):''))
+ (document.fullscreenEnabled?btn('fullscreen','全屏显示'+ic('fullscreen'),'setting'):'')+'</div><p class="muted">卡牌与规则 1.1.0　·　单人对战</p>'+(g?btn('quit','认输并返回大厅','plain danger'):''))
 }
 function history(){
  const wins=records.filter(r=>r.result===0).length
  dialog('对战记录','<p class="muted">最近 '+records.length+' 局　·　胜利 '+wins+' 局</p><div class="list">'+(records.map(r=>'<div class="item"><b class="'+(r.result?'':'yellow')+'">'+['胜利','战败','平局'][r.result]+'</b><span>'+esc(r.d)+'　vs　'+esc(r.e)+'</span><small>'+r.round+' 回合</small></div>').join('')||'<p>还没有记录，开启你的第一局吧。</p>')+'</div>')
 }
-const abilityNotes={双击:'随从每个己方回合可攻击两次。英雄每个己方回合可使用两次命途回响，每次仍消耗2点战技点。',立即行动:'随从获得冲锋并回复一次行动机会。英雄则重置本回合的命途回响。',复起:'首次被消灭时恢复牌面指定的生命值，保留已有状态，不触发谢幕。'}
+const abilityNotes={双击:'随从每个己方回合可攻击两次。英雄每个己方回合可使用两次命途回响，每次仍消耗2点战技点。',立即行动:'随从获得冲锋并回复一次行动机会。英雄则重置本回合的命途回响。',复起:keywords.长生}
 const keywordDefinition=k=>keywords[k]??abilityNotes[k]??legacyKeywords[k]??''
 const keywordTitle=k=>keywordTitles[k]||k
 function cardKeywords(d){
@@ -150,7 +161,7 @@ function cardKeywords(d){
  const add=k=>{if(seen.has(k)||!keywordDefinition(k))return;seen.add(k);list.push(k)}
  for(const k of Forge.keywords(d.kw||''))add(k)
  if(d.extra)add('爆能强化')
- for(const k of [...Object.keys(abilityNotes),'追击','净化','击破','超击破','再动','扩散','冻结','冰冻','护盾','感电','灼烧','燃烧','风化','禁锢','侵蚀'])if((d.text||'').includes(k))add(k)
+ for(const k of [...Object.keys(abilityNotes),...Object.keys(keywords),'冰冻','燃烧','禁锢','侵蚀'])if((d.text||'').includes(k))add(k)
  return list
 }
 function toughnessRulesHTML(){
@@ -163,7 +174,7 @@ function toughnessRulesHTML(){
  return (toughness.title?'<h3>'+esc(toughness.title)+'</h3>':'')+body
 }
 function help(){
- dialog('对战规则','<div class="article"><h3>赢得对决</h3><p>双方英雄各有 30 点生命和 3 点韧性。先将对方英雄生命降至 0 即可获胜。先手抓 3 张，后手抓 4 张并在换牌后获得「后手补给」。每回合抽 1 张，战技点上限增加 1 并回满，最多 10 点。空牌库继续抽牌会受到从 1 递增的疲劳伤害。</p><h3>出牌与攻击</h3><p>点手牌查看完整效果并打出，也可以直接将牌拖上场。点亮边随从，再点高亮目标攻击。普通随从登场时不能攻击，双方随从交战会同时对彼此造成伤害。点击英雄查看回响，点回响按钮发动。长按随从查看详情。</p><p>手牌上限 10 张，每方的随从与祝福共用 7 个位置，祝福占用场地；特殊场地效果不占场地，每方限一个，不可摧毁，可由己方新特殊场地效果替换。祝福可放多个。英雄左侧的被动技能不占位置，每方限一个，新被动替换旧被动。光锥归为法术。对同一随从施放的增益可以叠加，离场时移除。没有有效目标仍可打出随从，跳过需要目标的登场效果。</p>'+toughnessRulesHTML()+'<h3>旅途战术</h3><p>双击让随从每回合可攻击两次，英雄则能发动两次回响。立即行动对英雄重置回响。复起在离场前恢复生命。净化优先解除冻结、冰冻，再移除感电、灼烧、风化等状态。逆击破预留给5.0。</p><h3>卡组与命途</h3><p>经典模式需要 15 张职业牌与 15 张中立牌。自由模式保留单命途与 30 张限制，允许自选比例。同名最多 2 张，传说限 1 张。各命途仅通过回响提供技能。</p><h3>关键词</h3>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+esc(keywordTitle(k))+'</b>　'+esc(v)+'</p>').join('')+'</div>','wide')
+ dialog('对战规则','<div class="article"><h3>赢得对决</h3><p>双方英雄各有 30 点生命和 3 点韧性。先将对方英雄生命降至 0 即可获胜。先手抓 3 张，后手抓 4 张并在换牌后获得「后手补给」。每回合抽 1 张，战技点上限增加 1 并回满，最多 10 点。空牌库继续抽牌会受到从 1 递增的疲劳伤害。</p><h3>出牌与攻击</h3><p>点手牌查看完整效果并打出，也可以直接将牌拖上场。点亮边随从，再点高亮目标攻击。普通随从登场时不能攻击，双方随从交战会同时对彼此造成伤害。点击英雄查看回响，点回响按钮发动。长按随从查看详情。</p><p>手牌上限 10 张，每方的随从与祝福共用 7 个位置，祝福占用场地；特殊场地效果不占场地，每方限一个，不可摧毁，可由己方新特殊场地效果替换。祝福可放多个。英雄左侧的被动技能不占位置，每方限一个，新被动替换旧被动。光锥归为法术。对同一随从施放的增益可以叠加，离场时移除。没有有效目标仍可打出随从，跳过需要目标的登场效果。</p>'+toughnessRulesHTML()+'<h3>旅途战术</h3><p>双击让随从每回合可攻击两次，英雄则能发动两次回响。立即行动对英雄重置回响。长生X在被消灭时触发谢幕并原位复起至X点生命。净化优先解除冻结、冰冻，再移除感电、灼烧、风化等状态。逆击破预留给5.0。</p><h3>卡组与命途</h3><p>经典模式需要 15 张职业牌与 15 张中立牌。自由模式保留单命途与 30 张限制，允许自选比例。同名最多 2 张，传说限 1 张。每条命途有3张祝福。不可构筑命途的祝福归中立，牌底显示其命途特性。</p><h3>裂界形态</h3><p>错误、完整形态都是衍生物，只通过效果获得。错位编码和完整复演会转化最左侧符合条件的手牌。转化后仍需从手牌打出，才会触发登场。</p><h3>关键词</h3>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+esc(keywordTitle(k))+'</b>　'+esc(v)+'</p>').join('')+'</div>','wide')
 }
 
 
@@ -203,7 +214,16 @@ function persistPool(){
 function restoreDrafts(){
  try{
   const raw=read('edits.v1',[])
-  let changes=raw.map(Forge.migrateCard),migrated=JSON.stringify(changes)!==JSON.stringify(raw)
+  let changes=raw.map(item=>{
+   const c=Forge.migrateCard(item),base=baseOf(c.id)
+   // Preserve a local description or custom behavior when a prototype goes live.
+   if(base?.designText&&base.key===c.key&&!c.effects?.length){
+    c.effects=clone(base.effects)
+    c.designText=base.designText
+    c.traits||=base.traits
+   }
+   return c
+  }),migrated=JSON.stringify(changes)!==JSON.stringify(raw)
   if(!read('rarityLabels.v2',false)){
    const legacy={'精良':'稀有','稀有':'史诗'}
    changes=changes.map(c=>legacy[c.rarity]?{...c,rarity:legacy[c.rarity]}:c)
@@ -962,6 +982,9 @@ function expansionTreeDialog(){
    const cn=cur.paths[path]||0
    blocks.push('<div class="tree-line">'+node('treeJump:'+ei+':'+pi,'│  ├─ '+path,'目标 '+tn+' ｜ 现有 '+cn+' ｜ '+gap(tn,cn),'tree-path')+'</div>')
   })
+  for(const path of Object.keys(cur.paths).filter(k=>k!=='中立'&&!plan.paths.some(([p])=>p===k))){
+   blocks.push('<div class="tree-line tree-info"><span>│  ├─ '+esc(path)+'　现有 '+cur.paths[path]+' 张</span></div>')
+  }
   const cnNeutral=cur.paths['中立']||0
   blocks.push('<div class="tree-line">'+node('treeJump:'+ei+':-2','│  ├─ 中立','目标 '+plan.neutral+' ｜ 现有 '+cnNeutral+' ｜ '+gap(plan.neutral,cnNeutral),'tree-neutral')+'</div>')
   EXPANSION_RARITIES.forEach(([rarity],ri)=>{
@@ -972,7 +995,7 @@ function expansionTreeDialog(){
   })
   blocks.push('</div>')
  }
- // Core set 290-cost/type quotas: only minions/spells are constrained; blessings/derivatives are not.
+ // Keep the historical cost curve separate from the current blessing quota.
  const core=DB.source.filter(c=>c.expansion==='踏上旅途'&&!c.deleted)
  const corePlan=EXPANSION_PLAN.find(p=>p.name==='踏上旅途')
  const coreCost={},coreType={}
@@ -982,13 +1005,13 @@ function expansionTreeDialog(){
   const tn=(corePlan.cost||{})[cost]||0, cn=coreCost[cost]||0
   blocks.push('<div class="tree-line tree-info"><span>'+cost+' 费：目标 '+tn+' ｜ 现有 '+cn+' ｜ '+gap(tn,cn)+'</span></div>')
  }
- blocks.push('<div class="tree-line tree-info"><span>类型：随从目标 '+((corePlan.types||{})['随从']||0)+' ｜ 现有 '+(coreType['随从']||0)+' ｜ '+gap((corePlan.types||{})['随从']||0,coreType['随从']||0)+'；法术目标 '+((corePlan.types||{})['法术']||0)+' ｜ 现有 '+(coreType['法术']||0)+' ｜ '+gap((corePlan.types||{})['法术']||0,coreType['法术']||0)+'；祝福/衍生物不设核心目标</span></div></div>')
+ blocks.push('<div class="tree-line tree-info"><span>类型：随从目标 '+((corePlan.types||{})['随从']||0)+' ｜ 现有 '+(coreType['随从']||0)+' ｜ '+gap((corePlan.types||{})['随从']||0,coreType['随从']||0)+'；法术目标 '+((corePlan.types||{})['法术']||0)+' ｜ 现有 '+(coreType['法术']||0)+' ｜ '+gap((corePlan.types||{})['法术']||0,coreType['法术']||0)+'；祝福每命途3张，衍生物不设目标</span></div></div>')
  const diff=target.total-now.total
  const summary='现有 '+now.total+' / 目标 '+target.total+'，'+(diff>0?'不足 '+diff:diff<0?'超出 '+(-diff):'已达标')+'；职业 现有 '+now.class+' / 目标 '+target.class+'，中立 现有 '+now.neutral+' / 目标 '+target.neutral+'；稀有度（普通/稀有/史诗/传说） '+EXPANSION_RARITIES.map(([r])=>nowR[r]||0).join('/')+' / 目标 '+EXPANSION_RARITIES.map(([r])=>targetR[r]).join('/')
- const body='<div class="article"><p class="muted">目标树按「踏上旅途」核心 289（7命途+83中立、炉石152/58/38/41、179随从/99法术、费用曲线）+ 其余5包各135生成；图鉴按当前可见卡牌实时统计，已删除的牌不计入。</p>'+
+ const body='<div class="article"><p class="muted">早期目标树按「踏上旅途」核心 289（7命途+83中立、炉石152/58/38/41、179随从/99法术、费用曲线）+ 其余5包各135生成；图鉴按当前可见卡牌实时统计，已删除的牌不计入。</p>'+
   '<p class="muted">点击扩展、命途、中立或稀有度行跳转到图鉴并自动筛选；筛选后的标题会显示目标数量。</p>'+
   '<p class="tree-summary">'+esc(summary)+'</p><div class="tree-view">'+blocks.join('')+'</div>'+
-  '<p class="muted">说明：「踏上旅途」只含 1.0–1.6 的核心牌和相关衍生物；2.4–2.7 仙舟 9 角色/72 张与幻胧归入匹诺康尼；3.0/4.0 的 49 张模拟宇宙/差分宇宙牌与 3 张未标注 SU 牌按来源归回模拟宇宙/差分宇宙。9 张命途工坊牌 8 张归翁法洛斯，幻胧归匹诺康尼。</p>'+
+  '<p class="muted">说明：「踏上旅途」包括 1.0–1.6 的核心牌、各命途祝福、裂界法术和相关衍生物；2.4–2.7 仙舟 9 角色/72 张与幻胧归入匹诺康尼；3.0/4.0 的 49 张模拟宇宙/差分宇宙牌与 3 张未标注 SU 牌按来源归回模拟宇宙/差分宇宙。9 张命途工坊牌 8 张归翁法洛斯，幻胧归匹诺康尼。</p>'+
   '<p class="muted"><a href="https://github.com/SamFirefly096/astral-duel/blob/main/design/expansion-tree.md" target="_blank" rel="noreferrer">查看完整卡名树</a></p></div>'
  dialog('版本树',body,'wide')
 }
@@ -1068,6 +1091,24 @@ function relatedEntries(id){
   let entry=found.get(target.id)
   if(!entry){entry={...target,labels:new Set()};found.set(target.id,entry)}
   entry.labels.add(label)
+ }
+ const family=Rail.families.get(id)
+ if(family){
+  for(const [label,other] of Object.entries(family))add(relationTarget(C[other].key),label)
+  for(const c of pool){
+   for(const row of c.effects||[]){
+    if((row.action==='rift'&&family.错误===id&&card.group==='裂界造物')||(row.action==='snapshot'&&family.完整===id&&card.expansion==='踏上旅途'))add(relationTarget(c.key),'可生成此牌')
+    if((row.action==='corrupt'&&family.错误)||(row.action==='restoreForm'&&family.完整))add(relationTarget(c.key),'形态转化')
+   }
+  }
+ }
+ for(const row of card.effects||[]){
+  const form={rift:'错误',corrupt:'错误',restoreForm:'完整',snapshot:'完整'}[row.action]
+  if(!form)continue
+  for(const c of Rail.variantPool(form)){
+   if(row.action==='rift'&&c.group!=='裂界造物'||row.action==='snapshot'&&c.expansion!=='踏上旅途')continue
+   add(relationTarget(c.key),row.action==='rift'||row.action==='snapshot'?'生成':'转化')
+  }
  }
  for(const key of summonKeysOf(card))add(relationTarget(key),'召唤')
  if(card.key)for(const other of DB.source){
@@ -1449,17 +1490,31 @@ function balanceTips(){
  const rows=top.map(r=>'<button data-a="modify:'+r.id+'" class="item"><b>'+esc(r.name)+'</b><span>'+r.cost+' 费 · 差值 '+(r.delta>0?'+':'')+r.delta+' · '+esc(r.label)+'</span><small>'+esc(r.tips.join('；'))+'</small></button>').join('')
  dialog('平衡建议','<div class="article"><p>按当前估值模型（2×战技点+1 预算），共 <b>'+strong+'</b> 张偏强、<b>'+weak+'</b> 张偏弱。下面按偏离程度列出前 '+Math.min(60,all.length)+' 张，点击可直接编辑。</p>'+(rows?'<div class="list balance-list">'+rows+'</div>':'<p>当前没有偏离预算的卡牌。</p>')+'<p class="muted">终结技与持续效果按两次触发估算；随机、条件与分支仍需实战复核。命令行可运行 <code>node tools/balance.cjs</code> 或 <code>node tools/suggest.cjs</code> 查看全量报告。</p></div>','wide')
 }
+function cardFooter(d){
+ const traits=Forge.traits(d.traits)
+ if(traits.length)return traits.join(' · ')
+ if(d.key?.startsWith('hsr-lc-'))return '光锥'
+ if(d.group&&!['星穹铁道','无','自制','未标注'].includes(d.group))return d.group
+ return d.rank||d.element||d.path||''
+}
 function card(id,cost=C[id].cost,d=C[id]){
  const text=d.text.replaceAll('\n','　')+(!d.manualText&&d.extra?' 爆能 '+d.extra+'：'+d.boost:'')
- return '<span class="card r'+d.rarity+'">'+art(id,'',d)+'<span class="cost '+(cost<d.cost?'cheap':'')+'">'+cost+'</span><span class="card-name '+(d.name.length>7?'long':'')+'">'+d.name+'</span><span class="card-bottom"><span class="gem"></span><span class="desc '+(text.length>42?'dense':'')+'">'+esc(text.length>66?text.slice(0,62)+'…':text)+'</span><span class="type">'+types[d.type]+'</span></span>'+(d.type==='随从'||d.type==='衍生物'?'<span class="atk">'+d.atk+'</span><span class="hp">'+d.hp+'</span>':'')+'</span>'
+ const blessing=Forge.isBlessing(d),footer=esc(cardFooter(d))
+ const seal=blessing?'<span class="blessing-seal">'+sym(Forge.traits(d.traits)[0]||d.path)+'祝福</span>':''
+ return '<span class="card r'+d.rarity+(blessing?' blessing':'')+'">'+art(id,'',d)+seal+
+  '<span class="cost '+(cost<d.cost?'cheap':'')+'">'+cost+'</span><span class="card-name '+(d.name.length>7?'long':'')+'">'+esc(d.name)+'</span>'+
+  '<span class="card-bottom"><span class="gem"></span><span class="desc '+(text.length>42?'dense':'')+'">'+esc(text.length>66?text.slice(0,62)+'…':text)+'</span>'+
+  '<span class="affiliation" title="'+footer+'">'+footer+'</span></span>'+
+  (Forge.isMinion(d)?'<span class="atk">'+d.atk+'</span><span class="hp">'+d.hp+'</span>':'')+'</span>'
 }
 function detail(id,actions='',more='',cost,back=false,related=false){
  const d=C[id]
  const allActions=(back?btn('relatedBack',ic('back')+'返回','plain'):'')+actions
  const keys=cardKeywords(d)
  const meta=[d.expansion,d.paths?.length>1?d.paths.join(' / '):d.path,types[d.type]+'牌',d.rarity,d.version?'星铁 '+d.version:'',d.set,d.traits?'特性 '+d.traits:''].filter(Boolean).join('　·　')
+ const design=d.designText?'<details class="lore"><summary>原设计稿</summary><p>'+esc(d.designText)+'</p></details>':''
  const lore=d.lore?'<details class="lore"><summary>星穹铁道原技能</summary><p>'+esc(d.lore).replaceAll('\n','<br>')+'</p></details>':''
- dialog('', '<div class="detail"><div class="large-card">'+card(id,cost)+'</div><div class="info"><h2>'+d.name+'</h2><small>'+meta+'</small><p>'+esc(d.text).replaceAll('\n','<br>')+'</p>'+(!d.manualText?(d.aeonSkills||[]).map(s=>'<p><b class="yellow">'+esc(s.name)+'</b>　'+Forge.aeonText(s)+'</p>').join(''):'')+(related?relatedHTML(id):'')+lore+(!d.manualText&&d.extra?'<p class="yellow">爆能强化（+'+d.extra+'）　'+esc(d.boost)+'</p>':'')+more+(keys.length?'<div class="definitions">'+keys.map(k=>'<p><b>'+esc(keywordTitle(k))+'</b>　'+esc(keywordDefinition(k))+'</p>').join('')+'</div>':'')+'</div></div>'+(allActions?'<div class="actions">'+allActions+'</div>':''),'wide inspect')
+ dialog('', '<div class="detail"><div class="large-card">'+card(id,cost)+'</div><div class="info"><h2>'+d.name+'</h2><small>'+meta+'</small><p>'+esc(d.text).replaceAll('\n','<br>')+'</p>'+(!d.manualText?(d.aeonSkills||[]).map(s=>'<p><b class="yellow">'+esc(s.name)+'</b>　'+Forge.aeonText(s)+'</p>').join(''):'')+(related?relatedHTML(id):'')+lore+design+(!d.manualText&&d.extra?'<p class="yellow">爆能强化（+'+d.extra+'）　'+esc(d.boost)+'</p>':'')+more+(keys.length?'<div class="definitions">'+keys.map(k=>'<p><b>'+esc(keywordTitle(k))+'</b>　'+esc(keywordDefinition(k))+'</p>').join('')+'</div>':'')+'</div></div>'+(allActions?'<div class="actions">'+allActions+'</div>':''),'wide inspect')
 }
 function manage(){
  const row=(d,i)=>'<div class="item">'+art(portrait(d))+'<b>'+esc(pathLabel(d))+'</b><span>'+ (d.free?'自由':'经典')+'</span>'+btn('edit:'+i,ic('edit')+(i<defaults.length?'复制编辑':'编辑'),'plain')+(i<defaults.length?'':icon('delete:'+i,'close','删除卡组'))+'</div>'
@@ -1494,6 +1549,15 @@ function rarityOptionsHTML(selected,f,counts){
  }).join('')
 }
 function targetForFilters(f){
+ if(f.q||f.cost||f.version||f.type!=='祝福'&&(f.trait||f.type))return null
+ if(f.type==='祝福'){
+  if(f.expansion&&f.expansion!=='踏上旅途'||f.rarity&&f.rarity!=='传说')return 0
+  if(f.trait){
+   const route=Object.hasOwn(DB.powers,f.trait)?f.trait:'中立'
+   return (!f.path||f.path===route)&&(route!=='中立'||Forge.extraPaths.includes(f.trait))?3:0
+  }
+  return f.path?(f.path==='中立'?27:3):54
+ }
  const specificPath=!!f.path, specificRarity=!!f.rarity
  if(f.expansion){
   const plan=EXPANSION_PLAN.find(p=>p.name===f.expansion)
@@ -1593,13 +1657,30 @@ function saveDeck(){
  save('decks',custom);save('journey.selected',selected)
  home();toast('卡组已保存并选用')
 }
-function trial(){
+const cleared=new Set(read('trials.cleared',[]))
+function trialList(){
+ home()
+ const items=DB.trials.map((scene,i)=>{
+  const done=cleared.has(scene.name)
+  return btn('trial:'+i,art(scene.art)+'<span><small>'+String(i+1).padStart(2,'0')+'<span class="trial-path">　'+scene.path+'</span></small><b>'+scene.name+'</b><span>'+scene.topic+'</span></span>'+
+   (done?ic('check'):ic('next')),'trial-entry'+(done?' cleared':''),'aria-label="'+scene.name+(done?' 已通关':'')+'"')
+ }).join('')
+ dialog('谜题试炼','<div class="trial-progress">一回合内击败敌方英雄 <b>已通关 '+DB.trials.filter(s=>cleared.has(s.name)).length+' / '+DB.trials.length+'</b></div><div class="trial-list">'+items+'</div>','trial-map')
+}
+function trial(index){
  clearTimeout(timer)
- g=Duel.practice()
+ g=Duel.practice(index)
  screen='duel';app.className='duel';fx.innerHTML=''
- finished=false;answer=null;intent=null;sorting=null
+ finished=false;answer=null;intent=null;sorting=null;popupReturn=null
  board()
- dialog('饮月试炼','<div class="trial"><div>'+art(315)+'</div><section><h3>一回合内击败敌方英雄</h3><p>你有9点战技点、丹恒·饮月和一个可攻击的阿兰。敌方英雄还剩13点生命和3点韧性。</p><p>单次6点伤害可以击破英雄，当次只扣5血。后续三次伤害各增加1点。</p><details><summary>查看提示</summary>先用强化 +3 的饮月瞄准敌方英雄。追击波及三个目标，再让阿兰攻击英雄。</details></section></div><div class="actions">'+btn('home','返回大厅','plain')+gold('close','开始试炼')+'</div>','wide',true)
+ briefing(true)
+}
+function briefing(start=false){
+ const i=g.trialIndex,scene=DB.trials[i]
+ dialog(scene.name,'<div class="trial"><div>'+art(scene.art)+'</div><section><h3>'+scene.topic+'</h3>'+
+  '<p>一回合内击败敌方英雄。开局有'+scene.mana+'点战技点，敌方英雄有'+scene.hp+'点生命。</p>'+
+  '<p>'+scene.lesson+'</p><details><summary>查看提示</summary>'+scene.hint+'</details></section></div>'+
+  '<div class="actions">'+btn('trials','选择关卡','plain')+(start?'':btn('trial:'+i,'重新挑战','plain'))+gold('close',start?'开始试炼':'继续试炼')+'</div>','wide',true)
 }
 function launch(rematch=false){
  clearTimeout(timer)
@@ -1635,7 +1716,7 @@ function board(){
  const staged=pending?btn('undo',art(pending.id)+'<b>'+esc(C[pending.id].name)+'</b><small>点此收回</small>','pending-card'+(g.full(p)?' overflow':''),'aria-label="收回'+esc(C[pending.id].name)+'"'):''
  const tag=t=>'<i>'+t+'</i>'
  const toughnessBar=v=>'<span class="toughness '+(v.broken?'fractured':'')+'" aria-label="韧性 '+v.tough+'">'+(v.broken?'击破 · 易伤 '+v.vulnerable:'韧性 '+Array.from({length:v.maxTough},(_,i)=>'<i class="'+(i<v.tough?'lit':'')+'"></i>').join(''))+'</span>'
- const badges=u=>'<span class="badges">'+(!u.hero&&u.maxTough?tag(u.broken?'破'+u.vulnerable:'韧'+u.tough):'')+(u.double?tag('双'):'')+(u.revive?tag('复'):'')+(u.follow?tag('追'+u.follow):'')+(u.rites?tag('技'+u.rites.length+'/4'):'')+(u.sh?tag('盾'+u.sh):'')+(u.barrier?tag('屏'): '')+(u.freeze?tag('冻'): '')+(u.ice?tag('冻'):'')+(u.shock?tag('电'+u.shock):'')+(u.wind?tag('风'+u.wind):'')+(u.stealth?tag('隐'):'')+(u.dot?tag('蚀'+u.dot):'')+(u.burn?tag('燃'+u.burn):'')+(u.crown?tag('冕'+u.crown):'')+'</span>'
+ const badges=u=>'<span class="badges">'+(!u.hero&&u.maxTough?tag(u.broken?'破'+u.vulnerable:'韧'+u.tough):'')+(u.double?tag('双'):'')+(u.revive?tag('生'+u.revive):'')+(u.follow?tag('追'+u.follow):'')+(u.rites?tag('技'+u.rites.length+'/4'):'')+(u.sh?tag('盾'+u.sh):'')+(u.barrier?tag('屏'): '')+(u.freeze?tag('冻'): '')+(u.ice?tag('冻'):'')+(u.shock?tag('电'+u.shock):'')+(u.wind?tag('风'+u.wind):'')+(u.stealth?tag('隐'):'')+(u.dot?tag('蚀'+u.dot):'')+(u.burn?tag('燃'+u.burn):'')+(u.crown?tag('冕'+u.crown):'')+'</span>'
  const opponent=e.hand.map((c,i)=>'<i style="--i:'+(i-(e.hand.length-1)/2)+'">'+ic('star')+'</i>').join('')
  const hero=a=>'<div class="captain '+(a.i?'opp':'own')+'">'+btn('unit:'+a.hero.uid,art(portrait(a.info))+'<span class="hp">'+a.hero.hp+'</span>'+badges(a.hero),'hero '+(valid.includes(a.hero)?'target':''),'data-uid="'+a.hero.uid+'" aria-label="'+(a.i?'敌方':'己方')+'英雄"')+
  btn('skill:'+a.i,sym(a.path)+'<small>'+(a.power?'✓':'2')+'</small>','skill '+(turn&&!a.i&&!g.skillError()?'ready':'')+(a.power?' spent':''),'aria-label="'+a.path+'回响"')+
@@ -1656,6 +1737,7 @@ function board(){
  const mana=a=>'<div class="mana '+(a.i?'up':'down')+'"><b>'+ic('star')+a.mana+' / '+a.cap+'</b><div>'+Array.from({length:10},(_,k)=>'<i class="'+(k<a.mana?'lit':k<a.cap?'spent':'')+'"></i>').join('')+'</div></div>'
  const deck=a=>btn('pile:'+a.i,ic('deck')+' '+a.deck.length,'pile '+(a.i?'up':'down'),'aria-label="牌库与弃牌堆"')
  app.innerHTML='<div class="boardbg"></div><div class="battletools">'+icon('pause','menu','对战菜单')+icon('log','history','对战日志')+'</div>'+
+ (g.practice?btn('briefing',ic('help')+DB.trials[g.trialIndex].name+' · 提示','trial-hint'):'')+
  (g.encounter?btn('forecast','<b>'+g.encounter.name+' · 第'+(3+2*g.stage)+'回合</b><span>'+g.forecast()[0]+'</span>','forecast'):'')+
  '<div class="backs">'+opponent+'</div>'+[p,e].map(a=>hero(a)+lane(a)+mana(a)+deck(a)).join('')+
 
@@ -1720,7 +1802,12 @@ function endGame(){
  if(g.practice){
   const win=g.result===0
   sound('finish')
-  dialog(win?'试炼通关':'试炼结束','<div class="result">'+mark+'<p>'+(win?'击破后接续伤害，成功击败敌方英雄。':'先让饮月强化 +3，击破敌方英雄，再用阿兰收尾。')+'</p></div><div class="actions">'+btn('trial','再试一次','plain')+gold('home','返回大厅')+'</div>','',true)
+  const i=g.trialIndex,scene=DB.trials[i]
+  if(win&&!cleared.has(scene.name)){cleared.add(scene.name);save('trials.cleared',[...cleared])}
+  const next=win&&i+1<DB.trials.length
+  dialog(win?'试炼通关':'试炼结束','<div class="result">'+mark+'<h3>'+scene.name+'</h3><p>'+(win?scene.result:scene.hint)+'</p></div>'+
+   '<div class="actions">'+btn('trials','选择关卡','plain')+btn('trial:'+i,'再试一次',next?'plain':'gold')+
+   (next?gold('trial:'+(i+1),'下一关'):btn('home','返回大厅','plain'))+'</div>','wide',true)
   return
  }
  if(!finished){
@@ -1733,7 +1820,7 @@ function endGame(){
 }
 function aim(a){intent=a;modal.innerHTML='';board()}
 function statusText(u){
- return (u.maxTough?'　韧性 '+u.tough+'/'+u.maxTough:'')+(u.broken?'　已击破 · 易伤 '+u.vulnerable:'')+(u.double?'　双击':'')+(u.burn?'　灼烧 '+u.burn:'')+(u.follow?'　追击 '+u.follow:'')+(u.pierce?'　击破 '+u.pierce:'')+(u.blast?'　扩散 '+u.blast:'')+(u.revive?'　复起 '+u.revive:'')+(u.ice?'　冰冻 · 跳过下一次攻击':'')+(u.shock?'　感电 '+u.shock:'')+(u.wind?'　风化 '+u.wind:'')
+ return (u.maxTough?'　韧性 '+u.tough+'/'+u.maxTough:'')+(u.broken?'　已击破 · 易伤 '+u.vulnerable:'')+(u.double?'　双击':'')+(u.burn?'　灼烧 '+u.burn:'')+(u.follow?'　追击 '+u.follow:'')+(u.pierce?'　击破 '+u.pierce:'')+(u.blast?'　扩散 '+u.blast:'')+(u.revive?'　长生 '+u.revive:'')+(u.ice?'　冰冻 · 跳过下一次攻击':'')+(u.shock?'　感电 '+u.shock:'')+(u.wind?'　风化 '+u.wind:'')
 }
 function unitInfo(u){
  if(!u)return
@@ -1774,9 +1861,12 @@ function hand(k){
  const opts=g.options(id)
  const button=(b,boost,t)=>gold('play:'+k+':'+b+':'+Number(boost),t,!!message||boost&&!!g.allowed(k,boost)||!!(opts&&mode(id,b)&&!g.targets(mode(id,b)).length))
  const buttons=message?'<p class="muted">'+message+'</p>':opts?opts.map((t,b)=>button(b,false,t)).join(''):button(0,false,'打出 · '+price)+(d.extra?Array.from({length:d.extra},(_,i)=>button(0,i+1,'强化 +'+(i+1)+' · '+(price+i+1))).join(''):'')
+ const form={corrupt:'错误',restoreForm:'完整'}[d.effects?.[0]?.action]
+ const from=form&&g.me.hand.find(c=>Rail.variant(c.id,form))
+ const preview=form?'<p class="yellow">'+(from?'将转化「'+esc(C[from.id].name)+'」 → 「'+esc(Rail.variant(from.id,form).name)+'」':'手牌中没有可转化的随从，将抽1张牌。')+'</p>':''
  const skip=mode(id)&&!g.targets(mode(id)).length&&(d.type==='随从'||d.type==='衍生物')
  const guide=d.extra?'<p class="yellow">龙力自在　基础消耗 '+price+' 点。强化 +1 / +2 / +3 分别造成 4 / 5 / 6 点主伤害，再随机命中对应数量的不同敌人。主目标也可能被再次命中。</p>':''
- detail(id,btn('close','收起','plain')+buttons,guide||(skip?'<p class="yellow">没有合适的目标，登场的指向效果将跳过。</p>':''),price)
+ detail(id,btn('close','收起','plain')+buttons,guide||preview||(skip?'<p class="yellow">没有合适的目标，登场的指向效果将跳过。</p>':''),price)
 }
 function play(k,b=0,boost=false){
  const id=g.me.hand[k].id,m=mode(id,b)
@@ -1794,7 +1884,7 @@ function toggle(arr,i){const j=arr.indexOf(i);if(j<0)arr.push(i);else arr.splice
 function act(v){
  const [a,s,h,z]=v.split(':'),i=Number(s),j=Number(h)
  if(a==='noop'||writing)return
- if(intent?.k!=null&&!modal.innerHTML&&!['undo','unit','pause','log'].includes(a))return toast('请点选目标，或点击待结算的牌收回')
+ if(intent?.k!=null&&!modal.innerHTML&&!['undo','unit','pause','log','briefing'].includes(a))return toast('请点选目标，或点击待结算的牌收回')
  sound()
  switch(a){
   case 'vertical':$('#rotate').style.display='none';break
@@ -1950,7 +2040,9 @@ function act(v){
    setTimeout(()=>URL.revokeObjectURL(link.href),5000)
    break
   }
-  case 'trial':trial();break
+  case 'trials':trialList();break
+  case 'trial':trial(i);break
+  case 'briefing':briefing();break
   case 'start':launch();break
   case 'again':launch(true);break
   case 'swap':toggle(off,i);mulligan();break
@@ -1997,7 +2089,7 @@ function act(v){
    dialog((i?'对方':'我方')+'牌库','<p>剩余 '+p.deck.length+' 张　·　手牌 '+p.hand.length+' 张　·　弃牌 '+p.grave.length+' 张</p><div class="list">'+p.grave.slice().reverse().map(c=>'<div class="item">'+art(c.id)+C[c.id].name+'</div>').join('')+'</div>')
    break
   }
-  case 'pause':dialog('对战暂停','<div class="settings">'+btn('close','继续对战','gold')+btn('help','对战规则','plain')+btn('settings','游戏设置','plain')+btn('quit','认输','plain danger')+'</div>');break
+  case 'pause':dialog('对战暂停','<div class="settings">'+btn('close','继续对战','gold')+btn('help','对战规则','plain')+btn('settings','游戏设置','plain')+(g.practice?btn('trials','选择关卡','plain')+btn('quit','返回大厅','plain'):btn('quit','认输','plain danger'))+'</div>');break
   case 'quit':if(g.practice){home();break}dialog('确认认输','<p>认输后，本局会记录为战败。</p><div class="actions">'+btn('close','继续对战','plain')+gold('surrender','确认认输')+'</div>');break
   case 'surrender':g.result=1;endGame();break
   case 'log':dialog('对战日志','<div class="article log">'+g.logs.slice().reverse().map(s=>'<p>'+esc(s)+'</p>').join('')+'</div>');break

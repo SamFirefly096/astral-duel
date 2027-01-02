@@ -22,6 +22,8 @@ jobs:
         run: |
           node tests/duel.cjs 4
           node tests/journey.cjs
+          node tests/mechanics.cjs
+          node tests/trials.cjs
           node tests/portraits.cjs
           node tools/journey-sim.cjs 2
           node tests/parse.cjs

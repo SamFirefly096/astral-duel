@@ -713,9 +713,9 @@ for(let cost=0;cost<=10;cost++){
  out.push('| '+cost+' | '+tn+' | '+cn+' | '+(d>0?'超出 '+d:d<0?'不足 '+(-d):'已达标')+' |')
 }
 out.push('')
-out.push('随从 '+byType('随从')+'/179，法术 '+byType('法术')+'/99。祝福与衍生物不设单独目标。')
+out.push('随从 '+byType('随从')+'/179，法术 '+byType('法术')+'/99。祝福按 18 条命途各 3 张规划，其中 27 张归中立。衍生物不设数量目标。')
 out.push('')
-out.push('核心规划参考炉石的 289 张规模和费用曲线，七命途共 206 张职业牌，另有 83 张中立牌。其余扩展各规划 90 张职业牌和 45 张中立牌。')
+out.push('早期核心规划参考炉石的 289 张规模和费用曲线，七命途共 206 张职业牌，另有 83 张中立牌。其余扩展各规划 90 张职业牌和 45 张中立牌。')
 const target=path.join(__dirname,'..','design','expansion-tree.md')
 fs.writeFileSync(target,out.join('\n')+'\n')
 console.log('已生成',target,'（'+live.length+' 张可见，'+out.length+' 行）')

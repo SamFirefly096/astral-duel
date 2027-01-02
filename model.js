@@ -14,16 +14,30 @@
   swallow:'吞噬一个敌方随从，不触发谢幕。此随从获得等同于其生命上限的生命，最多 +{n}',
   quake:'对所有其他随从造成 {n} 点伤害'
  }
+ const blessingActions={
+  horizon:'事件视界 · 反击攻击者',echoTwice:'回响次数上限变为2',huntMark:'追猎残血目标',leadCharge:'最高攻击随从立即行动',
+  meltdown:'终结技引发核心熔毁',nirvana:'免去一次致命伤害',awaken:'唤醒丰饶回响',awakenHeal:'回响唤醒后全体治疗',
+  dotMana:'敌人带持续伤害时回复战技点',iceRiver:'对所有冻结或冰冻的敌方随从造成{n}点伤害',
+  chorus:'至少三个友方随从时全体+1/+1',frostDraw:'存在冻结或冰冻的敌方随从时抽牌',lowHand:'手牌不超过3张时抽牌',
+  mirror:'随机一个满血友方随从获得护盾',oath:'唯一友方随从获得+{n}/+{n}',rose:'治疗随机一个友方随从并赋予嘲讽',
+  axis:'人数劣势时对所有敌方随从造成{n}点伤害',scalesHeal:'生命劣势时治疗英雄',parity:'手牌劣势时抽牌，否则获得护盾',
+  tide:'治疗所有友方随从，溢出转为护盾',prophecy:'牌库至多10张时伤害敌方英雄，否则推演1',
+  lastPage:'任一英雄生命不超过10时对所有敌方随从造成{n}点伤害',hunger:'敌方随从受伤时治疗英雄',
+  devour:'伤害随机一个敌方随从，消灭后抽牌',orderedShield:'所有友方随从获得护盾',rest:'最高攻击的一个敌方随从攻击−1',
+  seventh:'第7回合起治疗所有友方角色'
+ }
  const journey={
+  ...blessingActions,
+  rift:'获得{n}张不同的裂界造物（错误）',corrupt:'将手牌中的随从转为错误形态',restoreForm:'将手牌中的随从转为完整形态',snapshot:'获得随机完整形态',
   cleanse:'净化{n}',expose:'对异常或击破目标追加{n}点伤害',follow:'获得追击{n}',teamAtk:'其他友方随从攻击+{n}',
   advance:'立即行动',resurge:'击杀后获得冲锋',strip:'解除护盾和屏障',reinforce:'召唤援兵',kindle:'灼烧追加伤害',
   superHit:'超击破{n}',pierce:'获得击破{n}',shred:'削韧{n}',rush:'获得突进',execute:'处决残血随从',taunt:'获得嘲讽',
   discount:'下一张法术费用−{n}',rerun:'获得再动',duelShot:'寡敌时伤害翻倍',teamPierce:'全队获得击破{n}',rally:'当回合攻击+{n}',
   discardSelf:'己方随机弃牌',detonateOne:'引爆持续伤害',barrier:'获得屏障',counter:'获得反击',killHeal:'消灭后治疗{n}',
   crowd:'按敌人数造成群伤',lifesteal:'获得汲取',tough:'获得{n}点韧性',stealth:'获得隐匿',overheal:'溢出转护盾',blast:'获得扩散{n}',
-  freezeAll:'冻结敌方随从',shockMinions:'敌方随从感电{n}',windAll:'敌方全体风化{n}',burnMinions:'敌方随从灼烧{n}',revive:'复起',
+  freezeAll:'冻结所有敌方随从',shockMinions:'所有敌方随从感电{n}',windAll:'敌方全体风化{n}',burnMinions:'所有敌方随从灼烧{n}',revive:'获得长生{n}',
   hack:'弱点植入',flowers:'白花之刻',shockAll:'全体感电{n}',shredAll:'全体削韧{n}',detonate:'引爆敌方持续伤害',redirect:'穷观阵',
-  dragon:'龙力自在',healthTeam:'友方随从生命+{n}',eclipse:'转魄',fortune:'禳命',cleanseAll:'全体净化{n}',breakAura:'击破效率提高',
+  dragon:'龙力自在',healthTeam:'所有友方随从生命+{n}',eclipse:'转魄',fortune:'禳命',cleanseAll:'全体净化{n}',breakAura:'击破效率提高',
   ratio:'负面效果追击',extend:'延长持续伤害',harvest:'按持续伤害目标数治疗',ultimate:'检索终结技',fortify:'低生命强化护盾',
   killMana:'击杀恢复战技点',double:'双击',quakeShield:'护盾反震',hunt:'检索巡猎',fracture:'断骨剑',lottery:'星际乐透',
   glitch:'蹊跷代码',curio:'获得随机奇物',solar:'击杀抽牌',profit:'涨幅惊人',stripAll:'解除敌方全体护盾与屏障',thunder:'落雷{n}次',
@@ -37,8 +51,8 @@
   rallySurvivor:'若该随从是友方且存活，使其获得 +{n} 攻击',
   iceT:'冰冻目标',shockT:'对目标施加 {n} 层感电',windT:'对目标施加 {n} 层风化',
   burnAll:'给所有敌方角色附加 {n} 层燃烧',
-  draw:'抽取 {n} 张牌',damage:'对敌方英雄造成 {n} 点伤害',area:'对所有敌方随从造成 {n} 点伤害',shield:'己方英雄获得 {n} 点护盾',heal:'为己方英雄恢复 {n} 点生命',self:'己方英雄受到 {n} 点伤害',buff:'己方随从获得 +{n}/+{n}',burn:'给敌方英雄附加燃烧 {n}',scry:'推演 {n}',
-  mana:'获得 {n} 点战技点',attackUp:'使目标获得 +{n} 攻击',healthUp:'使目标获得 +{n} 生命',strike:'对目标造成 {n} 点伤害',splash:'对目标以外的敌方随从造成 {n} 点伤害',sweep:'对所有敌方角色造成 {n} 点伤害',shieldT:'使目标获得 {n} 点护盾',healT:'恢复目标 {n} 点生命',buffT:'使目标获得 +{n}/+{n}',weakenT:'使目标失去 {n} 点攻击',burnT:'对目标施加 {n} 层燃烧',erodeT:'对目标施加 {n} 层侵蚀',freezeT:'禁锢目标',summon:'召唤 {n} 个召唤物',discard:'使对手随机弃掉 {n} 张牌',shieldAll:'使己方全体角色获得 {n} 点护盾',healAll:'使己方全体角色恢复 {n} 点生命',buffAll:'使己方所有随从获得 +{n}/+{n}',weakenAll:'使所有敌方随从失去 {n} 点攻击',custom:'自定义路径'
+  draw:'抽取 {n} 张牌',damage:'对敌方英雄造成 {n} 点伤害',area:'对所有敌方随从造成 {n} 点伤害',shield:'己方英雄获得 {n} 点护盾',heal:'为己方英雄恢复 {n} 点生命',self:'己方英雄受到 {n} 点伤害',buff:'所有己方随从获得 +{n}/+{n}',burn:'给敌方英雄附加燃烧 {n}',scry:'推演 {n}',
+  mana:'获得 {n} 点战技点',attackUp:'使目标获得 +{n} 攻击',healthUp:'使目标获得 +{n} 生命',strike:'对目标造成 {n} 点伤害',splash:'对目标以外的所有敌方随从造成 {n} 点伤害',sweep:'对所有敌方角色造成 {n} 点伤害',shieldT:'使目标获得 {n} 点护盾',healT:'恢复目标 {n} 点生命',buffT:'使目标获得 +{n}/+{n}',weakenT:'使目标失去 {n} 点攻击',burnT:'对目标施加 {n} 层燃烧',erodeT:'对目标施加 {n} 层侵蚀',freezeT:'禁锢目标',summon:'召唤 {n} 个召唤物',discard:'使对手随机弃掉 {n} 张牌',shieldAll:'使己方全体角色获得 {n} 点护盾',healAll:'使己方全体角色恢复 {n} 点生命',buffAll:'使己方所有随从获得 +{n}/+{n}',weakenAll:'使所有敌方随从失去 {n} 点攻击',custom:'自定义路径'
  }
  const passives={}
  for(const when of ['start','end','spell'])for(const action of ['draw','damage','shield','heal','area','buffAll']){
@@ -70,6 +84,7 @@
  const isMinion=c=>c?.type==='随从'||c?.type==='衍生物'
  const isSpell=c=>c?.type==='法术'
  const isBlessing=c=>c?.type==='祝福'
+ // Cards created before the variant and resonance split can still exist in local drafts.
  const migrateCard=card=>{
   if(!card)return card
   const c={...card}
@@ -77,13 +92,18 @@
   if(c.type==='随')c.type='随从';else if(c.type==='法')c.type='法术';else if(c.type==='战')c.type='祝福'
   if(c.kind==='衍生物'){c.type='衍生物';c.field='无'}
   if(c.type==='法术'&&c.rarity==='传说'&&c.tags==='echo'){c.type='祝福';c.field='普通'}
+  const schema=DB.schema[c.id-111]
+  if(schema&&schema[0]===c.key){
+   if(c.type==='随从'&&schema[1]==='衍生物')c.type='衍生物'
+   if(c.type==='祝福'&&schema[1]==='法术'&&c.tags==='echo'){c.type='法术';c.tags='resonance'}
+  }
   delete c.kind
   if(c.type==='祝福'&&!['普通','特殊'].includes(c.field))c.field='普通'
   if(c.type!=='祝福')c.field='无'
   return c
  }
  const EXPANSIONS=['踏上旅途','模拟宇宙','匹诺康尼','差分宇宙','翁法洛斯','二相乐园']
- const EXTRA_PATHS=['繁育','神秘','纯美','均衡','不朽','终末','开拓']
+ const EXTRA_PATHS=['繁育','神秘','纯美','均衡','不朽','终末','开拓','贪饕','秩序']
  const pathList=c=>c?.paths?.length?c.paths:(c?.path?[c.path]:[])
  const inPath=(c,path)=>!!c&&(c.path===path||(c.paths||[]).includes(path))
  const kindOf=c=>c?.type==='衍生物'?'衍生物':(c?.key?.startsWith('hsr-c-')?'角色':c?.key?.startsWith('hsr-s-')?'角色':c?.key?.startsWith('hsr-lc-')?'光锥':c?.key?.startsWith('hsr-e-')?'敌人':'命途工坊')
@@ -92,7 +112,7 @@
  function allowed(c){
   if(isSpell(c))return c.target==='ally'?['play','start','end','attack','damaged','death']:['play']
   const list=['play','start','end','spell']
-  if(isBlessing(c))list.push('echo')
+  if(isBlessing(c))list.push('echo','damaged')
   if(isMinion(c))list.push('enter','break','clara','sword','death','attack','damaged','wounded')
   if(isMinion(c)&&c.params?.里程)list.push('crown')
   return list
@@ -306,7 +326,7 @@
    if(v==null&&['source','group','tags','traits','expansion'].includes(k))continue
    if(typeof v!=='string'||v.length>600||/[<>&"']/.test(v))fail(k+' 内容无效')
   }
-  for(const k of ['lore','version','element','weak','rank']){
+  for(const k of ['lore','version','element','weak','rank','designText']){
    const v=c[k]
    if(v==null)continue
    if(typeof v!=='string'||v.length>2000||/[<>&"']/.test(v))fail(k+' 内容无效')
@@ -376,6 +396,8 @@
   for(const row of c.effects){
    if(!row||!allowed(c).includes(row.when)||!Object.hasOwn(actions,row.action))fail('无法使用该触发时机或动作')
    if(row.action==='custom')checkCustomRow(row,fail)
+   if(Object.hasOwn(blessingActions,row.action)&&!isBlessing(c))fail('此效果需要祝福')
+   if(['rose','devour'].includes(row.action)&&!row.target)fail('祝福缺少目标')
    const hasUnit=isMinion(c)||isSpell(c)&&c.target==='ally'&&row.when!=='play'
    if(journeyAimed.has(row.action)&&!row.target)fail('旅途效果缺少作用目标')
    if(journeyUnit.has(row.action)&&!row.target&&!hasUnit)fail('该能力需要随从或明确的作用目标')

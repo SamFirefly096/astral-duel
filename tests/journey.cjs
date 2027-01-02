@@ -9,7 +9,7 @@ let seed=11213
 Math.random=()=>((seed=seed*16807%2147483647)-1)/2147483646
 const core=pool.filter(c=>c.expansion==='踏上旅途')
 const ids=new Set(core.map(c=>c.id))
-assert.equal(core.length,305)
+assert.equal(core.length,354)
 assert.equal(DB.decks.length,7)
 for(const c of core){
  assert(c.effects?.length,c.name+' 缺少效果')
@@ -317,4 +317,4 @@ for(const encounter of DB.encounters){
  }
  assert.equal(g.forecast(),encounter.script[0])
 }
-console.log('OK • 踏上旅途 305 张，七套经典预组，饮月试炼，韧性、手写牌与三组首领脚本')
+console.log('OK • 踏上旅途 354 张，七套经典预组，饮月试炼，韧性、手写牌与三组首领脚本')
