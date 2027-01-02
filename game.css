@@ -476,3 +476,57 @@ aside{width:max(29vw,226px);padding:2rem;display:flex;flex-direction:column;back
  #draftTopActions .gold,#draftTopActions .plain{padding:0 .8rem;font-size:max(10px,1.5rem)}
  .draft-page .draft-list .item{grid-template-columns:minmax(7rem,1fr) minmax(0,1.5fr) auto}
 }
+
+/* 踏上旅途 */
+.relics{background-image:url(assets/relics.jpg);background-size:500% 500%}
+.aeons,.aeon{background-image:url(assets/aeons.jpg)}
+.aeon{background-repeat:no-repeat;background-size:300% 400%;width:min(32vh,100%);margin:auto;border-radius:.8rem}
+.source-portrait{float:left;width:min(22vh,20vw);border-radius:1.2rem;border:1px solid #e4c28a;margin:0 2rem 1rem 0}
+.art.ultimate:before{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(120deg,#ffefab55,transparent 35%,transparent 65%,#dfa1ff66);box-shadow:inset 0 0 1.2rem #c888ff}
+.banner-art .art{transform:translateY(-47%);width:92%}
+.tint0{--tint:#14786f}.tint1{--tint:#b28c45}.tint2{--tint:#5457ae}.tint3{--tint:#ab5288}.tint4{--tint:#228174}.tint5{--tint:#943666}.tint6{--tint:#a48646}
+.pick-head h2{white-space:nowrap}
+.guide{color:var(--gold);font-size:max(12px,2rem);text-align:center;line-height:1.5}
+.toughness{display:flex;gap:.6rem;justify-content:flex-end;white-space:nowrap;align-items:center;margin-top:.4rem;color:#b6edff;font-size:max(10px,1.75rem);font-weight:bold}
+.toughness i{display:block;width:3.5rem;height:1.15rem;border:1px solid #8cb7ce88;background:#152036;transform:skew(-25deg)}
+.toughness i.lit{background:linear-gradient(#fff,#77ccf6);box-shadow:0 0 .65rem #56bcf7;border-color:#c4edff}
+.toughness.fractured{color:#ff986d;letter-spacing:.12em}
+.float.break-label{margin-top:-5rem;font-size:max(16px,4rem);color:#ffe293;text-shadow:0 0 .8rem #e84d14}
+.forecast{position:absolute;top:2%;right:1.6%;max-width:29%;z-index:4;display:grid;gap:.3rem;text-align:left;justify-items:start;color:#ffdaa3;background:linear-gradient(105deg,#362031fa,#10192fd9);border-left:.4rem solid #edac80;padding:.7rem 1.4rem;font-size:max(10px,1.8rem)}
+.forecast span{font-size:max(10px,1.65rem);color:#f7ebdf}
+.forecast~.mana.up{top:14%}
+.inspect .actions:has([data-a^="play:"]){gap:1rem;flex-wrap:wrap}
+.inspect .actions:has([data-a^="play:"]) button{padding-inline:1.5rem}
+@media(max-height:540px){.hero-label{top:12%}.hero-label small{font-size:10px}.forecast{top:1%;font-size:10px;padding:.4rem 1rem}.guide{margin:0}}
+.trial{display:grid;grid-template-columns:min(34vh,28vw) 1fr;align-items:center;gap:4rem;max-width:104rem;line-height:1.65;overflow:auto}
+.trial .art{width:100%;border:1px solid var(--gold);border-radius:1rem}
+.trial h3,.trial summary{color:var(--gold)}
+.trial summary{cursor:pointer}
+.trial p{margin:1.5rem 0}
+.dock button:first-child{color:var(--gold);border-color:var(--gold)}
+@media(max-width:950px){.dock{gap:1rem}.dock button{padding-inline:1.25rem;gap:.6rem}}
+
+/* Character and action sheets. Dimensions and slots live in portraits.js. */
+.casta{background-image:url(assets/casta.jpg)}
+.castb{background-image:url(assets/castb.jpg)}
+.castc{background-image:url(assets/castc.jpg)}
+.castd{background-image:url(assets/castd.jpg)}
+.caste{background-image:url(assets/caste.jpg)}
+.castf{background-image:url(assets/castf.jpg)}
+.castg{background-image:url(assets/castg.jpg)}
+.casth{background-image:url(assets/casth.jpg)}
+.casti{background-image:url(assets/casti.jpg)}
+.castj{background-image:url(assets/castj.jpg)}
+.castk{background-image:url(assets/castk.jpg)}
+.castl{background-image:url(assets/castl.jpg)}
+.castm{background-image:url(assets/castm.jpg)}
+.castn{background-image:url(assets/castn.jpg)}
+.casto{background-image:url(assets/casto.jpg)}
+.castp{background-image:url(assets/castp.jpg)}
+.castq{background-image:url(assets/castq.jpg)}
+.castr{background-image:url(assets/castr.jpg)}
+.castax{background-image:url(assets/castax.jpg)}
+.castbx{background-image:url(assets/castbx.jpg)}
+.castcx{background-image:url(assets/castcx.jpg)}
+.castdx{background-image:url(assets/castdx.jpg)}
+.castex{background-image:url(assets/castex.jpg)}

@@ -23,7 +23,10 @@ function shuffle(arr) {
  }
  return arr
 }
-const kw = (u,s)=>!!C[u.id]?.kw?.includes(s)
+const byKey=new Map(pool.map(c=>[c.key,c]))
+const ailments=['freeze','ice','shock','burn','wind','dot','delay','vulnerable']
+const granted={嘲讽:'taunt',反击:'counter',突进:'rush',冲锋:'charge',再动:'rerun',汲取:'lifesteal'}
+const kw=(u,s)=>!!u?.[granted[s]]||!!C[u?.id]?.kw?.split(/[；;、]/).includes(s)
 const hurt = u=>u.hp<u.max
 const count = (arr,x)=>arr.filter(v=>v===x).length
 const maxCopies = id=>C[id].rarity==='传说'?1:2
@@ -50,7 +53,7 @@ function playableDeck(d){
  if(!extra.length)return d
  let needClass=!d.free?Math.max(0,15-cards.filter(id=>C[id].path!=='中立').length):0
  for(const id of extra){
-  const old=C[id]||{},score=c=>Math.abs(c.cost-old.cost)*2+Number(c.type!==old.type)
+  const old=C[id]||{},score=c=>(old.expansion==='踏上旅途'&&c.expansion!=='踏上旅途'?100:0)+Math.abs(c.cost-old.cost)*2+Number(c.type!==old.type)
   const wantClass=needClass>0
   const best=pool.filter(c=>!c.deleted&&!derivative(c)&&count(cards,c.id)<maxCopies(c.id)&&
     (wantClass?(c.path!=='中立'&&Forge.inPath(c,d.path)):c.path==='中立'))
@@ -62,13 +65,16 @@ function playableDeck(d){
 function fillDeck(d) {
  const list=d.cards
  const available = path=>shuffle(pool.filter(c=>Forge.inPath(c,path)&&!derivative(c)).flatMap(c=>Array(Math.max(0,maxCopies(c.id)-count(list,c.id))).fill(c.id)))
- const own=available(d.path),basic=available('中立')
+ // Prefer scripted cards in the current set, retaining wider pools for other paths.
+ const rank=id=>C[id].expansion==='踏上旅途'?0:C[id].effects?.length||C[id].aeonSkills?1:2
+ const prefer=(a,b)=>rank(a)-rank(b)
+ const own=available(d.path).sort(prefer),basic=available('中立').sort(prefer)
  const n=Math.min(30-list.length,Math.max(0,15-classCount(d)))
  list.push(...own.splice(0,n))
  list.push(...basic.slice(0,30-list.length))
  return sortDeck(list)
 }
-const powerModes={'毁灭':'any','智识':'','存护':'allies','丰饶':'allies','巡猎':'ally','同谐':'ally','虚无':'enemy','欢愉':'','记忆':'enemy','繁育':''}
+const powerModes={'毁灭':'any','智识':'','存护':'allies','丰饶':'allies','巡猎':'enemy','同谐':'ally','虚无':'enemy','欢愉':'','记忆':'enemy','繁育':''}
 const targets={23:'hurt',27:'enemy',29:'enemy',44:'enemy',46:'enemy',49:'ally',59:'enemy',65:'allies',71:'broken',73:'enemy',75:'hurt',78:'enemy',81:'enemy',89:'ally',96:'allies',97:'hurt',99:'ally',100:'ally',103:'allies',104:'enemy'}
 const targetLabels={character:'选择任一英雄或随从',ownHero:'选择己方英雄',enemyHero:'选择敌方英雄',random:'随机角色',randomMinion:'随机随从',randomAlly:'随机友方角色',randomAllyMinion:'随机友方随从',randomEnemy:'随机敌方角色',randomEnemyMinion:'随机敌方随从',any:'选择任一随从',enemy:'选择敌方随从',ally:'选择友方随从',allies:'选择友方英雄或随从',foe:'选择敌方角色',hurt:'选择已受伤的敌方随从',broken:'选择受伤或有盾的敌方随从',attack:'选择攻击目标'}
 function mode(id,b) {
@@ -77,7 +83,9 @@ function mode(id,b) {
  return targets[id]||''
 }
 class Duel {
- constructor(decks,first=Math.random()<.5?0:1) {
+ constructor(decks,first=Math.random()<.5?0:1,encounter=null) {
+  this.encounter=encounter
+  this.stage=0
   this.first=first
   this.turn=first
   this.seq=0
@@ -92,9 +100,25 @@ class Duel {
   this.players=decks.map((d,i)=>{
    const deck=shuffle(d.cards.map(id=>({id})))
    return {i,info:d,path:d.path,deck,hand:deck.splice(0,i===first?3:4),grave:[],board:[],mana:0,cap:0,power:false,
-    hero:{hero:true,i,uid:'h'+i,hp:30,max:30,sh:0},unique:new Set(d.cards).size===30,fields:[],get field(){return this.fields[0]},specialField:null,passive:null,spells:0,cut:0,fatigue:0}
+    hero:{hero:true,i,uid:'h'+i,hp:30,max:30,sh:0,tough:DB.toughness.values.hero,maxTough:DB.toughness.values.hero},unique:new Set(d.cards).size===30,fields:[],get field(){return this.fields[0]},specialField:null,passive:null,spells:0,cut:0,fatigue:0}
   })
   this.opening=true
+ }
+ // A one-turn puzzle using the same targeting, cost and damage code as a match.
+ static practice(){
+  const trial=new Duel([DB.decks[0],{...DB.decks[3],name:'裂界靶场',hero:205}],0)
+  trial.practice=true
+  trial.opening=false
+  trial.round=1
+  trial.me.mana=trial.me.cap=9
+  trial.me.hand=[{id:315}]
+  trial.opp.hand=[]
+  trial.opp.hero.hp=13
+  trial.summon(trial.me,{id:115}).fresh=false
+  trial.summon(trial.opp,{id:217})
+  trial.summon(trial.opp,{id:218})
+  trial.log('饮月试炼 · 在本回合内击败敌方英雄')
+  return trial
  }
  get me(){return this.players[this.turn]}
  get opp(){return this.players[1-this.turn]}
@@ -161,9 +185,11 @@ class Duel {
   }
  }
  scry(p,n,after){
+  p.pendingScry=(p.pendingScry||0)+1
   this.later(()=>{
    const cards=p.deck.splice(0,n)
    const done=(order,top)=>{
+    p.pendingScry--
     p.deck.unshift(...order.slice(0,top).map(j=>cards[j]))
     p.deck.push(...order.slice(top).map(j=>cards[j]))
     this.log(this.label(p)+'推演了 '+cards.length+' 张牌')
@@ -195,7 +221,7 @@ class Duel {
   u.max-=loss
   u.hp=Math.max(0,u.hp-loss)
  }
- buff(u,a,h){if(u){u.atk=Math.max(0,u.atk+a);u.max+=h;u.hp+=h}}
+ buff(u,a,h){if(u&&u.hp>0&&!u.hero){u.atk=Math.max(0,u.atk+a);u.max+=h;u.hp+=h}}
  heal(u,n,over=false){
   if(!u||u.hp<=0)return
   if(over)u.sh+=Math.max(0,u.hp+n-u.max)
@@ -203,10 +229,54 @@ class Duel {
   u.hp+=gain
   if(gain)this.event('change',{uid:u.uid,n:gain})
  }
- hit(t,n,src){
+ activeUnits(p){return this.live(p).filter(u=>!u.freeze)}
+ neighbours(t,line=this.live(this.players[t.i])){
+  const i=line.indexOf(t)
+  return i<0?[]:[line[i-1],line[i+1]].filter(Boolean)
+ }
+ shred(t,n){
+  if(!t?.tough||!n||t.hp<=0)return false
+  t.tough=Math.max(0,t.tough-n)
+  if(t.tough)return false
+  t.broken=true
+  t.vulnerable=DB.toughness.values.breakStacks
+  this.event('change',{uid:t.uid,n:'击破'})
+  this.log((t.hero?this.label(this.players[t.i])+'的英雄':C[t.id].name)+'被击破 · 易伤 '+t.vulnerable)
+  const p=this.players[1-t.i]
+  for(const u of this.activeUnits(p))if(C[u.id].effects?.some(r=>r.when==='break')){
+   this.later(()=>{if(u.hp>0&&!u.freeze)this.trigger(p,u,'break',{unit:u,target:t})})
+  }
+  return true
+ }
+ destroy(t){
+  if(!t||t.hero||t.hp<=0)return
+  if(t.tough)this.hit(t,6)
+  else t.hp=0
+ }
+ rescue(p){
+  const f=p.specialField
+  if(f?.kind==='flowers'&&p.hero.hp>0&&p.hero.hp<15){
+   this.heal(p.hero,5)
+   this.log('白花之刻 · 恢复5点生命')
+   if(!--f.charges)p.specialField=null
+  }
+ }
+ hit(t,n,src,attack=false){
   if(!t||t.hp<=0||n<=0)return 0
+  if(!t.hero&&(!t.redirect||t.freeze)){
+   const tank=this.activeUnits(this.players[t.i]).find(u=>u.redirect)
+   if(tank)t=tank
+  }
   if(t.barrier){t.barrier=false;this.event('change',{uid:t.uid,n:'屏障'});return 0}
   if(!t.hero&&native(src)===94&&hurt(t))n+=val(src).追加
+  // Classify the incoming packet before shields. The breaking hit itself is capped.
+  const protectedHit=t.tough>0
+  if(protectedHit){
+   const extra=attack?(src.pierce||0)+Number(kw(src,'击破'))+this.activeUnits(this.players[src.i]).filter(v=>v.breakAura).length:0
+   const loss=t.hero?(n>=6?5:n>=3?1:0):Number(n>=6)
+   n=Math.min(n,DB.toughness.values.cap)
+   this.shred(t,loss+extra)
+  }else if(t.vulnerable){t.vulnerable--;n++}
   const block=Math.min(t.sh,n)
   t.sh-=block
   n-=block
@@ -216,12 +286,16 @@ class Duel {
   this.event('change',{uid:t.uid,n:-n})
   const p=this.players[t.i],e=this.players[1-t.i]
   if(t.hero){
+   this.rescue(p)
    for(const u of this.live(p))if([68,69].includes(native(u)))u.atk+=val(u).攻击
    if(native(p.field)===80&&!p.field.used){p.field.used=true;this.draw(p,val(p.field).抽牌)}
   }else{
+   if(t.id===124)for(const guard of this.activeUnits(p)){
+    if(guard.id===208)this.later(()=>{if(guard.hp>0&&!guard.freeze)this.trigger(p,guard,'clara',{unit:guard})})
+   }
    if(t.hp>0&&!t.freeze&&!t.wounded&&C[t.id].effects?.some(r=>r.when==='wounded')){
     t.wounded=true
-    this.later(()=>{if(t.hp>0&&p.board.includes(t))this.trigger(p,t,'wounded',{unit:t})})
+    this.later(()=>{if(t.hp>0&&!t.freeze&&p.board.includes(t))this.trigger(p,t,'wounded',{unit:t})})
    }
    if(native(p.field)===7&&!p.field.used){t.sh+=val(p.field).护盾;p.field.used=true}
    if(native(e.field)===9&&!e.field.used){t.dot=(t.dot||0)+val(e.field).侵蚀;e.field.used=true}
@@ -229,7 +303,7 @@ class Duel {
   if(src){
    const owner=this.players[src.i]
    if(kw(src,'汲取'))this.heal(owner.hero,n)
-   if(kw(src,'致命')&&!t.hero)t.hp=0
+   if(kw(src,'致命')&&!t.hero&&t.hp>0&&!protectedHit)this.destroy(t)
    if(src.i!==t.i&&C[src.id]?.params?.里程&&!native(src))this.milestone(src,owner,n)
    if(native(src)===50)this.milestone(src,owner,n,r=>{
     this.later(()=>this.all(p).forEach(u=>{this.hit(u,r.伤害);u.burn=(u.burn||0)+r.燃烧}))
@@ -254,7 +328,7 @@ class Duel {
   switch(action){
    case 'annihilate':
     for(const a of this.players){
-     for(const v of a.board)if(v!==u)v.hp=0
+     for(const v of a.board)if(v!==u)this.destroy(v)
      a.grave.push(...a.fields.splice(0))
     }
     break
@@ -315,11 +389,140 @@ class Duel {
     break
   }
  }
+ // Share the same tick and adjacency rules between natural ticks and Kafka's detonation.
+ tick(u,line,consume){
+  if(u.hp<=0)return
+  if(u.shock){
+   const n=u.shock
+   if(consume)u.shock--
+   this.hit(u,n)
+   this.neighbours(u,line).forEach(v=>this.hit(v,n))
+  }
+  if(u.wind&&u.hp>0){
+   this.loseMaxHealth(u,u.wind)
+   if(consume)u.wind--
+   if(u.hero)this.rescue(this.players[u.i])
+  }
+  if(u.burn){
+   this.hit(u,u.burn)
+   if(consume)u.burn--
+  }
+  if(!consume&&u.dot)this.hit(u,u.dot)
+ }
+ journey(p,row,t,src,ctx){
+  const {action,n,token}=row,e=this.players[1-p.i],all=this.all(e).filter(v=>v.hp>0),friends=this.live(p),foes=this.live(e)
+  const afflicted=v=>ailments.some(k=>v[k])||v.broken
+  const hit=(v,x=n)=>this.hit(v,x,src)
+  const area=x=>foes.forEach(v=>hit(v,x))
+  const blast=x=>this.neighbours(t).forEach(v=>hit(v,x))
+  const cleanse=v=>{for(const k of ailments.filter(k=>v[k]).slice(0,n))v[k]=0}
+  const grant=(v,k)=>{v[k]=(v[k]||0)+n}
+  const strip=v=>{v.sh=0;v.barrier=false}
+  const status=(list,k)=>list.forEach(v=>grant(v,k))
+  if(row.target&&!t)return
+  if(row.target&&t?.hp<=0&&!['killMana','killHeal'].includes(action))return
+  switch(action){
+   case 'follow':case 'blast':case 'pierce':grant(t,action);break
+   case 'taunt':case 'counter':case 'rush':case 'rerun':case 'lifesteal':case 'barrier':case 'stealth':case 'redirect':case 'ancient':case 'breakAura':case 'double':
+    if(action==='double'&&!t.double&&t.spent){t.spent=false;t.doubled=true}
+    if(action==='double'&&t.hero&&!t.double&&this.players[t.i].power){this.players[t.i].power=false;t.doubled=true}
+    t[action]=true;break
+   case 'tough':
+    grant(t,'tough');grant(t,'maxTough');t.broken=false;t.vulnerable=0;break
+   case 'revive':t.revive=n;break
+   case 'advance':
+    if(t.hero)this.players[t.i].power=false
+    else{t.charge=true;t.spent=false}
+    break
+   case 'resurge':hit(t);if(!t.hero&&t.hp<=0)src.charge=true;break
+   case 'reinforce':{
+    const card=byKey.get(token)
+    if(card)for(let k=0;k<n;k++)this.summon(p,{id:card.id,gen:true})
+    break
+   }
+   case 'thunder':for(let k=0;k<n&&e.hero.hp>0;k++)hit(pick(this.all(e).filter(v=>v.hp>0)),1);break
+   case 'hack':for(const v of all)if(this.shred(v,n))v.shock=(v.shock||0)+2;break
+   case 'flowers':this.setSpecial(p,{kind:'flowers',name:'白花之刻',charges:n});this.rescue(p);break
+   case 'fortune':p.fortune=n;break
+   case 'dragon':{
+    const x=ctx.boost||0
+    hit(t,n+x)
+    const others=shuffle(all.filter(v=>v.hp>0)).slice(0,x)
+    others.forEach(v=>hit(v,x))
+    break
+   }
+   case 'eclipse':
+    if(foes.length>2){src.blast=n;src.rush=true}
+    // fall through
+   case 'freezeAll':foes.forEach(v=>v.freeze=true);break
+   case 'ratio':{const again=afflicted(t);hit(t);if(again)hit(t);break}
+   case 'expose':if(afflicted(t))hit(t);break
+   case 'kindle':if(t.burn)hit(t);break
+   case 'superHit':if(t.broken)hit(t);break
+   case 'duelShot':hit(t,foes.length<=2?n*2:n);break
+   case 'crowd':area(Math.min(5,foes.length));break
+   case 'adjacent':blast(n);break
+   case 'baseball':if(!t.hero)blast(2);hit(t);break
+   case 'halfLife':t.hp=Math.min(t.hp,Math.ceil(t.max/2));hit(t);break
+   case 'execute':if(t.hp<=n)this.destroy(t);break
+   case 'solar':area(n);if(foes.some(v=>v.hp<=0))this.draw(p);break
+   case 'profit':{
+    const numby=friends.filter(v=>v.id===9001)
+    if(!numby.length)this.summon(p,{id:9001,gen:true})
+    for(const u of numby){
+     this.buff(u,n,n)
+     if(!u.freeze)this.trigger(p,u,'end',{unit:u})
+    }
+    break
+   }
+   case 'quakeShield':hit(t,Math.min(n,src.sh));break
+   case 'strip':strip(t);break
+   case 'stripAll':all.forEach(strip);break
+   case 'shred':this.shred(t,n);break
+   case 'shredAll':all.forEach(v=>this.shred(v,n));break
+   case 'cleanse':cleanse(t);break
+   case 'cleanseAll':this.all(p).forEach(cleanse);break
+   case 'shockMinions':status(foes,'shock');break
+   case 'shockAll':status(all,'shock');break
+   case 'windAll':status(all,'wind');break
+   case 'burnMinions':status(foes,'burn');break
+   case 'extend':for(const v of all)for(const k of ['wind','burn','shock'])if(v[k])v[k]+=n;break
+   case 'harvest':this.heal(p.hero,all.filter(v=>v.wind||v.burn||v.shock||v.dot).length);break
+   case 'detonate':all.forEach(v=>this.tick(v,foes,false));break
+   case 'detonateOne':this.tick(t,foes,false);break
+   case 'teamPierce':status(friends,'pierce');break
+   case 'healthTeam':friends.forEach(v=>this.buff(v,0,n));break
+   case 'teamAtk':friends.filter(v=>v!==src).forEach(v=>this.buff(v,n,0));break
+   case 'rally':for(const v of friends)if(v!==src){grant(v,'temp');this.buff(v,n,0)}break
+   case 'overheal':this.heal(t,n,true);break
+   case 'fortify':t.sh+=t.hp*2<=t.max?5:n;break
+   case 'killHeal':if(t.hp<=0)this.heal(p.hero,n);break
+   case 'killMana':if(t.hp<=0)p.mana=Math.min(10,p.mana+n);break
+   case 'discount':p.cut+=n;break
+   case 'discardSelf':this.discard(p);break
+   case 'hunt':case 'ultimate':{
+    const i=p.deck.findIndex(c=>action==='hunt'?Forge.inPath(C[c.id],'巡猎'):C[c.id].key.startsWith('hsr-s-'))
+    if(i>=0){
+     const [c]=p.deck.splice(i,1)
+     if(action==='ultimate')c.cut=(c.cut||0)+n
+     this.gain(p,c)
+    }else if(action==='hunt')this.scry(p,2)
+    break
+   }
+   case 'scales':{const c=p.hand.find(v=>C[v.id].extra);if(c)c.cut=(c.cut||0)+n;break}
+   case 'fracture':if(p.hero.hp>15)this.hit(p.hero,2);else this.heal(p.hero,2);hit(e.hero);break
+   case 'lottery':if(Math.random()<.5)this.draw(p,n);else this.hit(p.hero,n);break
+   case 'glitch':this.buff(t,n-Number(C[t.id].rarity==='传说'),0);break
+   case 'curio':for(const id of shuffle([1159,1160,1162,1163,1164,1166,1172,1181]).slice(0,n))this.gain(p,{id,gen:true});break
+   default:throw Error('未知旅途效果 '+action)
+  }
+ }
  trigger(p,source,when,ctx={}){
   if(!source)return
   const e=this.players[1-p.i],whenText=when==='play'&&isSpell(C[source.id])?'施放':Forge.triggers[when]
   for(const row of source.passiveEffect?[source.passiveEffect]:C[source.id]?.effects||[]){
    if(row.when!==when)continue
+   if(when!=='enter'&&when!=='death'&&ctx.unit)ctx.unit.stealth=false
    if(row.action==='custom'){
     const t=this.pickTarget(p,source,row,ctx)
     this.log(C[source.id].name+' · '+whenText+' · '+(row.label||'自定义效果'))
@@ -339,17 +542,22 @@ class Duel {
     this.arrival(p,ctx.unit,t,row.action,n)
     continue
    }
+   if(Object.hasOwn(Forge.journey,row.action)){
+    this.journey(p,row,t||(!row.target?src:null),src,ctx)
+    continue
+   }
+   if(t?.hp<=0&&row.target)continue
    this.applyRowAction(p,row.action,n,t,src,row.token)
   }
   // A spell goes to the graveyard. Its granted abilities live on the recipient.
-  if(when!=='play'&&when!=='crown'){
+  if(when!=='play'&&when!=='crown'&&when!=='enter'){
    for(const id of source.grants||[])this.trigger(p,{id},when,{...ctx,unit:source})
   }
  }
  applyRowAction(p,action,n,t,src,token){
   const e=this.players[1-p.i]
   switch(action){
-   case 'draw':this.draw(p,n);break
+   case 'draw':if(p.pendingScry)this.later(()=>this.draw(p,n));else this.draw(p,n);break
    case 'damage':this.hit(e.hero,n);break
    case 'area':this.live(e).forEach(u=>this.hit(u,n,src));break
    case 'shield':p.hero.sh+=n;break
@@ -447,7 +655,7 @@ class Duel {
   }
   if(op.do==='destroy'){
    const t=this.customTarget(env,op.to)
-   if(t&&!t.hero){t.hp=0;this.log('自定义效果摧毁了「'+C[t.id].name+'」')}
+   if(t&&!t.hero){this.destroy(t);this.log('自定义效果尝试摧毁了「'+C[t.id].name+'」')}
    return
   }
   this.customPrimitive(env,op)
@@ -616,7 +824,12 @@ class Duel {
   if(passive===p.passive)this.trigger(p,passive,when)
  }
  clean(){
-  for(const p of this.players){
+  // Resolve simultaneous deaths and any chain of death effects before switching turns.
+  while(this.players.some(p=>p.board.some(u=>u.hp<=0)))for(const p of this.players){
+   for(const u of p.board)if(u.hp<=0&&u.revive&&!u.purged&&u.max>0){
+    u.hp=Math.min(u.max,u.revive);u.revive=0
+    this.log(C[u.id].name+' · 复起')
+   }
    const dead=p.board.filter(u=>u.hp<=0)
    p.board=this.live(p)
    for(const u of dead){
@@ -646,6 +859,7 @@ class Duel {
   if(d.aeonSkills){u.rites=[];u.casts=0}
   u.barrier=kw(u,'屏障');u.stealth=kw(u,'隐匿')
   p.board.push(u)
+  this.trigger(p,u,'enter',{unit:u})
   this.event('enter',{uid:u.uid})
   return u
  }
@@ -687,11 +901,14 @@ class Duel {
  }
  attackTargets(u,ignoreIce=false){
   if(u?.rites&&(u.rites.length<4||u.casts))return []
-  if(!this.active||!u||u.hero||u.i!==this.turn||u.spent||u.freeze||(!ignoreIce&&u.ice)||!this.atk(u)||!this.me.board.includes(u))return []
+  if(!this.active||!u||u.hp<=0||u.hero||u.i!==this.turn||u.spent||u.freeze||(!ignoreIce&&u.ice)||!this.atk(u)||!this.me.board.includes(u))return []
   if(u.fresh&&!kw(u,'突进')&&!kw(u,'冲锋'))return []
-  const a=this.opp.board.filter(v=>!v.stealth)
+  const line=this.live(this.opp)
+  const parts=line.some(v=>[276,277,278,440].includes(v.id))
+  const a=line.filter(v=>!v.stealth&&!(parts&&v.ancient&&!v.freeze))
   const taunts=a.filter(v=>kw(v,'嘲讽'))
-  if(taunts.length)return kw(u,'锁敌')?[]:taunts
+  if(kw(u,'锁敌'))return u.fresh&&!kw(u,'冲锋')?[]:[this.opp.hero]
+  if(taunts.length)return taunts
   return [...(kw(u,'锁敌')?[]:a),...(u.fresh&&!kw(u,'冲锋')?[]:[this.opp.hero])]
  }
  attack(u,t){
@@ -699,17 +916,34 @@ class Duel {
   u.spent=true;u.stealth=false
   this.log(C[u.id].name+' 攻击 '+(t.hero?'英雄':C[t.id].name))
   this.event('attack',{from:u.uid,to:t.uid})
-  const back=t.hero?0:this.atk(t)
-  this.hit(t,this.atk(u)+(t.hero&&kw(u,'猎杀')?1:0),u)
-  this.hit(u,back,t)
-  if(kw(t,'反击'))this.hit(u,1,t)
   const p=this.players[u.i]
+  if([131,300,339].includes(u.id)){
+   for(const sword of this.activeUnits(p))if(sword.id===10001&&t.hp>0)this.trigger(p,sword,'sword',{target:t,unit:sword})
+  }
+  const engaged=t.hp>0
+  const back=t.hero||!engaged?0:this.atk(t)
+  const sides=t.hero?[]:this.neighbours(t)
+  this.hit(t,this.atk(u)+(t.hero&&kw(u,'猎杀')?1:0),u,true)
+  // A sword or another unit's follow-up cannot earn the attacker a kill.
+  if(engaged&&!t.hero&&t.hp<=0&&kw(u,'再动')&&!u.reran){u.reran=true;u.spent=false}
+  else if(u.double&&!u.doubled){u.spent=false;u.doubled=true}
+  if(u.blast||kw(u,'扩散'))for(const v of sides)this.hit(v,u.blast||1,u)
+  this.hit(u,back,t)
+  if(engaged&&kw(t,'反击')&&!t.freeze&&!t.hero)this.hit(u,1,t)
+  for(const v of this.activeUnits(p)){
+   const n=v.follow||(kw(v,'追击')?1:0)
+   if(n&&v!==u&&!v.followed&&t.hp>0){
+    v.followed=true;v.stealth=false
+    this.log(C[v.id].name+' · 追击 '+n)
+    this.hit(t,n,v)
+   }
+  }
   this.later(()=>{
-   if(u.hp>0){
+   if(u.hp>0&&!u.freeze){
     this.trigger(p,u,'attack',{target:t,unit:u})
    }
   })
-  if(!t.hero&&back>0&&t.hp>0){
+  if(!t.hero&&!t.freeze&&t.hp>0){
    const q=this.players[t.i]
    this.later(()=>{
     if(t.hp>0){
@@ -750,7 +984,9 @@ class Duel {
   const p=this.me,c=p.hand[k]
   if(!this.active||!c)return '请等待你的回合'
   const d=C[c.id]
-  if(this.cost(c)+(boost?d.extra:0)>p.mana)return '战技点不足'
+  const x=boost===true?d.extra:Number(boost)
+  if(!Number.isInteger(x)||x<0||x>d.extra)return '无法强化'
+  if(this.cost(c)+x>p.mana)return '战技点不足'
   if(boost&&!d.extra)return '无法强化'
   if(this.full(p)&&(isMinion(d)||isBlessing(d)&&d.field!=='特殊'))return '场上七个位置已满'
   if(!isMinion(d)&&mode(c.id)&&!this.targets(mode(c.id)).length)return targetLabels[mode(c.id)]+' · 当前无目标'
@@ -765,9 +1001,11 @@ class Duel {
   if(Object.hasOwn(Forge.randomModes,m))t=choices.length?pick(choices):null
   if(m&&choices.length&&!choices.includes(t))return false
   if(!m||!choices.length)t=null
-  p.mana-=this.cost(c)+(boost?d.extra:0)
+  boost=boost===true?d.extra:Number(boost)
+  p.mana-=this.cost(c)+boost
+  if(p.fortune)this.heal(p.hero,1)
   p.hand.splice(k,1)
-  this.log(this.label(p)+'打出「'+d.name+'」'+(boost?' · 爆能强化':''))
+  this.log(this.label(p)+'打出「'+d.name+'」'+(boost?' · 爆能强化 +'+boost:''))
   this.event('play',{id,i:p.i})
   if(isBlessing(d)){
    const field={...c,uses:d.uses,cd:0,used:false}
@@ -779,7 +1017,7 @@ class Duel {
    if(!u){p.grave.push(c);p.cut=0;p.spells++}
    if(d.native!==false)this.effect(id,t,u,b,boost)
    if(!u){const before=p.passive;this.later(()=>this.spellTriggers(p,before))}
-   this.trigger(p,u||c,'play',u?{target:t,unit:u}:{target:t})
+   this.trigger(p,u||c,'play',{target:t,unit:u,boost})
    if(!u&&m==='ally'&&t&&d.effects?.some(r=>r.when!=='play'))t.grants.push(id)
   }
   this.finish()
@@ -904,6 +1142,7 @@ class Duel {
    if(f.cd)return '祝福冷却中'
   }else if(p.power)return '本回合已使用'
   if(p.mana<(field?(val(f).激活??0):2))return '战技点不足'
+  if(!field&&p.hero.freeze)return '冻结中'
   if(!field&&p.path==='繁育'&&this.full(p))return '场上七个位置已满'
   const m=this.skillMode(field)
   if(m&&!this.targets(m).length)return '没有合法目标'
@@ -922,12 +1161,12 @@ class Duel {
   }else{
    p.power=true
    switch(p.path){
-    case '毁灭':this.hit(t,2);break
-    case '智识':this.scry(p,2,()=>this.draw(p));break
-    case '巡猎':t.atk+=2;t.temp=2;break
-    case '同谐':this.buff(t,1,1);break
+    case '毁灭':this.hit(t,p.hero.hp<=15?2:1);break
+    case '智识':this.scry(p,2,p.spells?()=>this.draw(p):null);break
+    case '巡猎':this.hit(t,1);{const u=pick(this.live(p));if(u){u.atk+=2;u.temp=(u.temp||0)+2}};break
+    case '同谐':this.buff(t,1,1);t.sh++;break
     case '存护':t.sh+=2;break
-    case '丰饶':this.heal(t,2);break
+    case '丰饶':this.heal(t,2);this.buff(pick(this.live(p)),0,1);break
     case '虚无':this.hit(t,1);t.dot=(t.dot||0)+1;break
     case '记忆':t.freeze=true;break
     case '繁育':this.summon(p,{id:108,gen:true});break
@@ -938,8 +1177,35 @@ class Duel {
     }
    }
   }
+  if(!field){
+   for(const f of p.fields)this.trigger(p,f,'echo')
+   if(p.hero.double&&!p.hero.doubled){p.hero.doubled=true;p.power=false}
+  }
   this.finish()
   return true
+ }
+ forecast(){
+  if(!this.encounter)return null
+  const script=this.encounter.script
+  return script[this.stage%script.length]
+ }
+ enemyStep(){
+  const [name,move,n]=this.forecast()
+  const p=this.me,e=this.opp
+  this.log(this.encounter.name+' · '+name)
+  this.stage++
+  switch(move){
+   case 'call':this.summon(p,{id:n,gen:true});break
+   case 'shield':p.hero.sh+=n;break
+   case 'damage':this.hit(e.hero,n);break
+   case 'sweep':this.all(e).forEach(v=>this.hit(v,n));break
+   case 'freeze':{
+    const target=this.live(e).sort((a,b)=>this.atk(b)-this.atk(a))[0]
+    if(target)target.freeze=true
+    break
+   }
+   case 'buff':this.live(p).forEach(v=>this.buff(v,n,n));break
+  }
  }
  start(){
   const p=this.me
@@ -949,7 +1215,7 @@ class Duel {
   this.log('第 '+this.round+' 回合 · '+this.label(p)+'的回合')
   this.event('turn',{i:p.i})
   p.cap=Math.min(10,p.cap+1);p.mana=p.cap
-  p.power=false;p.spells=0;p.cut=0
+  p.power=false;p.spells=0;p.cut=0;p.hero.doubled=false
   for(const a of this.players){
    if(a.field)a.field.used=false
    for(const v of a.board){v.used=false;v.wounded=false}
@@ -958,13 +1224,18 @@ class Duel {
   for(const u of this.all(p)){
    if(u.dot){this.hit(u,u.dot);u.dot--}
    if(u.hero)continue
-   u.fresh=false;u.spent=false
+   u.fresh=false;u.spent=false;u.followed=false;u.reran=false;u.doubled=false
    if(u.rites)u.casts=0
    if(u.hp<=0||u.freeze)continue
    if(kw(u,'燃魂')){this.hit(u,1);u.atk++}
   }
   this.clean()
   if(this.result!==null)return
+  if(this.encounter&&p.i===1&&this.round>=3&&this.round%2===1){
+   this.enemyStep()
+   this.clean()
+   if(this.result!==null)return
+  }
   this.draw(p)
   this.zoneTriggers(p,'start')
   if(native(p.field)===34&&p.unique)this.draw(p,val(p.field).抽牌)
@@ -975,30 +1246,18 @@ class Duel {
  }
  end(){
   if(!this.active)return false
+  if(this.practice){this.result=1;return true}
   const p=this.me
   // Snapshot adjacency before any deaths or end-of-turn summons.
   const line=p.board.slice()
   for(const u of line)if(u.ice&&this.attackTargets(u,true).length)u.ice=false
   for(const u of [p.hero,...line]){
-   if(u.shock){
-    const n=u.shock--,i=line.indexOf(u)
-    this.hit(u,n)
-    if(i>=0){
-     if(i>0)this.hit(line[i-1],n)
-     if(i+1<line.length)this.hit(line[i+1],n)
-    }
-   }
-   if(u.wind&&u.hp>0){
-    const n=u.wind--
-    this.loseMaxHealth(u,n)
-    this.log((u.hero?'英雄':C[u.id].name)+' · 风化，生命降为 '+u.hp+' / '+u.max)
-   }
-   if(u.burn)this.hit(u,u.burn)
+   this.tick(u,line,true)
    if(u.temp){u.atk=Math.max(0,u.atk-u.temp);u.temp=0}
    if(u.delay){u.dot=(u.dot||0)+u.delay;u.delay=false}
-   u.freeze=false
   }
   this.zoneTriggers(p,'end')
+  if(p.fortune)p.fortune--
   if(p.specialField?.kind==='portal'){
    const ally=pick(pool.filter(c=>isMinion(c)&&c.group==='反物质军团'&&!c.aeonSkills&&!derivative(c)))
    if(ally&&this.summon(p,{id:ally.id,gen:true}))this.log('传送门召唤了「'+ally.name+'」')
@@ -1007,7 +1266,15 @@ class Duel {
   if(native(p.field)===8&&hurt(p.hero))this.heal(p.hero,val(p.field).治疗)
   this.runEndTimers()
   this.clean()
-  this.later(()=>{this.turn=1-this.turn;this.start()})
+  const switchTurn=()=>{
+   if(this.queue.length){this.later(switchTurn);return}
+   for(const v of this.all(p))v.freeze=false
+   for(const a of this.players)for(const v of this.all(a))if(v.broken){
+    v.tough=v.maxTough;v.vulnerable=0;v.broken=false
+   }
+   this.turn=1-this.turn;this.start()
+  }
+  this.later(switchTurn)
   this.finish()
   return true
  }
@@ -1041,8 +1308,12 @@ class Duel {
    }
   }
   const attackers=p.board.filter(v=>this.attackTargets(v).includes(e.hero))
+  // Prefer breaking first, then spend rapid hits on vulnerability.
+  attackers.sort((a,b)=>this.atk(b)-this.atk(a))
   if(attackers.length&&attackers.reduce((n,v)=>n+this.atk(v),0)>=e.hero.hp+e.hero.sh)return this.attack(attackers[0],e.hero)
   const choose=(m,id)=>best(this.targets(m),v=>{
+   if(id===1198)return v.i!==p.i?-100:v.hero?1:this.atk(v)+(v.double?-10:0)
+   if(id===118||id===176||id===196||id===1033)return v.hero?0:this.atk(v)+(v.spent||v.fresh?6:0)
    if(m==='character'&&C[id]?.effects.some(r=>['strike','shockT','windT','burnT','erodeT'].includes(r.action))&&v.i===p.i)return -100
    if(v.hero)return v.i===p.i?(m==='allies'&&id!==-2?(v.max-v.hp)*2+1:5):5+(v.max-v.hp)*.6
    if(id===139&&v.i===p.i)return (v.hp+v.sh<=1&&!v.barrier)?-100:(v.id===296&&!v.wounded?16:!v.fresh&&!v.spent?10:4)
@@ -1061,8 +1332,8 @@ class Duel {
    }
    const foe=this.targets('enemy')
    const b=id===101?+!foe.length:id===72?+!!foe.length:id===4?+this.all(p).some(v=>v.max-v.hp>=3):0
-   const m=mode(id,b),t=choose(m,id)
-   const boost=!!d.extra&&!this.allowed(k,true)
+   const boost=Math.min(d.extra||0,p.mana-this.cost(c))
+   const m=mode(id,b),t=id===315&&boost===3&&e.hero.tough?e.hero:choose(m,id)
    let score=2+this.cost(c)+(isMinion(d)?2:0)+(t?1:0)
    if([77,90,17,45].includes(id))score=e.board.length?e.board.length*3+2:-1
    if([20,74,70,76,77].includes(id)&&p.hero.hp<=2)score=-1
@@ -1072,6 +1343,8 @@ class Duel {
    if(id===298&&!e.board.length||id===139&&t?.i===p.i&&t.hp+t.sh<=1&&!t.barrier)continue
    if(d.effects?.some(r=>r.action==='self'&&r.n>=p.hero.hp+p.hero.sh))continue
    if(d.effects?.some(r=>r.action==='annihilate')&&p.board.length>e.board.length+1)continue
+   if(id===315)score+=boost
+   if(id===1005&&!p.deck.some(v=>C[v.id].key.startsWith('hsr-s-')))continue
    if(id===107||score<0)continue
    acts.push([score,()=>this.play(k,t,b,boost)])
   }
@@ -1079,7 +1352,7 @@ class Duel {
    if(this.skillError(field))continue
    const m=this.skillMode(field),t=choose(m,p.path==='存护'?-2:-1)
    if(m==='any'&&t.i===p.i||!field&&p.path==='丰饶'&&!hurt(t))continue
-   if(!field&&p.path==='巡猎'&&!this.attackTargets(t).length)continue
+   if(!field&&p.path==='智识'&&!p.spells&&acts.length)continue
    if(!field&&p.path==='智识'&&(p.hand.length>=9||!p.deck.length))continue
    acts.push([field&&p.field.id===58?10:m==='any'&&t.hp<=2?6.5:1,()=>this.skill(t,field)])
   }

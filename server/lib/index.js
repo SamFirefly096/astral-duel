@@ -82,6 +82,7 @@ const STATIC_TYPES = new Map([
   ["rules.js", "text/javascript; charset=utf-8"],
   ["model.js", "text/javascript; charset=utf-8"],
   ["engine.js", "text/javascript; charset=utf-8"],
+  ["portraits.js", "text/javascript; charset=utf-8"],
   ["ui.js", "text/javascript; charset=utf-8"],
   ["balance.js", "text/javascript; charset=utf-8"],
   ["game.css", "text/css; charset=utf-8"],

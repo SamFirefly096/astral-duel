@@ -38,7 +38,7 @@
   for(const e of c.effects)effects+=effectValue(e)*(e.when==='crown'?4/r.里程:1)
   if(c.effects.some(e=>e.when==='crown'))notes.push('加冕按 8 点累计伤害估算')
   if(c.target==='ally'&&c.effects.some(e=>e.action==='strike'))notes.push('对友方造成的伤害也可用于触发反击')
-  if(c.aeonSkills||c.effects.some(e=>Object.hasOwn(Forge.passives,e.action)||Object.hasOwn(situational,e.action)))notes.push('特殊机制未完整计价')
+  if(c.effects.some(e=>Object.hasOwn(Forge.journey,e.action))||c.aeonSkills||c.effects.some(e=>Object.hasOwn(Forge.passives,e.action)||Object.hasOwn(situational,e.action)))notes.push('特殊机制未完整计价')
   if(c.effects.some(e=>e.action==='custom'))notes.push('自定义效果需人工复核')
   if(c.effects.some(e=>!['play','death','crown'].includes(e.when)))notes.push('持续效果按两次触发估计')
   const value=round(body+keys+effects),delta=round(value-budget)
@@ -46,7 +46,7 @@
   const label=notes.includes('特殊机制未完整计价')||notes.includes('自定义效果需人工复核')?'需人工复核':Math.abs(delta)<=Math.max(1,budget*.2)?'接近预算':delta>0?'可能偏强':'可能偏弱'
   return {name:d.name,mode:boost?'强化':'基础',cost,budget,body,keys:round(keys),effects:round(effects),value,delta,score,label,notes}
  }
- function effectValue(e){if(e.action==='custom')return 0;if(Forge.passives[e.action])return 2*action[Forge.passives[e.action].action]*e.n;return situational[e.action]??action[e.action]*e.n*(['play','death'].includes(e.when)?1:2)}
+ function effectValue(e){if(e.action==='custom')return 0;if(Forge.passives[e.action])return 2*action[Forge.passives[e.action].action]*e.n;return situational[e.action]??(action[e.action]??0)*e.n*(['play','death'].includes(e.when)?1:2)}
  function suggest(c,boost=false){
   const r=evaluate(c,boost),tips=[]
   if(r.label==='需人工复核'||Math.abs(r.delta)<1)return {...r,tips}

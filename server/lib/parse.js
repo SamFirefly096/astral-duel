@@ -169,7 +169,7 @@ export function buildParseSystemPrompt({ forge, tokens, card, allowed }) {
     "- 不写：动作本身不需要目标（例如 draw、area、shield、buffAll）",
   ].join("\n");
   const actionLines = Object.entries(forge.actions)
-    .filter(([key]) => key !== "custom")
+    .filter(([key]) => key !== "custom" && !Object.hasOwn(forge.journey, key))
     .map(([key, template]) => {
       const tags = [];
       if (forge.arrival[key]) tags.push("仅随从登场");
@@ -334,7 +334,7 @@ export function normalizeParseResult(raw, { forge, tokens, card }) {
       warn(`第 ${index + 1} 条效果的触发时机无效，已忽略。`);
       return;
     }
-    if (!Object.hasOwn(forge.actions, action)) {
+    if (!Object.hasOwn(forge.actions, action) || Object.hasOwn(forge.journey, action)) {
       warn(`第 ${index + 1} 条效果的动作无效，已忽略。`);
       return;
     }

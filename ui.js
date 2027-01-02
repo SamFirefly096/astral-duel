@@ -18,10 +18,13 @@ const GH_MODE=!!GH,SUBMIT_MODE=SERVER_API?'server':GH_MODE?'github':'',TOKEN_KEY
 const GH_API=GH?'https://api.github.com/repos/'+GH.owner+'/'+GH.repo:'',GH_HEADERS={accept:'application/vnd.github+json','x-github-api-version':'2022-11-28'}
 const rawSrc=SERVER_API?'./cards.json':Forge.rawURL
 const types={随从:'随从',法术:'法术',祝福:'祝福',衍生物:'衍生物'}
-const heroes=[68,70,81,82],paths=Object.keys(powers)
-const artIds=[68,70,81,82,93,94,98,100,99,72,50,101,97,71,73,74,1,3,4,5,59,57,65,95,83,84,85,86,87,96,39,19,20,21,24,25,26,27,30,75,32,55,102,103,104,76,77,79,80,67,90,91,92,106,51,41,6,10,60,37,48,53,46,89,105,56,2,7,8,9,11,12,13,14,15,16,17,18,22,23,28,29,31,33,34,35,36,38,40,42,43,44,45,47,49,52,54,58,61,62,63,64,66,69,78,88]
-const faces={毁灭:68,巡猎:94,智识:81,同谐:100,存护:93,丰饶:65,虚无:59,欢愉:57,记忆:66,繁育:32}
-const portrait=d=>heroes[d.art]||faces[d.path]
+const heroes=[115,324,113,475],paths=Object.keys(powers)
+const faces={毁灭:115,巡猎:112,智识:113,同谐:118,存护:111,丰饶:289,虚无:294,欢愉:356,记忆:477}
+const aeon=path=>{
+ const i=['毁灭','巡猎','智识','同谐','存护','丰饶','虚无','欢愉','记忆','繁育'].indexOf(path)
+ return '<span class="art aeon" style="background-position:'+i%3*50+'% '+Math.floor(i/3)*100/3+'%"></span>'
+}
+const portrait=d=>d.hero||d.cards?.find(id=>C[id]?.key?.startsWith('hsr-c-')&&Forge.inPath(C[id],d.path))||heroes[d.art]||faces[d.path]
 const icons={
  sound:'<path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/>',
  mute:'<path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m-6 0 6-6"/>',
@@ -39,6 +42,11 @@ const icons={
  star:'<path fill="currentColor" stroke="none" d="m12 0 2.6 9.4L24 12l-9.4 2.6L12 24l-2.6-9.4L0 12l9.4-2.6z"/>',
  destroy:'<path fill="currentColor" stroke="none" d="M1 5l6 3-2-5 7 6 7-6-2 5 6-3-5 8-3 1 5 7-7-4-1 6-1-6-7 4 5-7-3-1zM8 0l4 3 4-3-4 7z"/><path stroke="#332433" d="m8 10 4 4 4-4"/>',
  scholar:'<path d="M20 14a8 8 0 1 0-13 4l4 1 4-3-3-3-2 1"/><path d="M3 6l4-3 6 3-8 4 5 2M13 9h8l-5 3 4 5-6 5h-4"/>',
+ hunt:'<path d="M3 5q16 0 16 16L3 5ZM3 21 21 3m-6 0h6v6M4 16l4 4"/>',
+ harmony:'<path d="M9 17V6l11-3v11M9 10l11-3"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="14.5" rx="3" ry="2.5"/>',
+ ward:'<path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM12 6v11m-5-6 5-3 5 3"/>',
+ void:'<ellipse cx="12" cy="12" rx="11" ry="4" transform="rotate(-36 12 12)"/><path d="M5 10A7 7 0 0 1 16 6M8 18a7 7 0 0 0 11-8"/><circle cx="12" cy="12" r="2" fill="currentColor"/>',
+ bloom:'<path d="M12 21C6 13 8 7 12 2c4 5 6 11 0 19ZM12 21C6 21 2 16 2 9c7 2 9 7 10 12Zm0 0c6 0 10-5 10-12-7 2-9 7-10 12Z"/>',
  edit:'<path d="m4 15 13-13 5 5L9 20l-6 1zM14 5l5 5M4 15l5 5"/>',
  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
  fullscreen:'<path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/>',
@@ -46,28 +54,34 @@ const icons={
  list:'<path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/>'
 }
 const ic=k=>'<svg viewBox="0 0 24 24" class="ic" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">'+icons[k]+'</svg>'
-const sym=p=>ic(p==='毁灭'?'destroy':p==='智识'?'scholar':'star')
+const symbols={毁灭:'destroy',智识:'scholar',巡猎:'hunt',同谐:'harmony',存护:'ward',虚无:'void',丰饶:'bloom'}
+const sym=p=>ic(symbols[p]||'star')
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const btn=(a,t,cls='',attrs='')=>'<button data-a="'+a+'" class="'+cls+'" '+attrs+'>'+t+'</button>'
 const icon=(a,k,title)=>btn(a,ic(k),'icon','aria-label="'+title+'" title="'+title+'"')
 const gold=(a,t,disabled=false)=>btn(a,t,'gold',disabled?'disabled':'')
 const head=t=>'<h2 class="orn">'+ic('star')+t+ic('star')+'</h2>'
 const pathLabel=d=>d.path+' · '+d.name
-const names=['heroes','other','spells','extra','last']
-function art(id,cls='',path){
- const index=artIds.indexOf(({107:103,108:21,109:39,110:66})[id]||id)
- if(index<0)return '<span class="art placeholder '+cls+'"><b>'+esc(path||(C[id]&&C[id].path)||'星')+'</b></span>'
- const g=index<16?0:index<41?1:index<66?2:index<86?3:4
- const n=index-[0,16,41,66,86][g],w=[4,5,5,4,4][g],h=g?5:4
- const x=n%w,y=Math.floor(n/w)
- return '<span class="art '+cls+'"><i class="'+names[g]+'" style="width:'+w*102+'%;height:'+h*102+'%;left:'+(-x*102-1)+'%;top:'+(-y*102-1)+'%"></i></span>'
+const portraitSources=new Map(DB.source.filter(c=>Portraits.byId.has(c.id)).map(c=>[c.key,c.id]))
+function tileArt(name,cols,rows,col,row,cls){
+ // Slight overscan keeps the next cell out of rounded portraits at fractional sizes.
+ const step=102
+ return '<span class="art '+cls+'" data-art="'+name+'-'+col+'-'+row+'"><i class="'+name+'" style="width:'+cols*step+'%;height:'+rows*step+'%;left:'+(-col*step-1)+'%;top:'+(-row*step-1)+'%"></i></span>'
+}
+function art(id,cls='',card=C[id]){
+ const d=Portraits.byId.get(id)||Portraits.byId.get(portraitSources.get(card?.sourceKey))
+ if(card?.key?.startsWith('hsr-s-'))cls+=' ultimate'
+ if(d)return tileArt(d.name,d.cols,d.rows,d.col,d.row,cls)
+ const slot=Portraits.motif(id)
+ return tileArt(slot.name,slot.cols,slot.rows,slot.col,slot.row,cls)
 }
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem('astral.'+k))??f}catch{return f}}
 const save=(k,v)=>{try{localStorage.setItem('astral.'+k,JSON.stringify(v))}catch{toast('浏览器已限制本地保存，当前页面仍可使用')}}
 let custom=read('decks',[]),records=read('records',[])
 const decks=()=>defaults.concat(custom).map(Rail.playableDeck)
 const classicReady=p=>pool.filter(c=>Forge.inPath(c,p)&&c.type!=='衍生物').reduce((n,c)=>n+maxCopies(c.id),0)>=15
-let selected=Math.min(read('selected',0),decks().length-1),enemy=-1,settings=read('settings',{audio:true,fast:false,motion:true})
+const priorIndex=read('selected',0)
+let selected=Math.min(read('journey.selected',priorIndex>=4?priorIndex+defaults.length-4:priorIndex),decks().length-1),enemy=-1,settings=read('settings',{audio:true,fast:false,motion:true})
 let screen='home',timer,g,opponent,off=[],intent=null,sorting=null,answer=null,finished=false
 let edit=null,filters={},popupReturn=null,relatedStack=[]
 const allTraits=()=>[...new Set(pool.flatMap(c=>Forge.traits(c.traits)))].sort((a,b)=>a.localeCompare(b,'zh',{numeric:true}))
@@ -104,20 +118,21 @@ function close(){
 const mark='<svg class="mark" viewBox="0 0 100 100" fill="none" stroke="currentColor"><circle cx="50" cy="50" r="34" stroke-width="2"/><circle cx="50" cy="50" r="29" stroke-width=".7"/><ellipse cx="50" cy="50" rx="49" ry="12" transform="rotate(-33 50 50)" stroke-width="2"/><path fill="currentColor" d="M50 0 58 41 87 50 58 57 50 100 42 57 13 50 42 41Z"/><path fill="#624f38" stroke="none" d="m50 21 5 23-5 6-5-6zm0 58-5-23 5-6 5 6z"/><path d="M23 23l54 54M17 74l66-48"/></svg>'
 function deckBanner(d,i){
  return btn('deck:'+i,'<span class="banner-art">'+art(portrait(d))+'</span><i class="crest">'+sym(d.path)+'</i><span class="deck-title"><small>'+d.path+'</small><strong>'+esc(d.name)+'</strong></span><i class="tick">'+ic('check')+'</i>',
- 'banner tint'+(d.art??4)+(selected===i?' chosen':''),'aria-pressed="'+(selected===i)+'"')
+ 'banner tint'+(defaults.findIndex(v=>v.path===d.path))+(selected===i?' chosen':''),'aria-pressed="'+(selected===i)+'"')
 }
+const challenge=()=>DB.encounters[-enemy-2]
 function home(){
  clearTimeout(timer);g=null;screen='home';intent=null;popupReturn=null;modal.innerHTML='';fx.innerHTML=''
  const page=Math.floor(selected/4),ds=decks()
  app.className='home'
  app.innerHTML='<div class="sky"></div><div class="stars">'+Array.from({length:28},(_,i)=>'<i style="left:'+((i*173)%97)+'%;top:'+((i*71)%100)+'%;animation-delay:-'+((i*7)%31)/10+'s"></i>').join('')+'</div>'+
- '<div class="brand">'+mark+'<div><h1>命途对决</h1><small>ASTRAL DUEL</small></div></div>'+
+ '<div class="brand">'+mark+'<div><h1>命途对决</h1><small>踏上旅途 · 1.0</small></div></div>'+
  '<nav class="tools">'+icon('help','help','对战规则')+icon('sound',settings.audio?'sound':'mute','音效开关')+icon('settings','gear','设置')+'</nav>'+
- '<div class="launch"><div class="pick-head">'+(custom.length?icon('page:-1','prev','上一页'):'')+head(page?'自组卡组':'选择卡组')+(custom.length?icon('page:1','next','下一页'):'')+'</div>'+
- '<div class="banners">'+ds.slice(page*4,page*4+4).map((d,i)=>deckBanner(d,page*4+i)).join('')+(page&&ds.length%4?btn('manage',ic('add')+' 新建卡组','empty-deck'):'')+'</div>'+
- btn('enemy','<span>对手</span><b>'+ic(enemy===-1?'shuffle':'swords')+(enemy===-1?'随机 AI':esc(ds[enemy].name)+' · AI')+ic('next')+'</b>','enemy-select')+
+ '<div class="launch"><div class="pick-head">'+(ds.length>4?icon('page:-1','prev','上一页'):'')+head('选择卡组　'+(page+1)+' / '+Math.ceil(ds.length/4))+(ds.length>4?icon('page:1','next','下一页'):'')+'</div>'+
+ '<div class="banners">'+ds.slice(page*4,page*4+4).map((d,i)=>deckBanner(d,page*4+i)).join('')+(page&&page*4+4>ds.length?btn('manage',ic('add')+' 新建卡组','empty-deck'):'')+'</div>'+
+ btn('enemy','<span>选择对手</span><b>'+ic(enemy===-1?'shuffle':'swords')+(enemy===-1?'随机 AI':enemy<0?'挑战 · '+challenge().name:esc(ds[enemy].name)+' · AI')+ic('next')+'</b>','enemy-select')+
  '<div class="start-wrap">'+gold('start',ic('swords')+'开始对战')+'</div></div>'+
- '<nav class="dock">'+[['library','book','卡牌图鉴'],['manage','cards','我的卡组'],['records','trophy','对战记录']].map(([a,k,t])=>btn(a,ic(k)+t)).join('')+'</nav>'
+ '<nav class="dock">'+[['trial','swords','饮月试炼'],['library','book','卡牌图鉴'],['manage','cards','我的卡组'],['records','trophy','对战记录']].map(([a,k,t])=>btn(a,ic(k)+t)).join('')+'</nav>'
 }
 function preferences(){
  dialog('游戏设置','<div class="settings">'+[['sound','对局音效',settings.audio],['fast','快速 AI 行动',settings.fast],['motion','动态特效',settings.motion]].map(([a,t,v])=>btn(a,t+'<i class="switch '+(v?'on':'')+'"></i>','setting')).join('')+
@@ -127,14 +142,15 @@ function history(){
  const wins=records.filter(r=>r.result===0).length
  dialog('对战记录','<p class="muted">最近 '+records.length+' 局　·　胜利 '+wins+' 局</p><div class="list">'+(records.map(r=>'<div class="item"><b class="'+(r.result?'':'yellow')+'">'+['胜利','战败','平局'][r.result]+'</b><span>'+esc(r.d)+'　vs　'+esc(r.e)+'</span><small>'+r.round+' 回合</small></div>').join('')||'<p>还没有记录，开启你的第一局吧。</p>')+'</div>')
 }
-const keywordDefinition=k=>keywords[k]??legacyKeywords[k]??''
+const abilityNotes={双击:'随从每个己方回合可攻击两次。英雄每个己方回合可使用两次命途回响，每次仍消耗2点战技点。',立即行动:'随从获得冲锋并回复一次行动机会。英雄则重置本回合的命途回响。',复起:'首次被消灭时恢复牌面指定的生命值，保留已有状态，不触发谢幕。'}
+const keywordDefinition=k=>keywords[k]??abilityNotes[k]??legacyKeywords[k]??''
 const keywordTitle=k=>keywordTitles[k]||k
 function cardKeywords(d){
  const list=[],seen=new Set()
  const add=k=>{if(seen.has(k)||!keywordDefinition(k))return;seen.add(k);list.push(k)}
  for(const k of Forge.keywords(d.kw||''))add(k)
  if(d.extra)add('爆能强化')
- if(!d.manualText)for(const k of ['冻结','冰冻','护盾','感电','灼烧','燃烧','风化','禁锢','侵蚀'])if((d.text||'').includes(k))add(k)
+ for(const k of [...Object.keys(abilityNotes),'追击','净化','击破','超击破','再动','扩散','冻结','冰冻','护盾','感电','灼烧','燃烧','风化','禁锢','侵蚀'])if((d.text||'').includes(k))add(k)
  return list
 }
 function toughnessRulesHTML(){
@@ -147,7 +163,7 @@ function toughnessRulesHTML(){
  return (toughness.title?'<h3>'+esc(toughness.title)+'</h3>':'')+body
 }
 function help(){
- dialog('对战规则','<div class="article"><h3>赢得对决</h3><p>双方英雄各有 30 点生命和 3 点韧性。先将对方英雄生命降至 0 即可获胜。先手抓 3 张，后手抓 4 张并在换牌后获得「后手补给」。每回合抽 1 张，战技点上限增加 1 并回满，最多 10 点。空牌库继续抽牌会受到从 1 递增的疲劳伤害。</p><h3>出牌与攻击</h3><p>点手牌查看完整效果并打出，也可以直接将牌拖上场。点亮边随从，再点高亮目标攻击。普通随从登场时不能攻击，双方随从交战会同时对彼此造成伤害。点击英雄查看回响，点回响按钮发动。长按随从查看详情。</p><p>手牌上限 10 张，每方的随从与祝福共用 7 个位置，祝福占用场地；特殊场地效果不占场地，每方限一个，不可摧毁，可由己方新特殊场地效果替换。祝福可放多个。英雄左侧的被动技能不占位置，每方限一个，新被动替换旧被动。光锥归为法术。对同一随从施放的增益可以叠加，离场时移除。没有有效目标仍可打出随从，跳过需要目标的登场效果。</p>'+toughnessRulesHTML()+'<h3>卡组与命途</h3><p>经典模式需要 15 张职业牌与 15 张中立牌。自由模式保留单命途与 30 张限制，允许自选比例。同名最多 2 张，传说限 1 张。各命途仅通过回响提供技能。</p><h3>关键词</h3>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+esc(keywordTitle(k))+'</b>　'+esc(v)+'</p>').join('')+'</div>','wide')
+ dialog('对战规则','<div class="article"><h3>赢得对决</h3><p>双方英雄各有 30 点生命和 3 点韧性。先将对方英雄生命降至 0 即可获胜。先手抓 3 张，后手抓 4 张并在换牌后获得「后手补给」。每回合抽 1 张，战技点上限增加 1 并回满，最多 10 点。空牌库继续抽牌会受到从 1 递增的疲劳伤害。</p><h3>出牌与攻击</h3><p>点手牌查看完整效果并打出，也可以直接将牌拖上场。点亮边随从，再点高亮目标攻击。普通随从登场时不能攻击，双方随从交战会同时对彼此造成伤害。点击英雄查看回响，点回响按钮发动。长按随从查看详情。</p><p>手牌上限 10 张，每方的随从与祝福共用 7 个位置，祝福占用场地；特殊场地效果不占场地，每方限一个，不可摧毁，可由己方新特殊场地效果替换。祝福可放多个。英雄左侧的被动技能不占位置，每方限一个，新被动替换旧被动。光锥归为法术。对同一随从施放的增益可以叠加，离场时移除。没有有效目标仍可打出随从，跳过需要目标的登场效果。</p>'+toughnessRulesHTML()+'<h3>旅途战术</h3><p>双击让随从每回合可攻击两次，英雄则能发动两次回响。立即行动对英雄重置回响。复起在离场前恢复生命。净化优先解除冻结、冰冻，再移除感电、灼烧、风化等状态。逆击破预留给5.0。</p><h3>卡组与命途</h3><p>经典模式需要 15 张职业牌与 15 张中立牌。自由模式保留单命途与 30 张限制，允许自选比例。同名最多 2 张，传说限 1 张。各命途仅通过回响提供技能。</p><h3>关键词</h3>'+Object.entries(keywords).map(([k,v])=>'<p><b>'+esc(keywordTitle(k))+'</b>　'+esc(v)+'</p>').join('')+'</div>','wide')
 }
 
 
@@ -166,7 +182,7 @@ function applyCard(raw){
  if(value.traits!=null)value.traits=[...new Set(Forge.traits(value.traits))].join('；')
  if(!value.native&&!value.manualText)value.text=render(value).text
  const summoners=summonersOf(value.key,value.id)
- if(summoners.length&&(value.deleted||value.type!=='衍生物'))throw Error('仍被「'+summoners[0].name+'」的召唤效果引用，请先修改那张牌的召唤效果')
+ if(summoners.length&&(value.deleted||value.type!==DB.source[idx]?.type))throw Error('仍被「'+summoners[0].name+'」的召唤效果引用，请先修改那张牌的召唤效果')
  if(idx<0){
   DB.source.push(value)
   C[value.id]=render(value)
@@ -969,11 +985,11 @@ function expansionTreeDialog(){
  blocks.push('<div class="tree-line tree-info"><span>类型：随从目标 '+((corePlan.types||{})['随从']||0)+' ｜ 现有 '+(coreType['随从']||0)+' ｜ '+gap((corePlan.types||{})['随从']||0,coreType['随从']||0)+'；法术目标 '+((corePlan.types||{})['法术']||0)+' ｜ 现有 '+(coreType['法术']||0)+' ｜ '+gap((corePlan.types||{})['法术']||0,coreType['法术']||0)+'；祝福/衍生物不设核心目标</span></div></div>')
  const diff=target.total-now.total
  const summary='现有 '+now.total+' / 目标 '+target.total+'，'+(diff>0?'不足 '+diff:diff<0?'超出 '+(-diff):'已达标')+'；职业 现有 '+now.class+' / 目标 '+target.class+'，中立 现有 '+now.neutral+' / 目标 '+target.neutral+'；稀有度（普通/稀有/史诗/传说） '+EXPANSION_RARITIES.map(([r])=>nowR[r]||0).join('/')+' / 目标 '+EXPANSION_RARITIES.map(([r])=>targetR[r]).join('/')
- const body='<div class="article"><p class="muted">目标树按「踏上旅途」核心 289（7命途+83中立、炉石152/58/38/41、179随从/99法术、费用曲线）+ 其余5包各135生成；当前数据为 1148 张：「踏上旅途」1.0 核心 308 张（5★23/4★19/42角色），目标 289；其余 5 包各 135 张目标合计 964。总目标 964，当前超出 184；核心超出 19。全库 5★73/4★23、5★终结技 73 张。</p>'+
+ const body='<div class="article"><p class="muted">目标树按「踏上旅途」核心 289（7命途+83中立、炉石152/58/38/41、179随从/99法术、费用曲线）+ 其余5包各135生成；图鉴按当前可见卡牌实时统计，已删除的牌不计入。</p>'+
   '<p class="muted">点击扩展、命途、中立或稀有度行跳转到图鉴并自动筛选；筛选后的标题会显示目标数量。</p>'+
   '<p class="tree-summary">'+esc(summary)+'</p><div class="tree-view">'+blocks.join('')+'</div>'+
-  '<p class="muted">说明：「踏上旅途」只含 1.0–1.6 的 308 张牌（23名5★、19名4★、42名角色）；2.4–2.7 仙舟 9 角色/72 张与幻胧归入匹诺康尼；3.0/4.0 的 49 张模拟宇宙/差分宇宙牌与 3 张未标注 SU 牌按来源归回模拟宇宙/差分宇宙。9 张命途工坊牌 8 张归翁法洛斯，幻胧归匹诺康尼。</p>'+
-  '<p class="muted"><a href="https://github.com/SamFirefly096/astral-duel/blob/main/design/expansion-tree.md" target="_blank" rel="noreferrer">查看完整卡名树（含 1148 张卡名）</a></p></div>'
+  '<p class="muted">说明：「踏上旅途」只含 1.0–1.6 的核心牌和相关衍生物；2.4–2.7 仙舟 9 角色/72 张与幻胧归入匹诺康尼；3.0/4.0 的 49 张模拟宇宙/差分宇宙牌与 3 张未标注 SU 牌按来源归回模拟宇宙/差分宇宙。9 张命途工坊牌 8 张归翁法洛斯，幻胧归匹诺康尼。</p>'+
+  '<p class="muted"><a href="https://github.com/SamFirefly096/astral-duel/blob/main/design/expansion-tree.md" target="_blank" rel="noreferrer">查看完整卡名树</a></p></div>'
  dialog('版本树',body,'wide')
 }
 const starFilters={kind:'',version:'',group:'',path:'',trait:'',element:'',rank:'',q:''}
@@ -989,7 +1005,7 @@ function starDatabase(){
   const terms=starFilters.q.trim().toLowerCase().split(/\s+/)
   const matches=catalog.filter(c=>Object.entries(starFilters).every(([k,v])=>!v||k==='q'||starValues(c,k).includes(v))&&terms.every(q=>[c.name,c.id,c.key,c.path,c.group,c.version,c.kind,c.element,c.weak,c.rank,c.owner?.name,c.lore,c.tags,c.traits,DB.profiles?.[c.key]].join(' ').toLowerCase().includes(q)))
   $('#starCount').textContent=matches.length+' 条'
-  $('#starsList').innerHTML=matches.map(c=>'<div class="item"><b>'+esc(c.name)+'<small>'+esc([c.kind,c.version,c.group,c.path,c.owner?.name].filter(Boolean).join(' · '))+'</small></b>'+btn('skills:'+c.id,c.kind==='角色'?'查看技能':'查看资料','plain')+btn('newCard:'+c.id,'据此创建新卡','plain')+'</div>').join('')||'没有匹配的资料'
+  $('#starsList').innerHTML=matches.map(c=>'<div class="item">'+(Portraits.byId.has(c.id)?art(c.id):'')+'<b>'+esc(c.name)+'<small>'+esc([c.kind,c.version,c.group,c.path,c.owner?.name].filter(Boolean).join(' · '))+'</small></b>'+btn('skills:'+c.id,c.kind==='角色'?'查看技能':'查看资料','plain')+btn('newCard:'+c.id,'据此创建新卡','plain')+'</div>').join('')||'没有匹配的资料'
  }
  input.oninput=()=>{starFilters.q=input.value;redraw()}
  document.querySelectorAll('[data-star]').forEach(el=>el.onchange=()=>{starFilters[el.dataset.star]=el.value;redraw()})
@@ -1006,7 +1022,7 @@ function skillList(id){
   extraLinks.map(v=>btn('relatedCard:'+v.id,esc(v.name)+(v.deleted?'（已删除）':'')+' <small>'+esc(v.labels.join('、'))+'</small>','plain')).join('')
  const related=catalog.filter(d=>d.owner?.id===id||c.owner?.id===d.id).map(d=>btn('skills:'+d.id,esc(d.name)+' · '+d.kind,'plain')).join('')
  const meta=[c.kind,c.version,c.path,c.group,c.element,c.rank,c.weak&&'弱点 '+c.weak,c.traits&&'特性 '+c.traits,c.kind==='衍生物'&&(c.type==='随从'||c.type==='衍生物')&&c.atk+'/'+c.hp].filter(Boolean).join(' · ')
- dialog(esc(c.name),'<div class="article"><p>'+esc(meta)+'</p>'+(intro?'<h3>角色介绍</h3><p class="profile">'+esc(intro)+'</p>':'')+'<h3>关联卡牌</h3><div class="db-ops">'+(links||'尚未制卡')+'</div>'+(related?'<h3>相关资料</h3><div class="db-ops">'+related+'</div>':'')+(list||'<p>'+esc(c.lore||c.text||'暂无技能说明')+'</p>')+'</div><div class="actions">'+btn('returnStars','返回检索','plain')+gold('newCard:'+id,'据此创建新卡')+'</div>','wide')
+ dialog(esc(c.name),'<div class="article">'+(Portraits.byId.has(c.id)?art(c.id,'source-portrait'):'')+'<p>'+esc(meta)+'</p>'+(intro?'<h3>角色介绍</h3><p class="profile">'+esc(intro)+'</p>':'')+'<h3>关联卡牌</h3><div class="db-ops">'+(links||'尚未制卡')+'</div>'+(related?'<h3>相关资料</h3><div class="db-ops">'+related+'</div>':'')+(list||'<p>'+esc(c.lore||c.text||'暂无技能说明')+'</p>')+'</div><div class="actions">'+btn('returnStars','返回检索','plain')+gold('newCard:'+id,'据此创建新卡')+'</div>','wide')
 }
 function sourceButtons(c){
  const record=sourceOf(c)
@@ -1027,7 +1043,7 @@ function customSummons(ops,out){
 function summonKeysOf(card){
  const keys=[]
  for(const row of card?.effects||[]){
-  if(row.action==='summon'&&row.token)keys.push(row.token)
+  if(['summon','reinforce'].includes(row.action)&&row.token)keys.push(row.token)
   if(row.action==='custom')customSummons(row.custom,keys)
  }
  return [...new Set(keys)]
@@ -1434,8 +1450,8 @@ function balanceTips(){
  dialog('平衡建议','<div class="article"><p>按当前估值模型（2×战技点+1 预算），共 <b>'+strong+'</b> 张偏强、<b>'+weak+'</b> 张偏弱。下面按偏离程度列出前 '+Math.min(60,all.length)+' 张，点击可直接编辑。</p>'+(rows?'<div class="list balance-list">'+rows+'</div>':'<p>当前没有偏离预算的卡牌。</p>')+'<p class="muted">终结技与持续效果按两次触发估算；随机、条件与分支仍需实战复核。命令行可运行 <code>node tools/balance.cjs</code> 或 <code>node tools/suggest.cjs</code> 查看全量报告。</p></div>','wide')
 }
 function card(id,cost=C[id].cost,d=C[id]){
- const text=d.text.replaceAll('\n','')+(!d.manualText&&d.extra?' 爆能 '+d.extra+'：'+d.boost:'')
- return '<span class="card r'+d.rarity+'">'+art(id,'',d.path)+'<span class="cost '+(cost<d.cost?'cheap':'')+'">'+cost+'</span><span class="card-name '+(d.name.length>7?'long':'')+'">'+d.name+'</span><span class="card-bottom"><span class="gem"></span><span class="desc '+(text.length>42?'dense':'')+'">'+esc(text.length>66?text.slice(0,62)+'…':text)+'</span><span class="type">'+types[d.type]+'</span></span>'+(d.type==='随从'||d.type==='衍生物'?'<span class="atk">'+d.atk+'</span><span class="hp">'+d.hp+'</span>':'')+'</span>'
+ const text=d.text.replaceAll('\n','　')+(!d.manualText&&d.extra?' 爆能 '+d.extra+'：'+d.boost:'')
+ return '<span class="card r'+d.rarity+'">'+art(id,'',d)+'<span class="cost '+(cost<d.cost?'cheap':'')+'">'+cost+'</span><span class="card-name '+(d.name.length>7?'long':'')+'">'+d.name+'</span><span class="card-bottom"><span class="gem"></span><span class="desc '+(text.length>42?'dense':'')+'">'+esc(text.length>66?text.slice(0,62)+'…':text)+'</span><span class="type">'+types[d.type]+'</span></span>'+(d.type==='随从'||d.type==='衍生物'?'<span class="atk">'+d.atk+'</span><span class="hp">'+d.hp+'</span>':'')+'</span>'
 }
 function detail(id,actions='',more='',cost,back=false,related=false){
  const d=C[id]
@@ -1446,11 +1462,11 @@ function detail(id,actions='',more='',cost,back=false,related=false){
  dialog('', '<div class="detail"><div class="large-card">'+card(id,cost)+'</div><div class="info"><h2>'+d.name+'</h2><small>'+meta+'</small><p>'+esc(d.text).replaceAll('\n','<br>')+'</p>'+(!d.manualText?(d.aeonSkills||[]).map(s=>'<p><b class="yellow">'+esc(s.name)+'</b>　'+Forge.aeonText(s)+'</p>').join(''):'')+(related?relatedHTML(id):'')+lore+(!d.manualText&&d.extra?'<p class="yellow">爆能强化（+'+d.extra+'）　'+esc(d.boost)+'</p>':'')+more+(keys.length?'<div class="definitions">'+keys.map(k=>'<p><b>'+esc(keywordTitle(k))+'</b>　'+esc(keywordDefinition(k))+'</p>').join('')+'</div>':'')+'</div></div>'+(allActions?'<div class="actions">'+allActions+'</div>':''),'wide inspect')
 }
 function manage(){
- const row=(d,i)=>'<div class="item">'+art(portrait(d))+'<b>'+esc(pathLabel(d))+'</b><span>'+ (d.free?'自由':'经典')+'</span>'+btn('edit:'+i,ic('edit')+(i<4?'复制编辑':'编辑'),'plain')+(i<4?'':icon('delete:'+i,'close','删除卡组'))+'</div>'
+ const row=(d,i)=>'<div class="item">'+art(portrait(d))+'<b>'+esc(pathLabel(d))+'</b><span>'+ (d.free?'自由':'经典')+'</span>'+btn('edit:'+i,ic('edit')+(i<defaults.length?'复制编辑':'编辑'),'plain')+(i<defaults.length?'':icon('delete:'+i,'close','删除卡组'))+'</div>'
  dialog('我的卡组','<div class="list">'+decks().map(row).join('')+'</div><div class="actions">'+gold('new',ic('add')+'新建卡组')+'</div>','wide')
 }
 function newDeck(){
- dialog('选择命途','<p class="muted">职业牌足够的命途可组经典卡组，全部命途可自由构筑。</p><div class="paths">'+paths.map(p=>btn('build:'+p,art(faces[p])+'<b>'+p+'</b>')).join('')+'</div>','wide')
+ dialog('选择命途','<p class="muted">职业牌足够的命途可组经典卡组，全部命途可自由构筑。</p><div class="paths">'+paths.map(p=>btn('build:'+p,aeon(p)+'<b>'+p+'</b>')).join('')+'</div>','wide')
 }
 const RARITY_INDEX=Object.fromEntries(EXPANSION_RARITIES.map(([r],i)=>[r,i]))
 function pathTarget(plan,path){
@@ -1509,7 +1525,7 @@ function draftsView(){
 }
 function library(d=null,idx=-1,preset=null){
  screen='library';modal.innerHTML='';app.className='library'
- edit=d?{...d,cards:[...d.cards],idx}:null;filters={q:'',path:'',type:'',cost:'',rarity:'',trait:'',expansion:''}
+ edit=d?{...d,cards:[...d.cards],idx}:null;filters={q:'',path:'',type:'',cost:'',rarity:'',trait:'',expansion:d&&defaults.some(deck=>deck.path===d.path)&&d.cards.every(id=>C[id]?.expansion==='踏上旅途')?'踏上旅途':''}
  if(preset)for(const k of ['q','path','type','cost','rarity','trait','expansion'])if(preset[k]!=null)filters[k]=preset[k]
  const dropdown=(key,title,ls)=>'<select aria-label="'+title+'" data-f="'+key+'"><option value="">'+title+'</option>'+ls.map(v=>'<option'+(filters[key]===v?' selected':'')+'>'+v+'</option>').join('')+'</select>'
  const versions=[...new Set(pool.map(c=>c.version).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))
@@ -1572,23 +1588,31 @@ function saveDeck(){
  if(msg)return toast(msg)
  if(!edit.name.trim())return toast('请输入卡组名称')
  const d={...edit,name:edit.name.trim()};delete d.idx
- if(edit.idx>=4){custom[edit.idx-4]=d;selected=edit.idx}
+ if(edit.idx>=defaults.length){custom[edit.idx-defaults.length]=d;selected=edit.idx}
  else{custom.push(d);selected=decks().length-1}
- save('decks',custom);save('selected',selected)
+ save('decks',custom);save('journey.selected',selected)
  home();toast('卡组已保存并选用')
+}
+function trial(){
+ clearTimeout(timer)
+ g=Duel.practice()
+ screen='duel';app.className='duel';fx.innerHTML=''
+ finished=false;answer=null;intent=null;sorting=null
+ board()
+ dialog('饮月试炼','<div class="trial"><div>'+art(315)+'</div><section><h3>一回合内击败敌方英雄</h3><p>你有9点战技点、丹恒·饮月和一个可攻击的阿兰。敌方英雄还剩13点生命和3点韧性。</p><p>单次6点伤害可以击破英雄，当次只扣5血。后续三次伤害各增加1点。</p><details><summary>查看提示</summary>先用强化 +3 的饮月瞄准敌方英雄。追击波及三个目标，再让阿兰攻击英雄。</details></section></div><div class="actions">'+btn('home','返回大厅','plain')+gold('close','开始试炼')+'</div>','wide',true)
 }
 function launch(rematch=false){
  clearTimeout(timer)
- if(!rematch)opponent=enemy<0?pick(decks().slice(0,defaults.length).filter((d,i)=>i!==selected)):decks()[enemy]
+ if(!rematch)opponent=challenge()?{...defaults[challenge().deck],hero:challenge().hero,name:challenge().name}:enemy<0?pick(decks().slice(0,defaults.length).filter((d,i)=>i!==selected)):decks()[enemy]
  if(validate(decks()[selected])||validate(opponent))return toast('可用牌不足，请先调整卡组或恢复卡牌')
- g=new Duel([decks()[selected],opponent])
+ g=new Duel([decks()[selected],opponent],undefined,challenge())
  screen='duel';modal.innerHTML='';app.className='duel';fx.innerHTML=''
  finished=false;off=[];answer=null;intent=null;sorting=null;popupReturn=null
  board();mulligan()
 }
 function mulligan(){
  const hand=g.players[0].hand
- dialog('起手换牌','<p class="muted">你是'+(g.first?'后手 · 另获「后手补给」':'先手')+'　｜　点选换牌，长按查看详情</p><div class="choices">'+hand.map((c,i)=>btn('swap:'+i,card(c.id)+'<em>替 换</em>','swap '+(off.includes(i)?'out':''))).join('')+'</div><div class="actions">'+btn('cancelstart','返回大厅','plain')+gold('ready',off.length?'替换 '+off.length+' 张':'全部保留')+'</div>','choice-window',true)
+ dialog('起手换牌','<p class="guide">'+esc(g.players[0].info.desc||'')+(g.encounter?'　挑战 · '+g.encounter.name+'（第3回合起隔回合行动）':'')+'</p><p class="muted">你是'+(g.first?'后手 · 另获「后手补给」':'先手')+'　｜　点选换牌，长按查看详情</p><div class="choices">'+hand.map((c,i)=>btn('swap:'+i,card(c.id)+'<em>替 换</em>','swap '+(off.includes(i)?'out':''))).join('')+'</div><div class="actions">'+btn('cancelstart','返回大厅','plain')+gold('ready',off.length?'替换 '+off.length+' 张':'全部保留')+'</div>','choice-window',true)
 }
 function promptChoice(){
  const q=g.choice
@@ -1610,12 +1634,13 @@ function board(){
  const pending=intent?.k!=null?p.hand[intent.k]:null
  const staged=pending?btn('undo',art(pending.id)+'<b>'+esc(C[pending.id].name)+'</b><small>点此收回</small>','pending-card'+(g.full(p)?' overflow':''),'aria-label="收回'+esc(C[pending.id].name)+'"'):''
  const tag=t=>'<i>'+t+'</i>'
- const badges=u=>'<span class="badges">'+(u.rites?tag('技'+u.rites.length+'/4'):'')+(u.sh?tag('盾'+u.sh):'')+(u.barrier?tag('屏'): '')+(u.freeze?tag('禁'): '')+(u.ice?tag('冻'):'')+(u.shock?tag('电'+u.shock):'')+(u.wind?tag('风'+u.wind):'')+(u.stealth?tag('隐'):'')+(u.dot?tag('蚀'+u.dot):'')+(u.burn?tag('燃'+u.burn):'')+(u.crown?tag('冕'+u.crown):'')+'</span>'
+ const toughnessBar=v=>'<span class="toughness '+(v.broken?'fractured':'')+'" aria-label="韧性 '+v.tough+'">'+(v.broken?'击破 · 易伤 '+v.vulnerable:'韧性 '+Array.from({length:v.maxTough},(_,i)=>'<i class="'+(i<v.tough?'lit':'')+'"></i>').join(''))+'</span>'
+ const badges=u=>'<span class="badges">'+(!u.hero&&u.maxTough?tag(u.broken?'破'+u.vulnerable:'韧'+u.tough):'')+(u.double?tag('双'):'')+(u.revive?tag('复'):'')+(u.follow?tag('追'+u.follow):'')+(u.rites?tag('技'+u.rites.length+'/4'):'')+(u.sh?tag('盾'+u.sh):'')+(u.barrier?tag('屏'): '')+(u.freeze?tag('冻'): '')+(u.ice?tag('冻'):'')+(u.shock?tag('电'+u.shock):'')+(u.wind?tag('风'+u.wind):'')+(u.stealth?tag('隐'):'')+(u.dot?tag('蚀'+u.dot):'')+(u.burn?tag('燃'+u.burn):'')+(u.crown?tag('冕'+u.crown):'')+'</span>'
  const opponent=e.hand.map((c,i)=>'<i style="--i:'+(i-(e.hand.length-1)/2)+'">'+ic('star')+'</i>').join('')
  const hero=a=>'<div class="captain '+(a.i?'opp':'own')+'">'+btn('unit:'+a.hero.uid,art(portrait(a.info))+'<span class="hp">'+a.hero.hp+'</span>'+badges(a.hero),'hero '+(valid.includes(a.hero)?'target':''),'data-uid="'+a.hero.uid+'" aria-label="'+(a.i?'敌方':'己方')+'英雄"')+
  btn('skill:'+a.i,sym(a.path)+'<small>'+(a.power?'✓':'2')+'</small>','skill '+(turn&&!a.i&&!g.skillError()?'ready':'')+(a.power?' spent':''),'aria-label="'+a.path+'回响"')+
  (a.passive?btn('passive:'+a.i,'<b>被动</b><small>'+esc(C[a.passive.id].name)+'</small>','hero-passive'):'')+
- '<div class="hero-label"><b>'+esc(a.info.name)+'</b><small>'+a.path+' · '+(a.i?'AI':'我方')+' · '+g.slots(a)+'/7</small></div></div>'
+ '<div class="hero-label"><b>'+esc(a.info.name)+'</b><small>'+a.path+' · '+(a.i?'AI':'我方')+' · '+g.slots(a)+'/7</small>'+toughnessBar(a.hero)+(a.fortune?'<small>禳命 '+a.fortune+'</small>':'')+'</div></div>'
  const lane=a=>'<div class="lane '+(a.i?'top':'low')+'">'+fields(a)+a.board.map(u=>{
   const active=turn&&(g.attackTargets(u).length>0||C[u.id].aeonSkills?.some((_,i)=>!g.aeonError(u,i)))
   return btn('unit:'+u.uid,'<span class="avatar">'+art(u.id)+'</span><span class="unit-name">'+C[u.id].name+'</span><span class="atk">'+g.atk(u)+'</span><span class="hp '+(u.hp<u.max?'damaged':'')+'">'+u.hp+'</span>'+badges(u)+(kw(u,'嘲讽')?'<em>嘲讽</em>':''),
@@ -1624,16 +1649,17 @@ function board(){
  }).join('')+(a.i?'':staged)+'</div>'
  const fields=a=>{
   const tile=(f,special)=>btn(special?'specialField:'+a.i:'boardField:'+f.id,
-   '<small>'+(special?'特殊场地效果':'祝福')+'</small>'+(f.id?art(f.id):'<strong>✧</strong>')+'<b>'+esc(f.id?C[f.id].name:'传送门')+'</b>',
+   '<small>'+(special?'特殊场地效果':'祝福')+'</small>'+(f.id?art(f.id):'<strong>✧</strong>')+'<b>'+esc(f.id?C[f.id].name:f.kind==='flowers'?f.name+' ×'+f.charges:'传送门')+'</b>',
    'field-tile'+(special?' special-field':''))
   return (a.specialField?tile(a.specialField,true):'')+a.fields.map(f=>tile(f,false)).join('')
  }
  const mana=a=>'<div class="mana '+(a.i?'up':'down')+'"><b>'+ic('star')+a.mana+' / '+a.cap+'</b><div>'+Array.from({length:10},(_,k)=>'<i class="'+(k<a.mana?'lit':k<a.cap?'spent':'')+'"></i>').join('')+'</div></div>'
  const deck=a=>btn('pile:'+a.i,ic('deck')+' '+a.deck.length,'pile '+(a.i?'up':'down'),'aria-label="牌库与弃牌堆"')
  app.innerHTML='<div class="boardbg"></div><div class="battletools">'+icon('pause','menu','对战菜单')+icon('log','history','对战日志')+'</div>'+
+ (g.encounter?btn('forecast','<b>'+g.encounter.name+' · 第'+(3+2*g.stage)+'回合</b><span>'+g.forecast()[0]+'</span>','forecast'):'')+
  '<div class="backs">'+opponent+'</div>'+[p,e].map(a=>hero(a)+lane(a)+mana(a)+deck(a)).join('')+
 
- '<div class="turn"><small>第 '+g.round+' 回合</small>'+gold('end',turn?'结束回合':'对手回合',!turn||!!intent)+'</div>'+
+ '<div class="turn"><small>第 '+g.round+' 回合</small>'+gold('end',turn?(g.practice?'结束试炼':'结束回合'):'对手回合',!turn||!!intent)+'</div>'+
  '<div class="hand '+(p.hand.length>6?'packed':'')+'" style="--cards:'+p.hand.length+'">'+p.hand.map((c,i)=>btn('hand:'+i,card(c.id,turn?g.cost(c):Math.max(0,C[c.id].cost-(c.cut||0))),'handcard '+(turn&&!g.allowed(i)?'use':'')+(intent?.k===i?' staged-slot':''),'style="--i:'+(i-(p.hand.length-1)/2)+'" aria-label="'+C[c.id].name+'"')).join('')+'</div>'+
  (intent?'<div class="aim">'+Rail.targets[intent.m]+btn('undo','取消')+'</div>':'')+
  (answer&&g.turn?'<div class="ai-play">'+art(answer)+'<small>对手打出</small><b>'+C[answer].name+'</b></div>':'')
@@ -1650,7 +1676,7 @@ function effects(events,old){
   const pos=now[ev.uid]||old[ev.uid]
   if(ev.kind==='change'&&pos){
    const f=document.createElement('b');f.textContent=ev.n>0?'+'+ev.n:ev.n
-   f.className='float '+(ev.n>0?'green':'')
+   f.className='float '+(ev.n==='击破'?'break-label':ev.n>0?'green':'')
    f.style.left=pos.x+'px';f.style.top=pos.y+'px';fx.append(f);setTimeout(()=>f.remove(),900)
   }
   if(ev.kind==='attack'){
@@ -1691,6 +1717,12 @@ function advance(fn){
  else schedule()
 }
 function endGame(){
+ if(g.practice){
+  const win=g.result===0
+  sound('finish')
+  dialog(win?'试炼通关':'试炼结束','<div class="result">'+mark+'<p>'+(win?'击破后接续伤害，成功击败敌方英雄。':'先让饮月强化 +3，击破敌方英雄，再用阿兰收尾。')+'</p></div><div class="actions">'+btn('trial','再试一次','plain')+gold('home','返回大厅')+'</div>','',true)
+  return
+ }
  if(!finished){
   finished=true
   records.unshift({d:g.players[0].info.name,e:g.players[1].info.name,result:g.result,round:g.round})
@@ -1701,13 +1733,13 @@ function endGame(){
 }
 function aim(a){intent=a;modal.innerHTML='';board()}
 function statusText(u){
- return (u.ice?'　冰冻 · 跳过下一次攻击':'')+(u.shock?'　感电 '+u.shock:'')+(u.wind?'　风化 '+u.wind:'')
+ return (u.maxTough?'　韧性 '+u.tough+'/'+u.maxTough:'')+(u.broken?'　已击破 · 易伤 '+u.vulnerable:'')+(u.double?'　双击':'')+(u.burn?'　灼烧 '+u.burn:'')+(u.follow?'　追击 '+u.follow:'')+(u.pierce?'　击破 '+u.pierce:'')+(u.blast?'　扩散 '+u.blast:'')+(u.revive?'　复起 '+u.revive:'')+(u.ice?'　冰冻 · 跳过下一次攻击':'')+(u.shock?'　感电 '+u.shock:'')+(u.wind?'　风化 '+u.wind:'')
 }
 function unitInfo(u){
  if(!u)return
  if(u.hero){
   const a=g.players[u.i]
-  dialog(a.path+'回响','<p>'+powers[a.path]+'</p><p class="muted">'+(a.unique?'宇宙卡组 · ':'')+esc(a.info.name)+'　生命 '+u.hp+' / '+u.max+'　护盾 '+u.sh+statusText(u)+'</p>')
+  dialog(a.path+'回响',aeon(a.path)+'<p>'+powers[a.path]+'</p><p class="muted">'+(a.unique?'宇宙卡组 · ':'')+esc(a.info.name)+'　生命 '+u.hp+' / '+u.max+'　护盾 '+u.sh+statusText(u)+'</p>')
   return
  }
  const grants=(u.grants||[]).map(id=>'<p>法术 · '+esc(C[id].name)+'　'+esc(C[id].text)+'</p>').join('')
@@ -1740,10 +1772,11 @@ function hand(k){
  const message=g.turn?'对手回合':g.allowed(k)
  const price=g.turn?Math.max(0,d.cost-(c.cut||0)):g.cost(c)
  const opts=g.options(id)
- const button=(b,boost,t)=>gold('play:'+k+':'+b+':'+Number(boost),t,!!message||boost&&!!g.allowed(k,true)||!!(opts&&mode(id,b)&&!g.targets(mode(id,b)).length))
- const buttons=message?'<p class="muted">'+message+'</p>':opts?opts.map((t,b)=>button(b,false,t)).join(''):button(0,false,'打出 · '+price)+(d.extra?button(0,true,'爆能强化 · '+(price+d.extra)):'')
+ const button=(b,boost,t)=>gold('play:'+k+':'+b+':'+Number(boost),t,!!message||boost&&!!g.allowed(k,boost)||!!(opts&&mode(id,b)&&!g.targets(mode(id,b)).length))
+ const buttons=message?'<p class="muted">'+message+'</p>':opts?opts.map((t,b)=>button(b,false,t)).join(''):button(0,false,'打出 · '+price)+(d.extra?Array.from({length:d.extra},(_,i)=>button(0,i+1,'强化 +'+(i+1)+' · '+(price+i+1))).join(''):'')
  const skip=mode(id)&&!g.targets(mode(id)).length&&(d.type==='随从'||d.type==='衍生物')
- detail(id,btn('close','收起','plain')+buttons,skip?'<p class="yellow">没有合适的目标，登场的指向效果将跳过。</p>':'',price)
+ const guide=d.extra?'<p class="yellow">龙力自在　基础消耗 '+price+' 点。强化 +1 / +2 / +3 分别造成 4 / 5 / 6 点主伤害，再随机命中对应数量的不同敌人。主目标也可能被再次命中。</p>':''
+ detail(id,btn('close','收起','plain')+buttons,guide||(skip?'<p class="yellow">没有合适的目标，登场的指向效果将跳过。</p>':''),price)
 }
 function play(k,b=0,boost=false){
  const id=g.me.hand[k].id,m=mode(id,b)
@@ -1755,7 +1788,7 @@ function skillInfo(i,field){
  const msg=i||g.turn?'':g.skillError(field)
  const action=i||g.turn?'':msg?'<p class="muted">'+msg+'</p>':gold('use:'+Number(field),'发动 · '+(field?(C[a.field.id].params.激活??0):2))
  if(field)detail(a.field.id,C[a.field.id].uses?action:'')
- else dialog(a.path+'回响','<p>'+powers[a.path]+'</p><div class="actions">'+action+'</div>')
+ else dialog(a.path+'回响',aeon(a.path)+'<p>'+powers[a.path]+'</p><div class="actions">'+action+'</div>')
 }
 function toggle(arr,i){const j=arr.indexOf(i);if(j<0)arr.push(i);else arr.splice(j,1)}
 function act(v){
@@ -1770,13 +1803,13 @@ function act(v){
   case 'deck':case 'page':{
    const n=Math.ceil(decks().length/4)
    selected=a==='deck'?i:((Math.floor(selected/4)+i+n)%n)*4
-   save('selected',selected)
+   save('journey.selected',selected)
    if(a==='deck'){
     document.querySelectorAll('.banner').forEach(el=>{const on=el.dataset.a===v;el.classList.toggle('chosen',on);el.setAttribute('aria-pressed',on)})
    }else home()
    break
   }
-  case 'enemy':dialog('选择对手','<div class="list">'+[null,...decks()].map((d,k)=>btn('vs:'+(k-1),(d?art(portrait(d)):ic('shuffle'))+'<b>'+(d?esc(pathLabel(d)):'随机 AI')+'</b>'+(enemy===k-1?ic('check'):''),'item')).join('')+'</div>');break
+  case 'enemy':dialog('选择对手','<div class="list"><h3>首领挑战　·　第3回合起，每隔一回合行动</h3>'+DB.encounters.map((boss,k)=>btn('vs:'+(-2-k),art(boss.hero)+'<b>'+boss.name+'</b><small>'+boss.script.map(x=>x[0].split(' · ')[0]).join(' → ')+'</small>'+(enemy===-2-k?ic('check'):''),'item')).join('')+'<h3>常规对战</h3>'+ [null,...decks()].map((d,k)=>btn('vs:'+(k-1),(d?art(portrait(d)):ic('shuffle'))+'<b>'+(d?esc(pathLabel(d)):'随机 AI')+'</b>'+(enemy===k-1?ic('check'):''),'item')).join('')+'</div>');break
   case 'vs':enemy=i;home();break
   case 'help':help();break
   case 'settings':preferences();break
@@ -1789,7 +1822,7 @@ function act(v){
   }
   case 'fullscreen':(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>toast('浏览器不支持全屏'));break
   case 'records':history();break
-  case 'library':library();break
+  case 'library':library(null,-1,{expansion:'踏上旅途'});break
   case 'stars':starDatabase();break
   case 'returnStars':starDatabase();break
   case 'resetStars':for(const k of Object.keys(starFilters))starFilters[k]='';starDatabase();break
@@ -1803,10 +1836,10 @@ function act(v){
   }
   case 'manage':manage();break
   case 'delete':dialog('删除卡组','<p>确定删除「'+esc(decks()[i].name)+'」吗？</p><div class="actions">'+btn('manage','取消','plain')+gold('confirmdel:'+i,'删除')+'</div>');break
-  case 'confirmdel':custom.splice(i-4,1);enemy=-1;selected=0;save('decks',custom);save('selected',0);home();manage();break
+  case 'confirmdel':custom.splice(i-defaults.length,1);enemy=-1;selected=0;save('decks',custom);save('journey.selected',0);home();manage();break
   case 'new':newDeck();break
   case 'build':library({path:s,name:s+'卡组',cards:[],free:!classicReady(s)});break
-  case 'edit':library({...decks()[i],name:decks()[i].name+(i<4?'副本':'')},i);break
+  case 'edit':library({...decks()[i],name:decks()[i].name+(i<defaults.length?'副本':'')},i);break
   case 'back':
    if(screen==='drafts'){library();break}
    if(edit)dialog('离开构筑','<p>本次未保存的改动将丢失。</p><div class="actions">'+btn('close','继续编辑','plain')+gold('home','离开')+'</div>');else home();break
@@ -1917,12 +1950,13 @@ function act(v){
    setTimeout(()=>URL.revokeObjectURL(link.href),5000)
    break
   }
+  case 'trial':trial();break
   case 'start':launch();break
   case 'again':launch(true);break
   case 'swap':toggle(off,i);mulligan();break
   case 'ready':advance(()=>g.mulligan(off));break
   case 'hand':if(intent)aim(null);hand(i);break
-  case 'play':play(i,j,!!Number(z));break
+  case 'play':play(i,j,Number(z));break
   case 'end':advance(()=>g.end());break
   case 'castAeon':{
    const u=g.find(s)
@@ -1933,6 +1967,7 @@ function act(v){
   }
   case 'aeonAttack':if(g.attackTargets(g.find(s)).length)aim({u:g.find(s),m:'attack'});break
   case 'unit':tapUnit(s);break
+  case 'forecast':dialog(g.encounter.name, '<div class="article">'+g.encounter.script.map((r,i)=>'<p class="'+(i===g.stage%3?'yellow':'')+'">'+(i+1)+'　'+r[0]+'</p>').join('')+'<p>第3回合起，敌方回合开始时隔回合循环执行。召唤需要空位。</p></div>');break
   case 'undo':aim(null);break
   case 'boardField':detail(i);break
   case 'passive':{
@@ -1946,6 +1981,7 @@ function act(v){
   case 'specialField':{
    const f=g.players[i].specialField
    if(f?.id)detail(f.id)
+   else if(f?.kind==='flowers')dialog(f.name,'<p>特殊场地 · 英雄生命低于15时恢复5点。剩余 '+f.charges+' 次。</p>')
    else if(f)dialog(f.name,'<p>特殊场地效果 · '+(i?'敌方':'我方')+'控制</p><p>每方限一个，不占场上位置。无法摧毁，可由己方新特殊场地效果替换。</p><p>每个己方回合结束时，随机召唤一个反物质军团随从（星神除外）。</p>')
    break
   }
@@ -1962,7 +1998,7 @@ function act(v){
    break
   }
   case 'pause':dialog('对战暂停','<div class="settings">'+btn('close','继续对战','gold')+btn('help','对战规则','plain')+btn('settings','游戏设置','plain')+btn('quit','认输','plain danger')+'</div>');break
-  case 'quit':dialog('确认认输','<p>认输后，本局会记录为战败。</p><div class="actions">'+btn('close','继续对战','plain')+gold('surrender','确认认输')+'</div>');break
+  case 'quit':if(g.practice){home();break}dialog('确认认输','<p>认输后，本局会记录为战败。</p><div class="actions">'+btn('close','继续对战','plain')+gold('surrender','确认认输')+'</div>');break
   case 'surrender':g.result=1;endGame();break
   case 'log':dialog('对战日志','<div class="article log">'+g.logs.slice().reverse().map(s=>'<p>'+esc(s)+'</p>').join('')+'</div>');break
   case 'choice':advance(()=>g.resolve(i));break
@@ -2027,7 +2063,7 @@ document.addEventListener('pointerup',e=>{
  if(u){if(g.attackTargets(u).includes(t))advance(()=>g.attack(u,t));return}
  if(e.clientY>app.clientHeight*.8)return
  const c=g.me.hand[id],d=C[c.id]
- if(g.options(c.id)||d.extra&&!g.allowed(+id,true))hand(+id)
+ if(g.options(c.id)||d.extra&&!g.allowed(+id,1))hand(+id)
  else if(d.target&&!Object.hasOwn(Forge.randomModes,d.target)&&g.targets(mode(c.id)).includes(t))advance(()=>g.play(+id,t))
  else play(+id)
 })

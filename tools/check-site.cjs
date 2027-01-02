@@ -14,10 +14,12 @@ const files = [
   'model.js',
   'balance.js',
   'engine.js',
+  'portraits.js',
   'ui.js',
   'game.css',
 ];
-const assets = ['board.jpg', 'cover.jpg', 'extra.jpg', 'heroes.jpg', 'last.jpg', 'other.jpg', 'spells.jpg'];
+require('../portraits.js')
+const assets=[...new Set(['relics','board','cover','spells',...Portraits.sheets])].map(name=>name+'.jpg')
 
 try {
   for (const file of files) {
@@ -26,6 +28,8 @@ try {
   for (const asset of assets) {
     if (!fs.existsSync(path.join(out, 'assets', asset))) throw new Error('Pages 产物缺少资源：assets/' + asset);
   }
+  const css=fs.readFileSync(path.join(out,'game.css'),'utf8')
+  for(const asset of assets)if(!css.includes('url(assets/'+asset+'?v='))throw Error('未引用版本化资源 '+asset)
   const allowed = new Set([...files, 'assets', '.nojekyll']);
   const extra = fs.readdirSync(out).filter((entry) => !allowed.has(entry));
   if (extra.length) throw new Error('Pages 产物含多余条目：' + extra.join('、'));
@@ -36,7 +40,7 @@ try {
   const build = html.match(/<meta name="astral-build" content="([a-f0-9]+)">/);
   if (!build) throw new Error('index.html 缺少资源版本标记');
   const version = build[1];
-  for (const script of ['rules.js', 'model.js', 'balance.js', 'engine.js', 'ui.js', 'cards.js']) {
+  for (const script of ['rules.js', 'model.js', 'balance.js', 'engine.js', 'portraits.js', 'ui.js', 'cards.js']) {
     if (!html.includes('<script src="' + script + '?v=' + version + '"></script>')) throw new Error('index.html 缺少脚本：' + script);
   }
   if (!html.includes('<link rel="stylesheet" href="game.css?v=' + version + '">')) throw new Error('index.html 缺少 game.css');

@@ -15,6 +15,7 @@ const files = [
   'model.js',
   'balance.js',
   'engine.js',
+  'portraits.js',
   'ui.js',
   'game.css',
 ];
@@ -30,9 +31,15 @@ try {
   fs.cpSync(path.join(root, 'assets'), path.join(out, 'assets'), { recursive: true });
   fs.writeFileSync(path.join(out, '.nojekyll'), '');
   // Content-hash the asset URLs so a redeployed page cannot keep running stale JS/CSS.
-  const scripts = ['rules.js', 'model.js', 'balance.js', 'engine.js', 'ui.js', 'cards.js'];
+  const scripts = ['rules.js', 'model.js', 'balance.js', 'engine.js', 'portraits.js', 'ui.js', 'cards.js'];
   const hash = crypto.createHash('sha1');
   for (const file of ['game.css', ...scripts, 'cards.json']) hash.update(fs.readFileSync(path.join(root, file)));
+  const css=fs.readFileSync(path.join(out,'game.css'),'utf8').replace(/url\((assets\/[a-z]+\.jpg)\)/g,(_,file)=>{
+    const digest=crypto.createHash('sha256').update(fs.readFileSync(path.join(root,file))).digest('hex').slice(0,10)
+    hash.update(digest)
+    return 'url('+file+'?v='+digest+')'
+  })
+  fs.writeFileSync(path.join(out,'game.css'),css)
   const version = hash.digest('hex').slice(0, 10);
   let html = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
   html = html.replace('<link rel="stylesheet" href="game.css">', '<link rel="stylesheet" href="game.css?v=' + version + '">');

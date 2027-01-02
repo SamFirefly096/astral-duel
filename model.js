@@ -2,7 +2,7 @@
 (() => {
  const address='https://github.com/SamFirefly096/astral-duel'
  const rawURL='https://raw.githubusercontent.com/SamFirefly096/astral-duel/main/cards.json'
- const triggers={play:'登场',death:'谢幕',start:'己方回合开始',end:'己方回合结束',spell:'己方施法后',attack:'攻击后',damaged:'受到攻击后',wounded:'每回合首次受伤并存活后',crown:'每次加冕'}
+ const triggers={enter:'在场',break:'击破时',echo:'回响后',clara:'克拉拉受伤',sword:'冰剑齐射',play:'登场',death:'谢幕',start:'己方回合开始',end:'己方回合结束',spell:'己方施法后',attack:'攻击后',damaged:'受到攻击后',wounded:'每回合首次受伤并存活后',crown:'每次加冕'}
  const arrival={
   annihilate:'摧毁所有其他随从和双方祝福',
   purgeCreated:'摧毁双方场上、手牌、牌库和弃牌堆中所有非初始牌，包括衍生物和祝福，特殊场地效果除外',
@@ -14,7 +14,25 @@
   swallow:'吞噬一个敌方随从，不触发谢幕。此随从获得等同于其生命上限的生命，最多 +{n}',
   quake:'对所有其他随从造成 {n} 点伤害'
  }
+ const journey={
+  cleanse:'净化{n}',expose:'对异常或击破目标追加{n}点伤害',follow:'获得追击{n}',teamAtk:'其他友方随从攻击+{n}',
+  advance:'立即行动',resurge:'击杀后获得冲锋',strip:'解除护盾和屏障',reinforce:'召唤援兵',kindle:'灼烧追加伤害',
+  superHit:'超击破{n}',pierce:'获得击破{n}',shred:'削韧{n}',rush:'获得突进',execute:'处决残血随从',taunt:'获得嘲讽',
+  discount:'下一张法术费用−{n}',rerun:'获得再动',duelShot:'寡敌时伤害翻倍',teamPierce:'全队获得击破{n}',rally:'当回合攻击+{n}',
+  discardSelf:'己方随机弃牌',detonateOne:'引爆持续伤害',barrier:'获得屏障',counter:'获得反击',killHeal:'消灭后治疗{n}',
+  crowd:'按敌人数造成群伤',lifesteal:'获得汲取',tough:'获得{n}点韧性',stealth:'获得隐匿',overheal:'溢出转护盾',blast:'获得扩散{n}',
+  freezeAll:'冻结敌方随从',shockMinions:'敌方随从感电{n}',windAll:'敌方全体风化{n}',burnMinions:'敌方随从灼烧{n}',revive:'复起',
+  hack:'弱点植入',flowers:'白花之刻',shockAll:'全体感电{n}',shredAll:'全体削韧{n}',detonate:'引爆敌方持续伤害',redirect:'穷观阵',
+  dragon:'龙力自在',healthTeam:'友方随从生命+{n}',eclipse:'转魄',fortune:'禳命',cleanseAll:'全体净化{n}',breakAura:'击破效率提高',
+  ratio:'负面效果追击',extend:'延长持续伤害',harvest:'按持续伤害目标数治疗',ultimate:'检索终结技',fortify:'低生命强化护盾',
+  killMana:'击杀恢复战技点',double:'双击',quakeShield:'护盾反震',hunt:'检索巡猎',fracture:'断骨剑',lottery:'星际乐透',
+  glitch:'蹊跷代码',curio:'获得随机奇物',solar:'击杀抽牌',profit:'涨幅惊人',stripAll:'解除敌方全体护盾与屏障',thunder:'落雷{n}次',
+  ancient:'古兽余威',halfLife:'压低生命',adjacent:'相邻伤害{n}',scales:'逆鳞',baseball:'星尘王牌'
+ }
+ const journeyAimed=new Set(['advance','dragon','ratio','resurge','cleanse','strip','shred','expose','kindle','superHit','duelShot','adjacent','baseball','halfLife','execute','quakeShield','detonateOne','overheal','fortify','killHeal','killMana','glitch'])
+ const journeyUnit=new Set(['ancient','follow','blast','pierce','taunt','counter','rush','rerun','lifesteal','barrier','stealth','redirect','breakAura','double','tough','revive'])
  const actions={
+  ...journey,
   ...arrival,
   rallySurvivor:'若该随从是友方且存活，使其获得 +{n} 攻击',
   iceT:'冰冻目标',shockT:'对目标施加 {n} 层感电',windT:'对目标施加 {n} 层风化',
@@ -33,7 +51,8 @@
  const randomModes={random:'character',randomMinion:'any',randomAlly:'allies',randomAllyMinion:'ally',randomEnemy:'foe',randomEnemyMinion:'enemy'}
  const targetList=['','foe','enemy','ally','allies','any','hurt','broken','attack','character','ownHero','enemyHero',...Object.keys(randomModes)]
  const minionOnly=['iceT','freezeT','attackUp','healthUp','buffT','weakenT','rallySurvivor']
- const needsAim=r=>r.when==='play'&&(r.action==='custom'?r.target==='chosen':(!r.target||r.target==='chosen')&&actions[r.action]?.includes('目标'))
+ // Journey rows declare selection explicitly. A label such as “按持续伤害目标数治疗” does not require a click.
+ const needsAim=r=>r.when==='play'&&(r.action==='custom'||Object.hasOwn(journey,r.action)?r.target==='chosen':(!r.target||r.target==='chosen')&&actions[r.action]?.includes('目标'))
  function playMode(c){
   const rows=c.effects.filter(needsAim)
   const mode=c.target||''
@@ -73,7 +92,8 @@
  function allowed(c){
   if(isSpell(c))return c.target==='ally'?['play','start','end','attack','damaged','death']:['play']
   const list=['play','start','end','spell']
-  if(isMinion(c))list.push('death','attack','damaged','wounded')
+  if(isBlessing(c))list.push('echo')
+  if(isMinion(c))list.push('enter','break','clara','sword','death','attack','damaged','wounded')
   if(isMinion(c)&&c.params?.里程)list.push('crown')
   return list
  }
@@ -211,7 +231,7 @@
    if(!isCustomRef(op.to,scope))fail('自定义路径 destroy 需要有效的 to 目标')
    return
   }
-  if(op.do==='custom'||Object.hasOwn(arrival,op.do)||!Object.hasOwn(actions,op.do))fail('自定义路径包含不可用的动作 '+op.do)
+  if(op.do==='custom'||Object.hasOwn(journey,op.do)||Object.hasOwn(arrival,op.do)||!Object.hasOwn(actions,op.do))fail('自定义路径包含不可用的动作 '+op.do)
   allow('do','n','to','token')
   if(customActionNeedsTarget(op.do)&&!isCustomRef(op.to,scope))fail('自定义路径动作 '+op.do+' 需要有效的 to 目标')
   if(String(actions[op.do]).includes('{n}')&&op.n!==undefined)customValue(op.n,scope,fail)
@@ -340,7 +360,7 @@
   if(base&&Object.keys(base.params).sort().join()!==Object.keys(c.params).sort().join())fail('参数名不匹配')
   int(c.cost,0,10,'费用')
   int(c.extra,0,10-c.cost,'爆能消耗')
-  if(c.extra&&![55,59].includes(c.id))fail('这张牌没有原生爆能')
+  if(c.extra&&![55,59].includes(c.id)&&!c.effects?.some(r=>r.action==='dragon'))fail('这张牌没有原生爆能')
   int(c.atk,0,isMinion(c)?30:0,'攻击')
   int(c.hp,isMinion(c)?1:0,isMinion(c)?30:0,'生命')
   if(isBlessing(c)&&!['普通','特殊'].includes(c.field))fail('请选择祝福或特殊场地效果')
@@ -356,14 +376,20 @@
   for(const row of c.effects){
    if(!row||!allowed(c).includes(row.when)||!Object.hasOwn(actions,row.action))fail('无法使用该触发时机或动作')
    if(row.action==='custom')checkCustomRow(row,fail)
+   const hasUnit=isMinion(c)||isSpell(c)&&c.target==='ally'&&row.when!=='play'
+   if(journeyAimed.has(row.action)&&!row.target)fail('旅途效果缺少作用目标')
+   if(journeyUnit.has(row.action)&&!row.target&&!hasUnit)fail('该能力需要随从或明确的作用目标')
+   if(['eclipse','resurge','quakeShield'].includes(row.action)&&!hasUnit)fail('此效果需要来源随从')
+   if(row.action==='dragon'&&c.extra>3)fail('龙力自在最多强化3点')
    if(Object.hasOwn(arrival,row.action)){
-    if(row.when!=='play'||!isMinion(c))fail('此效果只能用于随从登场')
+    if((row.when!=='play'&&!(row.action==='quake'&&row.when==='death'))||!isMinion(c))fail('此效果只能用于随从登场')
     if(['betray','swallow'].includes(row.action)&&(c.target!=='enemy'||row.target!=='chosen'))fail('这个登场效果需要指定一个敌方随从')
    }
    if(row.action==='rallySurvivor'&&(row.when!=='play'||!['ally','any'].includes(c.target)))fail('此动作须在登场选择任一随从或友方随从')
    int(row.n,1,row.action==='scry'?5:10,'效果数值')
    if(row.target!=null&&!rowTargetList.includes(row.target))fail('效果目标无效')
    if(row.token!=null&&(typeof row.token!=='string'||!row.token||/[<>&"'\s]/.test(row.token)))fail('召唤物标识无效')
+   if(row.action==='reinforce'&&!DB.schema.some(([key,type])=>key===row.token&&type==='随从'))fail('援兵无效')
    if(row.action==='summon'&&!summonable(row.token))fail('找不到召唤物')
   }
   if(c.effects.some(r=>r.action==='iceT'&&(['ownHero','enemyHero'].includes(r.target)||needsAim(r)&&['ownHero','enemyHero'].includes(c.target))))fail('冰冻只能选择随从')
@@ -428,7 +454,7 @@
    }
    fail('未识别「'+desc+'」，请改用下方动作编辑器')
   })
-  const next={...card,target,effects}
+  const next={...card,target,effects,manualText:false,extra:0}
   validateCard(next,card)
   next.text=render(next).text
   return next
@@ -438,13 +464,13 @@
   if(!result||!Array.isArray(result.effects))throw Error('缺少效果动作，无法应用到卡牌。')
   const target=result.target==null?card.target||'':result.target
   const effects=result.effects.map(row=>({...row}))
-  const next={...card,target,effects}
+  const next={...card,target,effects,manualText:false,extra:0}
   validateCard(next,card)
   next.text=render(next).text
   return next
  }
  function render(c){
-  if(c.manualText)return {...c,text:c.text,uses:c.native?(c.params.次数||0):0,extra:c.native?c.extra:0,boost:c.native?c.boost:''}
+  if(c.manualText)return {...c,text:c.text,uses:c.native?(c.params.次数||0):0,extra:c.extra,boost:c.boost}
   const fmt=t=>t.replace(/\{([^{}]+)\}/g,(_,key)=>c.params[key]??'?')
   const extra=[]
   let previous
@@ -488,5 +514,5 @@
   DB.cards=[]
   for(const c of list)DB.cards[c.id]=render(c)
  }
- globalThis.Forge={expansions:EXPANSIONS,extraPaths:EXTRA_PATHS,types:TYPES,isMinion,isSpell,isBlessing,passives,aeonActions,aeonText,randomModes,playMode,keywords,traits:traitList,kind:kindOf,paths:pathList,inPath,migrateCard,skills,createCard,parseEffects,applyEffects,clone,actions,arrival,triggers,allowed,limit,min,validate,validateCard,validateCustomRow,customProgramUsesTarget,install,render,targetLabels:targets,targetList,rowTargetList,needsAim,minionOnly,rawURL,editURL:address+'/edit/main/cards.json'}
+ globalThis.Forge={journey,expansions:EXPANSIONS,extraPaths:EXTRA_PATHS,types:TYPES,isMinion,isSpell,isBlessing,passives,aeonActions,aeonText,randomModes,playMode,keywords,traits:traitList,kind:kindOf,paths:pathList,inPath,migrateCard,skills,createCard,parseEffects,applyEffects,clone,actions,arrival,triggers,allowed,limit,min,validate,validateCard,validateCustomRow,customProgramUsesTarget,install,render,targetLabels:targets,targetList,rowTargetList,needsAim,minionOnly,rawURL,editURL:address+'/edit/main/cards.json'}
 })();
